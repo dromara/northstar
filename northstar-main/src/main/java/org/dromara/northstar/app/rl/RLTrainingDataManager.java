@@ -24,7 +24,7 @@ import org.dromara.northstar.gateway.IContract;
 import lombok.extern.slf4j.Slf4j;
 
 /**
- * RL 训练数据管理器：行情数据从数据源一次性拉取并落地为本地 CSV，训练阶段只读 CSV。
+ * RL 训练数据管理器：行情数据从数据源按周分页流式拉取并落地为本地 CSV（不整段驻留内存），训练阶段只读 CSV。
  *
  * 目录布局：{@code <data-root>/<taskId>/<unifiedSymbol>.csv}（每合约一个文件）。
  * 写入先落 {@code .tmp} 再原子改名，保证「文件存在即数据完整」，
@@ -73,31 +73,60 @@ public class RLTrainingDataManager {
 	}
 
 	/**
-	 * 从数据源按周分页拉取 [startDate, 今天] 的 M1 数据并写入 CSV（原子改名）。
+	 * 从数据源按周分页拉取 [startDate, 今天] 的 M1 数据并流式写入 CSV（原子改名）。
+	 * 每拉一页立即写盘，堆内只保留单页数据，峰值内存与历史长度解耦。
 	 *
 	 * @param taskName 任务展示名（模型名+版本），仅用于日志，路径与文件仍按 taskId 命名
 	 * @return 落盘的 bar 数
 	 */
 	public int fetchAndSave(IContract ic, LocalDate startDate, String taskId, String taskName) throws IOException {
-		List<Bar> bars = fetchBarsAscending(ic, startDate);
 		Path tmp = csvFile(taskId, ic.contract().unifiedSymbol() + TMP_SUFFIX);
 		Path target = csvFile(taskId, ic.contract().unifiedSymbol());
 		Files.createDirectories(tmp.getParent());
+		int total;
 		try (BufferedWriter writer = Files.newBufferedWriter(tmp)) {
 			writer.write(CSV_HEADER);
 			writer.newLine();
-			for (Bar bar : bars) {
-				writer.write(toCsvLine(bar));
-				writer.newLine();
-			}
+			total = streamPagesToCsv(ic, startDate, writer);
 		}
 		try {
 			Files.move(tmp, target, StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING);
 		} catch (AtomicMoveNotSupportedException e) {
 			Files.move(tmp, target, StandardCopyOption.REPLACE_EXISTING);
 		}
-		log.info("RL 任务 {} 合约 {} 数据落盘：{} 根 M1 bar -> {}", taskName, ic.contract().unifiedSymbol(), bars.size(), target);
-		return bars.size();
+		log.info("RL 任务 {} 合约 {} 数据落盘：{} 根 M1 bar -> {}", taskName, ic.contract().unifiedSymbol(), total, target);
+		return total;
+	}
+
+	/**
+	 * 按周分页拉取 [startDate, 今天] 的 M1 数据并逐页写入 CSV。
+	 * 页内按时间排序（数据源不保证顺序）；各分页时间区间互不重叠且游标递增，
+	 * 排序后的分页顺序拼接即全局升序。连续 4 个空页视为无数据，终止翻页。
+	 *
+	 * @return 写入的 bar 总数
+	 */
+	private int streamPagesToCsv(IContract ic, LocalDate startDate, BufferedWriter writer) throws IOException {
+		int total = 0;
+		LocalDate cursor = startDate;
+		LocalDate today = LocalDate.now();
+		int emptyStreak = 0;
+		IDataSource dataSource = ic.dataSource();
+		while (!cursor.isAfter(today) && emptyStreak < 4) {
+			List<Bar> page = dataSource.getData(ic.contract(), Interval.M1, cursor, cursor.plusDays(6));
+			if (page == null || page.isEmpty()) {
+				emptyStreak++;
+			} else {
+				emptyStreak = 0;
+				page.sort(Comparator.comparingLong(Bar::actionTimestamp));
+				for (Bar bar : page) {
+					writer.write(toCsvLine(bar));
+					writer.newLine();
+				}
+				total += page.size();
+			}
+			cursor = cursor.plusWeeks(1);
+		}
+		return total;
 	}
 
 	/** 读取 CSV 还原为时间升序的 Bar 列表（interval=M1、channelType=PLAYBACK） */
@@ -117,27 +146,6 @@ public class RLTrainingDataManager {
 		}
 		bars.sort(Comparator.comparingLong(Bar::actionTimestamp));
 		return bars;
-	}
-
-	/** 按周分页加载 [startDate, 今天] 的 M1 数据，返回时间升序列表 */
-	private List<Bar> fetchBarsAscending(IContract ic, LocalDate startDate) {
-		List<Bar> all = new ArrayList<>();
-		LocalDate cursor = startDate;
-		LocalDate today = LocalDate.now();
-		int emptyStreak = 0;
-		IDataSource dataSource = ic.dataSource();
-		while (!cursor.isAfter(today) && emptyStreak < 4) {
-			List<Bar> page = dataSource.getData(ic.contract(), Interval.M1, cursor, cursor.plusDays(6));
-			if (page == null || page.isEmpty()) {
-				emptyStreak++;
-			} else {
-				emptyStreak = 0;
-				all.addAll(page);
-			}
-			cursor = cursor.plusWeeks(1);
-		}
-		all.sort(Comparator.comparingLong(Bar::actionTimestamp));
-		return all;
 	}
 
 	private Path csvFile(String taskId, String fileName) {
