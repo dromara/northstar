@@ -59,40 +59,42 @@ class RLTrainingDataManagerTest {
 		when(ic.dataSource()).thenReturn(dataSource);
 	}
 
+	/** 生成 [from, to] 与 [startDate, dataEnd] 交集内的 M1 bar（3 根/天，降序返回模拟数据源） */
+	private List<Bar> barsForRange(LocalDate from, LocalDate to) {
+		LocalDate startDate = LocalDate.now().minusDays(30);
+		LocalDate dataEnd = startDate.plusDays(4);
+		List<Bar> bars = new ArrayList<>();
+		for (LocalDate day = from; !day.isAfter(to) && !day.isAfter(dataEnd); day = day.plusDays(1)) {
+			if (day.isBefore(startDate)) {
+				continue;
+			}
+			for (int i = 0; i < 3; i++) {
+				LocalTime time = LocalTime.of(10, 1).plusMinutes(i);
+				bars.add(Bar.builder()
+						.contract(contract)
+						.actionDay(day)
+						.actionTime(time)
+						.tradingDay(day)
+						.actionTimestamp(day.atTime(time).atZone(ZoneId.systemDefault()).toInstant().toEpochMilli())
+						.openPrice(3000 + i).highPrice(3010 + i)
+						.lowPrice(2990 + i).closePrice(3005 + i)
+						.openInterest(5000 + i).openInterestDelta(i)
+						.volume(1000 + i).volumeDelta(10 + i)
+						.turnover(1e6 + i).turnoverDelta(1e4 + i)
+						.preOpenInterest(4990 + i).preClosePrice(2999 + i).preSettlePrice(2998 + i)
+						.interval(Interval.M1)
+						.channelType(ChannelType.PLAYBACK)
+						.build());
+			}
+		}
+		bars.sort(Comparator.comparingLong(Bar::actionTimestamp).reversed());	// 数据源返回降序
+		return bars;
+	}
+
 	/** 数据源只在首个分页周内有数据（降序返回），之后连续空页触发翻页终止 */
 	private void stubOneWeekOfBars(LocalDate startDate) {
-		LocalDate dataEnd = startDate.plusDays(4);
 		when(dataSource.getData(eq(contract), eq(Interval.M1), any(LocalDate.class), any(LocalDate.class)))
-				.thenAnswer(inv -> {
-					LocalDate from = inv.getArgument(2);
-					LocalDate to = inv.getArgument(3);
-					List<Bar> bars = new ArrayList<>();
-					for (LocalDate day = from; !day.isAfter(to) && !day.isAfter(dataEnd); day = day.plusDays(1)) {
-						if (day.isBefore(startDate)) {
-							continue;
-						}
-						for (int i = 0; i < 3; i++) {
-							LocalTime time = LocalTime.of(10, 1).plusMinutes(i);
-							bars.add(Bar.builder()
-									.contract(contract)
-									.actionDay(day)
-									.actionTime(time)
-									.tradingDay(day)
-									.actionTimestamp(day.atTime(time).atZone(ZoneId.systemDefault()).toInstant().toEpochMilli())
-									.openPrice(3000 + i).highPrice(3010 + i)
-									.lowPrice(2990 + i).closePrice(3005 + i)
-									.openInterest(5000 + i).openInterestDelta(i)
-									.volume(1000 + i).volumeDelta(10 + i)
-									.turnover(1e6 + i).turnoverDelta(1e4 + i)
-									.preOpenInterest(4990 + i).preClosePrice(2999 + i).preSettlePrice(2998 + i)
-									.interval(Interval.M1)
-									.channelType(ChannelType.PLAYBACK)
-									.build());
-						}
-					}
-					bars.sort(Comparator.comparingLong(Bar::actionTimestamp).reversed());	// 数据源返回降序
-					return bars;
-				});
+				.thenAnswer(inv -> barsForRange(inv.getArgument(2), inv.getArgument(3)));
 	}
 
 	@Test
@@ -129,6 +131,19 @@ class RLTrainingDataManagerTest {
 		assertEquals(4990, first.preOpenInterest());
 		assertEquals(2999, first.preClosePrice());
 		assertEquals(2998, first.preSettlePrice());
+	}
+
+	@Test
+	void fetchHandlesImmutablePageFromDataSource() throws IOException {
+		LocalDate startDate = LocalDate.now().minusDays(30);
+		// 真实数据源返回不可变列表，stub 包装一层模拟
+		when(dataSource.getData(eq(contract), eq(Interval.M1), any(LocalDate.class), any(LocalDate.class)))
+				.thenAnswer(inv -> List.copyOf(barsForRange(inv.getArgument(2), inv.getArgument(3))));
+
+		int written = manager.fetchAndSave(ic, startDate, TASK_ID, "test-task");
+
+		assertEquals(15, written);
+		assertEquals(15, manager.load(TASK_ID, contract).size());
 	}
 
 	@Test

@@ -112,11 +112,13 @@ public class RLTrainingDataManager {
 		int emptyStreak = 0;
 		IDataSource dataSource = ic.dataSource();
 		while (!cursor.isAfter(today) && emptyStreak < 4) {
-			List<Bar> page = dataSource.getData(ic.contract(), Interval.M1, cursor, cursor.plusDays(6));
-			if (page == null || page.isEmpty()) {
+			List<Bar> data = dataSource.getData(ic.contract(), Interval.M1, cursor, cursor.plusDays(6));
+			if (data == null || data.isEmpty()) {
 				emptyStreak++;
 			} else {
 				emptyStreak = 0;
+				// 数据源可能返回不可变列表，拷贝后再排序
+				List<Bar> page = new ArrayList<>(data);
 				page.sort(Comparator.comparingLong(Bar::actionTimestamp));
 				for (Bar bar : page) {
 					writer.write(toCsvLine(bar));
