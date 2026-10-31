@@ -167,13 +167,15 @@ public class TradingEnvironment {
 				sandbox.setEnabled(true);
 			}
 			if (s == null) {	// 首个正式 bar 起等待初始决策点
-				// 预热第四层收口：初始观测推迟到指标稳定（复用策略 shouldObserve 的就绪守卫），
-				// maxHoldingBars 强触发兜底防死行情饿死采样
+				// 预热第四层收口：初始观测推迟到指标稳定。就绪守卫（isObservableReady）把关——
+				// 未就绪时不观测（预热不足被 maxHoldingBars 强触发会读到未就绪指标的空值）；
+				// 就绪后 shouldObserve 优先，maxHoldingBars 超时兜底防死行情饿死采样
 				if (decisionCursor < 0) {
 					decisionCursor = replay.cursor();	// 首个正式 bar：等待起点
 				}
-				if (replay.cursor() - decisionCursor < config.maxHoldingBars()
-						&& !strategy.shouldObserve(ctx, contract)) {
+				if (!strategy.isObservableReady(ctx, contract)
+						|| (replay.cursor() - decisionCursor < config.maxHoldingBars()
+								&& !strategy.shouldObserve(ctx, contract))) {
 					continue;
 				}
 				s = strategy.observe(ctx, contract);

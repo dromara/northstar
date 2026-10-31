@@ -18,10 +18,12 @@ import org.dromara.northstar.common.model.core.Contract;
 import org.dromara.northstar.common.model.core.ContractDefinition;
 import org.dromara.northstar.common.model.core.TradeTimeDefinition;
 import org.dromara.northstar.common.model.core.TimeSlot;
+import org.dromara.northstar.common.model.core.Tick;
 import org.dromara.northstar.common.IDataSource;
 import org.dromara.northstar.gateway.IContract;
 import org.dromara.northstar.rl.agent.RLAgent;
 import org.dromara.northstar.rl.experience.ExperienceStore;
+import org.dromara.northstar.strategy.IModuleStrategyContext;
 import org.dromara.northstar.strategy.example.RlTestStrategy;
 import org.dromara.northstar.strategy.rl.NormalizerType;
 import org.dromara.northstar.strategy.rl.PreprocessType;
@@ -60,6 +62,38 @@ public class TradingEnvironmentTest {
 		@Override
 		public RLStatePreprocessor rlPreprocessor() {
 			return _ -> new float[] {1, 1, 1, 1, 1, 1};
+		}
+	}
+
+	/**
+	 * 预热不足策略：就序延迟远超 maxHoldingBars，就绪前 observe() 读到未就绪指标即抛异常
+	 * （复现"初始阶段被 maxHoldingBars 超时强触发过早观测"的空值问题）
+	 */
+	public static class UnreadyObserveThrowsStrategy extends RlTestStrategy {
+		static final int READY_AFTER_TICKS = 4 * 40;	// 约 40 根 bar（每根 4 tick），远超 maxHoldingBars=10
+		private int tickCnt;
+
+		@Override
+		public void onTick(Tick tick) {
+			tickCnt++;	// 不开仓、不推理，仅计数驱动就绪守卫
+		}
+
+		@Override
+		public boolean isObservableReady(IModuleStrategyContext ctx, Contract contract) {
+			return tickCnt >= READY_AFTER_TICKS;
+		}
+
+		@Override
+		public boolean shouldObserve(IModuleStrategyContext ctx, Contract contract) {
+			return false;	// 死行情：决策点只能来自超时强触发
+		}
+
+		@Override
+		public float[] observe(IModuleStrategyContext ctx, Contract contract) {
+			if (!isObservableReady(ctx, contract)) {
+				throw new IllegalStateException("指标未就绪时观测：预热不足被超时强触发");
+			}
+			return super.observe(ctx, contract);
 		}
 	}
 
@@ -141,7 +175,8 @@ public class TradingEnvironmentTest {
 	}
 
 	private TradingEnvironment newEnv(RLAgent agent, RlTestStrategy strategy) {
-		// maxHoldingBars 取 10：初始决策点改为"指标就绪或强触发上限"后才观测（预热第四层收口），
+		// maxHoldingBars 取 10：初始决策点在策略就绪守卫（isObservableReady）通过后，
+		// 由 shouldObserve 触发或 maxHoldingBars 超时强触发产生（预热第四层收口），
 		// 上限须小于单局 bar 数上限(120)，否则低波动合成行情下整局无决策点、零采样
 		return new TradingEnvironment(gatewayContract, bars, 120, 300, strategy, agent, 0,
 				"rl-test", new TradingEnvironment.RLEnvConfig(100_000, 60, 10, 0.5, 120, 1));
@@ -313,6 +348,40 @@ public class TradingEnvironmentTest {
 		for (String[] cols : rows) {
 			int dt = Integer.parseInt(cols[14]);
 			assertTrue(dt >= 1 && dt <= 10, "dt 应被 maxHoldingBars 封顶，实际: " + dt);
+			assertEquals("0", cols[15], "无击穿，全部 transition 均为非 terminated");
+		}
+	}
+
+	@Test
+	void initialObservationWaitsForReadinessDespiteMaxHoldingBars() throws Exception {
+		// 就绪延迟(约40根bar)远超 maxHoldingBars(10)：初始决策点不得被超时强触发提前。
+		// 初始决策点本身不记录 transition，但会调用 observe()——修复前它在第 10 根正式 bar
+		// 就被强触发，UnreadyObserveThrowsStrategy 抛出"指标未就绪"异常（即预热不足的空值问题）；
+		// 修复后环境等到策略就绪才观测，之后超时强触发照常工作、dt 被封顶
+		List<Bar> flatBars = synthBars(3, 100, _ -> 3000);
+		Random fixedZero = new Random() {
+			@Override
+			public int nextInt(int bound) {
+				return 0;	// episode 固定从训练段起点开始，保证就绪点可推算
+			}
+		};
+		TradingEnvironment env = new TradingEnvironment(gatewayContract, flatBars, 20, 299,
+				new UnreadyObserveThrowsStrategy(), fixedActionAgent(TradeAction.HOLD), 0, "rl-late-ready",
+				new TradingEnvironment.RLEnvConfig(100_000, 20, 10, 0.9, 500, 1));
+
+		TradingEnvironment.SampleStats stats;
+		List<String[]> rows;
+		try (ExperienceStore store = new ExperienceStore(modelDir.resolve("versions/v1/rounds"), 6)) {
+			stats = env.sample(fixedZero, 1, 0.0, 11, store);
+			store.flush();
+			rows = shardRows(modelDir.resolve("versions/v1/rounds"), 11);
+		}
+
+		assertTrue(stats.transitions() > 1, "就绪后超时强触发应继续产生 transition");
+		assertEquals(stats.transitions(), rows.size());
+		for (String[] cols : rows) {
+			int dt = Integer.parseInt(cols[14]);
+			assertTrue(dt >= 1 && dt <= 10, "就绪后 dt 应被 maxHoldingBars 封顶，实际: " + dt);
 			assertEquals("0", cols[15], "无击穿，全部 transition 均为非 terminated");
 		}
 	}

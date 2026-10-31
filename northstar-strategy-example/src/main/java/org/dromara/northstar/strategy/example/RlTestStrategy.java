@@ -140,8 +140,13 @@ public class RlTestStrategy extends AbstractStrategy implements RLStrategy {
 	}
 
 	@Override
+	public boolean isObservableReady(IModuleStrategyContext ctx, Contract contract) {
+		return close.isReady() && maSlow.isReady() && hhv.isReady() && llv.isReady();
+	}
+
+	@Override
 	public boolean shouldObserve(IModuleStrategyContext ctx, Contract contract) {
-		if (!close.isReady() || !maSlow.isReady() || !hhv.isReady() || !llv.isReady()) {
+		if (!isObservableReady(ctx, contract)) {
 			return false;
 		}
 		double ret1 = close.value(0) / close.value(-1) - 1;

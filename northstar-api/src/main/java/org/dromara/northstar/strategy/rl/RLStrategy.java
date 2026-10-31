@@ -79,6 +79,24 @@ public interface RLStrategy extends TradeStrategy {
 	boolean shouldObserve(IModuleStrategyContext ctx, Contract contract);
 
 	/**
+	 * 观测就绪守卫：策略内部指标等前置状态已稳定，此时调用 {@link #observe} 不会产生空值/异常。
+	 *
+	 * 训练环境在初始决策点用它把关：未就绪时不观测（就绪前不受 maxHoldingBars 超时强触发——
+	 * 预热不足被强触发会读到未就绪指标的空值）；就绪后超时兜底继续生效，防死行情饿死采样。
+	 * 典型实现与 shouldObserve() 的就绪前置一致（如 RlTestStrategy 的各指标 isReady() 合取）。
+	 *
+	 * 必须廉价：纯指标状态判断，不做模型推理。
+	 * 默认返回 true：未实现该守卫的策略保持原有"超时强触发"行为（预热长度以 rlWarmupBars() 声明为准）。
+	 *
+	 * @param ctx		模组上下文
+	 * @param contract	采样合约
+	 * @return true 表示 observe() 已可安全调用
+	 */
+	default boolean isObservableReady(IModuleStrategyContext ctx, Contract contract) {
+		return true;
+	}
+
+	/**
 	 * 奖励函数：纯函数计算（不碰游标、不记账），含手续费/成本扣除。
 	 *
 	 * @param ctx	环境在决策点构造的结算单

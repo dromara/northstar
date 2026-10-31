@@ -149,7 +149,7 @@ public record RLModelSpec(
 ) {}
 ```
 
-接口另有两个带默认实现的方法：`default int rlWarmupBars() { return 60; }`（指标预热所需 bar 数，创建训练任务时静态校验预热时段 bar 数不低于该值，见 §5.3）；`default RLStatePreprocessor rlPreprocessor()`（**仅 `preprocessing = CUSTOM` 时被调用**，默认实现快速失败——声明 CUSTOM 却不提供预处理器会在创建训练任务时（syncModel 校验）暴露。
+接口另有三个带默认实现的方法：`default int rlWarmupBars() { return 60; }`（指标预热所需 bar 数，创建训练任务时静态校验预热时段 bar 数不低于该值，见 §5.3）；`default RLStatePreprocessor rlPreprocessor()`（**仅 `preprocessing = CUSTOM` 时被调用**，默认实现快速失败——声明 CUSTOM 却不提供预处理器会在创建训练任务时（syncModel 校验）暴露；`default boolean isObservableReady(...) { return true; }`（观测就绪守卫，见 §5.3 预热第四层收口）。
 
 要点：
 
@@ -265,7 +265,7 @@ enum AdvanceResult {
 1. 游标层：locate 回溯 warmupBars 根，预热段 `WARMUP` 语义隔离；
 2. 配置层：`warmupBars = max(策略各指标回看周期) × 安全系数`（EMA/ATR 等递推指标需 2~3 倍 burn-in），与实盘模组的 `weeksOfDataForPreparation` 语义对齐；
 3. 数据层：数据缓存从**预热起始日**开始加载；启动训练时静态校验"预热时段 bar 数 ≥ warmupBars"，不满足直接拒绝——预热不足从运行期事故变成配置期错误；
-4. 判定层：episode 正式段的**初始决策点**推迟到策略 `shouldObserve()` 首次返回 true（或距首个正式 bar 达到 maxHoldingBars 强触发上限）——`shouldObserve()` 内含策略的指标就绪守卫（如 RlTestStrategy 的 `isReady()`），指标未稳定时不会采到第一批 transition；数够根数只是必要条件。
+4. 判定层：episode 正式段的**初始决策点**以策略的就绪守卫 `isObservableReady()` 把关——未就绪时不观测（就绪前不受 maxHoldingBars 超时强触发，预热不足被强触发会读到未就绪指标的空值）；就绪后 `shouldObserve()` 首次返回 true，或距首个正式 bar 达到 maxHoldingBars 强触发上限，即产生首个决策点（防死行情饿死采样）。指标未稳定时不会采到第一批 transition，数够根数只是必要条件。
 
 ### 5.4 经验数据：增量读取
 
@@ -301,7 +301,7 @@ s' = observe(); R = 区间累计收益 - 交易成本
 - 经验 CSV 增加 `dt` 列（间隔 bar 数）；DQN target 计算改为 `R·a(dt) + γ^dt · max Q(s')`——不定长转移必须按 `γ^Δt` 折扣，否则"持有 5 根赚 100"与"持有 50 根赚 100"被视为等价，模型学不到时间价值；其中 `a(dt) = (1−γ^dt)/((1−γ)·dt)` 为**年金校正**因子：区间奖励 R 是 dt 根 bar 的不打折累加，按"区间内收益均匀累积"假设折算为等价打折回报，消除"R 随 dt 全额累加、bootstrap 却按 γ^dt 衰减"的持仓时长不对称（dt=1 时因子恒为 1，行为不变）；
 - **γ 的自动量纲（γ≤0 时生效）**：γ 的时间常数 τ=−1/ln γ 须与 dt 的量纲（bar）匹配——固定 0.99 的 τ≈100 bar，单局较长时一次长持仓转移就把 bootstrap 打到 e^(−1) 量级，Q 退化为短视。故 γ 配置 ≤0（`DqnHyperParams` 默认值）时按 **τ = 单局最长 bar 数**自动推导 γ=e^(−1/τ)（Java 经 `--episode-bars` 传任务参数，Python `resolve_gamma` 解析，显式正值 γ 优先）；单局内的远期价值衰减被控制在温和区间，持仓时长偏好交给 reward shaping（`dt` 已入 `RLRewardContext`）表达。每轮 stdout 输出 `GAMMA=…` 供复盘核对实际生效值；
 - **强制触发点**（纯事件触发的失效兜底）：
-  - 超时触发：maxHoldingBars（如 240 根），防死行情里永不触发导致数据饿死；
+  - 超时触发：maxHoldingBars（如 240 根），防死行情里永不触发导致数据饿死；**初始决策点的超时强触发以策略 `isObservableReady()` 为前置**——未就绪不触发（预热不足被强触发会读到未就绪指标的空值），就绪后才启用超时兜底；
   - 回合边界：数据耗尽时强制平仓并记录最后一条 transition（truncated 语义）；
   - 风控触发：权益击穿阈值为 terminated（真失败）；止损只是普通决策点，两者不得混淆。
 
