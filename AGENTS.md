@@ -421,7 +421,7 @@ nohup java -Xlog:gc*:gc.log -Xms2g -Xmx2g \
 
 ### 环境初始化
 
-- `env.sh`（Linux）：创建 `~/northstar-env` 和 `~/northstar-dist`，安装 JDK 25；并在 `~/northstar-env/rl-venv` 创建 RL 训练虚拟环境、安装依赖（`REQUIREMENTS` 环境变量可指定 requirements.txt，找不到时安装内置默认依赖）、写入 `NS_RL_PYTHON`
+- `env.sh`（Linux）：创建 `~/northstar-env` 和 `~/northstar-dist`，安装 JDK 25；并在 `~/northstar-env/rl-venv` 创建 RL 训练虚拟环境、安装内置依赖（torch/gymnasium/numpy/pytest 直接内嵌在脚本中，不依赖 requirements.txt）、写入 `NS_RL_PYTHON`
 - `env.ps1`（Windows）：创建 `c:\northstar_env\` 和 `c:\northstar_dist\`，安装 JDK 25 MSI 并更新用户 PATH；并在 `c:\northstar_env\rl-venv` 创建 RL 训练虚拟环境、写入用户级环境变量 `NS_RL_PYTHON`
 
 ### Docker / CI
