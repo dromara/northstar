@@ -12,7 +12,6 @@ import org.dromara.northstar.common.model.core.Contract;
 import org.dromara.northstar.common.model.core.Tick;
 import org.dromara.northstar.rl.model.RLModelStore;
 import org.dromara.northstar.strategy.AbstractStrategy;
-import org.dromara.northstar.strategy.IModuleStrategyContext;
 import org.dromara.northstar.strategy.rl.NormalizerType;
 import org.dromara.northstar.strategy.rl.PreprocessType;
 import org.dromara.northstar.strategy.rl.RLFeatureSpec;
@@ -180,16 +179,16 @@ class RLModelLoaderTest {
 		}
 
 		@Override
-		public float[] observe(IModuleStrategyContext ctx, Contract contract) {
+		public float[] observe(Contract contract) {
 			return new float[spec.stateDim()];
 		}
 
 		@Override
-		public void onAction(TradeAction action, IModuleStrategyContext ctx, Contract contract) {
+		public void onAction(TradeAction action, Contract contract) {
 		}
 
 		@Override
-		public boolean shouldObserve(IModuleStrategyContext ctx, Contract contract) {
+		public boolean shouldObserve(Contract contract) {
 			return false;
 		}
 

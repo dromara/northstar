@@ -13,7 +13,6 @@ import org.dromara.northstar.rl.env.AdvanceResult;
 import org.dromara.northstar.rl.env.MarketReplay;
 import org.dromara.northstar.rl.experience.ExperienceStore;
 import org.dromara.northstar.rl.experience.Transition;
-import org.dromara.northstar.strategy.IModuleStrategyContext;
 import org.dromara.northstar.strategy.rl.EpisodeEnd;
 import org.dromara.northstar.strategy.rl.PreprocessType;
 import org.dromara.northstar.strategy.rl.RLRewardContext;
@@ -146,7 +145,6 @@ public class TradingEnvironment {
 	private SampleStats runLoop(RLModuleSandbox sandbox, double epsilon, int round,
 			ExperienceStore store, Random rng, boolean greedy) {
 		RLStrategy strategy = sandbox.strategy();
-		IModuleStrategyContext ctx = sandbox.context();
 		sandbox.setEnabled(false);
 
 		float[] s = null;
@@ -173,22 +171,22 @@ public class TradingEnvironment {
 				if (decisionCursor < 0) {
 					decisionCursor = replay.cursor();	// 首个正式 bar：等待起点
 				}
-				if (!strategy.isObservableReady(ctx, contract)
+				if (!strategy.isObservableReady(contract)
 						|| (replay.cursor() - decisionCursor < config.maxHoldingBars()
-								&& !strategy.shouldObserve(ctx, contract))) {
+								&& !strategy.shouldObserve(contract))) {
 					continue;
 				}
-				s = strategy.observe(ctx, contract);
+				s = strategy.observe(contract);
 				a = chooseAction(s, epsilon, rng, greedy);
-				strategy.onAction(a, ctx, contract);
+				strategy.onAction(a, contract);
 				prevEquity = sandbox.equity();
 				decisionCursor = replay.cursor();
 				continue;
 			}
 			int dt = replay.cursor() - decisionCursor;
 			boolean ruin = sandbox.equity() < config.initBalance() * (1 - config.ruinThreshold());
-			if (ruin || strategy.shouldObserve(ctx, contract) || dt >= config.maxHoldingBars()) {
-				float[] ns = strategy.observe(ctx, contract);
+			if (ruin || strategy.shouldObserve(contract) || dt >= config.maxHoldingBars()) {
+				float[] ns = strategy.observe(contract);
 				double currEquity = sandbox.equity();
 				RLRewardContext rewardCtx = new RLRewardContext(prevEquity, currEquity,
 						sandbox.drainIntervalTrades(), dt, ruin ? EpisodeEnd.TERMINATED : EpisodeEnd.NONE);
@@ -206,7 +204,7 @@ public class TradingEnvironment {
 				}
 				s = ns;
 				a = chooseAction(s, epsilon, rng, greedy);
-				strategy.onAction(a, ctx, contract);
+				strategy.onAction(a, contract);
 				prevEquity = currEquity;
 				decisionCursor = replay.cursor();
 			}
@@ -215,7 +213,7 @@ public class TradingEnvironment {
 		if (s != null) {
 			sandbox.forceClose();
 			int dt = Math.max(1, replay.cursor() - decisionCursor);
-			float[] ns = strategy.observe(ctx, contract);
+			float[] ns = strategy.observe(contract);
 			double currEquity = sandbox.equity();
 			double reward = strategy.reward(new RLRewardContext(prevEquity, currEquity,
 					sandbox.drainIntervalTrades(), dt, EpisodeEnd.TRUNCATED));

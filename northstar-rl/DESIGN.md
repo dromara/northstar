@@ -132,13 +132,15 @@ northstar-rl/models/{modelId}/
 public interface RLStrategy extends TradeStrategy {
     String modelName();                                // 模型名 = 网络结构身份（Python registry.py 同名注册键）
     RLModelSpec rlSpec();                              // 状态特征清单 + 动作枚举 + 预处理类型
-    float[] observe(IModuleStrategyContext ctx, Contract contract);  // 状态向量构建
+    float[] observe(Contract contract);  // 状态向量构建
     /** 动作→下单翻译，训练与实盘共用同一份逻辑，保证训推一致 */
-    void onAction(TradeAction action, IModuleStrategyContext ctx, Contract contract);
+    void onAction(TradeAction action, Contract contract);
     /** 决策点触发条件：每根 bar 结束后由环境评估（必须廉价，纯指标判断，不做模型推理） */
-    boolean shouldObserve(IModuleStrategyContext ctx, Contract contract);
+    boolean shouldObserve(Contract contract);
     double reward(RLRewardContext ctx);                // 奖励函数（含手续费/成本扣除）
 }
+
+方法签名不传入模组上下文：实现类经由 `ContextAware.setContext` 持有上下文（继承 `AbstractStrategy` 时直接用其受保护的 `ctx` 字段），训练环境驱动的就是已绑定自身模组的策略实例。
 
 public record RLFeatureSpec(String name, NormalizerType normalizer, String description) {}
 

@@ -1,7 +1,6 @@
 package org.dromara.northstar.strategy.rl;
 
 import org.dromara.northstar.common.model.core.Contract;
-import org.dromara.northstar.strategy.IModuleStrategyContext;
 import org.dromara.northstar.strategy.TradeStrategy;
 
 /**
@@ -12,6 +11,10 @@ import org.dromara.northstar.strategy.TradeStrategy;
  *
  * 探索（ε-greedy）与经验簿记（transition 记录）归训练环境，策略零 RL 簿记负担；
  * RL 动作最终翻译成普通下单调用，既有风控过滤器、状态机、资金校验全部继续生效。
+ *
+ * 本接口的方法不再传入模组上下文：实现类经由 {@link ContextAware#setContext}
+ * 持有上下文（继承 AbstractStrategy 时直接使用其受保护的 ctx 字段），
+ * 训练环境驱动的一定是已绑定上下文、且就是策略自身模组的策略实例。
  */
 public interface RLStrategy extends TradeStrategy {
 
@@ -54,21 +57,19 @@ public interface RLStrategy extends TradeStrategy {
 	/**
 	 * 状态向量构建：返回与 rlSpec().features 一一对应的归一化特征值
 	 *
-	 * @param ctx		模组上下文
 	 * @param contract	采样合约
 	 * @return			状态向量（长度 = stateDim）
 	 */
-	float[] observe(IModuleStrategyContext ctx, Contract contract);
+	float[] observe(Contract contract);
 
 	/**
 	 * 动作 -> 下单翻译。训练与实盘共用同一份逻辑，保证训推一致。
 	 * 实现内部应调用 ctx.submitOrderReq(...) 完成下单。
 	 *
 	 * @param action	模型输出动作
-	 * @param ctx		模组上下文
 	 * @param contract	采样合约
 	 */
-	void onAction(TradeAction action, IModuleStrategyContext ctx, Contract contract);
+	void onAction(TradeAction action, Contract contract);
 
 	/**
 	 * 决策点触发条件：每根 bar 结束后由环境评估。
@@ -76,7 +77,7 @@ public interface RLStrategy extends TradeStrategy {
 	 *
 	 * @return true 表示需要重新观测并决策
 	 */
-	boolean shouldObserve(IModuleStrategyContext ctx, Contract contract);
+	boolean shouldObserve(Contract contract);
 
 	/**
 	 * 观测就绪守卫：策略内部指标等前置状态已稳定，此时调用 {@link #observe} 不会产生空值/异常。
@@ -88,11 +89,10 @@ public interface RLStrategy extends TradeStrategy {
 	 * 必须廉价：纯指标状态判断，不做模型推理。
 	 * 默认返回 true：未实现该守卫的策略保持原有"超时强触发"行为（预热长度以 rlWarmupBars() 声明为准）。
 	 *
-	 * @param ctx		模组上下文
 	 * @param contract	采样合约
 	 * @return true 表示 observe() 已可安全调用
 	 */
-	default boolean isObservableReady(IModuleStrategyContext ctx, Contract contract) {
+	default boolean isObservableReady(Contract contract) {
 		return true;
 	}
 

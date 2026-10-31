@@ -77,9 +77,9 @@ models/{模型名}/versions/v{n}/
 |---|---|
 | `modelName()` | 声明绑定的模型名（须与 Python `registry.py` 注册键一致） |
 | `rlSpec()` | 状态特征清单 + 动作枚举 + 预处理类型 |
-| `observe(ctx, 合约)` | 把当前市场状态编码成**状态向量**（如收益率、相对均线偏离、当前仓位） |
-| `shouldObserve(ctx, 合约)` | **决策点触发条件**：何时需要重新观测（纯指标判断，必须廉价） |
-| `onAction(action, ctx, 合约)` | 把模型动作翻译成普通下单调用（`buyOpen` / `sellClose`…） |
+| `observe(合约)` | 把当前市场状态编码成**状态向量**（如收益率、相对均线偏离、当前仓位） |
+| `shouldObserve(合约)` | **决策点触发条件**：何时需要重新观测（纯指标判断，必须廉价） |
+| `onAction(action, 合约)` | 把模型动作翻译成普通下单调用（`buyOpen` / `sellClose`…） |
 | `reward(ctx)` | **奖励函数**：区间收益减去交易成本，可自定义形状（如权益击穿重罚） |
 
 两个设计要点：

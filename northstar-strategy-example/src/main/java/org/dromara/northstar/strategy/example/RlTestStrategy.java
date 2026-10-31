@@ -18,7 +18,6 @@ import org.dromara.northstar.indicator.trend.MAIndicator;
 import org.dromara.northstar.rl.agent.DqnAgent;
 import org.dromara.northstar.rl.agent.RLModelLoader;
 import org.dromara.northstar.strategy.AbstractStrategy;
-import org.dromara.northstar.strategy.IModuleStrategyContext;
 import org.dromara.northstar.strategy.StrategicComponent;
 import org.dromara.northstar.strategy.rl.EpisodeEnd;
 import org.dromara.northstar.strategy.rl.NormalizerType;
@@ -122,7 +121,7 @@ public class RlTestStrategy extends AbstractStrategy implements RLStrategy {
 	}
 
 	@Override
-	public float[] observe(IModuleStrategyContext ctx, Contract contract) {
+	public float[] observe(Contract contract) {
 		double c0 = close.value(0);
 		double c1 = close.value(-1);
 		double c5 = close.value(-5);
@@ -140,13 +139,13 @@ public class RlTestStrategy extends AbstractStrategy implements RLStrategy {
 	}
 
 	@Override
-	public boolean isObservableReady(IModuleStrategyContext ctx, Contract contract) {
+	public boolean isObservableReady(Contract contract) {
 		return close.isReady() && maSlow.isReady() && hhv.isReady() && llv.isReady();
 	}
 
 	@Override
-	public boolean shouldObserve(IModuleStrategyContext ctx, Contract contract) {
-		if (!isObservableReady(ctx, contract)) {
+	public boolean shouldObserve(Contract contract) {
+		if (!isObservableReady(contract)) {
 			return false;
 		}
 		double ret1 = close.value(0) / close.value(-1) - 1;
@@ -160,22 +159,22 @@ public class RlTestStrategy extends AbstractStrategy implements RLStrategy {
 	}
 
 	@Override
-	public void onAction(TradeAction action, IModuleStrategyContext ctx, Contract contract) {
+	public void onAction(TradeAction action, Contract contract) {
 		switch (action) {
 			case BUY -> {
 				if (positionFlag() < 0) {	// 平空
-					submit(ctx, contract, DirectionEnum.D_Buy, OffsetFlagEnum.OF_Close);
+					submit(contract, DirectionEnum.D_Buy, OffsetFlagEnum.OF_Close);
 				}
 				if (positionFlag() <= 0) {	// 开多
-					submit(ctx, contract, DirectionEnum.D_Buy, OffsetFlagEnum.OF_Open);
+					submit(contract, DirectionEnum.D_Buy, OffsetFlagEnum.OF_Open);
 				}
 			}
 			case SELL -> {
 				if (positionFlag() > 0) {	// 平多
-					submit(ctx, contract, DirectionEnum.D_Sell, OffsetFlagEnum.OF_Close);
+					submit(contract, DirectionEnum.D_Sell, OffsetFlagEnum.OF_Close);
 				}
 				if (positionFlag() >= 0) {	// 开空
-					submit(ctx, contract, DirectionEnum.D_Sell, OffsetFlagEnum.OF_Open);
+					submit(contract, DirectionEnum.D_Sell, OffsetFlagEnum.OF_Open);
 				}
 			}
 			case HOLD -> { /* 观望 */ }
@@ -197,10 +196,10 @@ public class RlTestStrategy extends AbstractStrategy implements RLStrategy {
 	@Override
 	public void onMergedBar(Bar bar) {
 		// 实盘路径：与训练环境执行完全相同的钩子代码路径（训推一致）
-		if (params.modelVersion > 0 && shouldObserve(ctx, bar.contract())) {
+		if (params.modelVersion > 0 && shouldObserve(bar.contract())) {
 			try {
-				TradeAction action = liveAgent().act(observe(ctx, bar.contract()));
-				onAction(action, ctx, bar.contract());
+				TradeAction action = liveAgent().act(observe(bar.contract()));
+				onAction(action, bar.contract());
 			} catch (Exception e) {
 				throw new IllegalStateException("RL 推理失败", e);
 			}
@@ -225,7 +224,7 @@ public class RlTestStrategy extends AbstractStrategy implements RLStrategy {
 		return 0;
 	}
 
-	private void submit(IModuleStrategyContext ctx, Contract contract, DirectionEnum dir, OffsetFlagEnum offset) {
+	private void submit(Contract contract, DirectionEnum dir, OffsetFlagEnum offset) {
 		ctx.submitOrderReq(SubmitOrderReq.builder()
 				.contract(contract)
 				.direction(dir)

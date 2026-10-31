@@ -23,7 +23,6 @@ import org.dromara.northstar.common.IDataSource;
 import org.dromara.northstar.gateway.IContract;
 import org.dromara.northstar.rl.agent.RLAgent;
 import org.dromara.northstar.rl.experience.ExperienceStore;
-import org.dromara.northstar.strategy.IModuleStrategyContext;
 import org.dromara.northstar.strategy.example.RlTestStrategy;
 import org.dromara.northstar.strategy.rl.NormalizerType;
 import org.dromara.northstar.strategy.rl.PreprocessType;
@@ -79,21 +78,21 @@ public class TradingEnvironmentTest {
 		}
 
 		@Override
-		public boolean isObservableReady(IModuleStrategyContext ctx, Contract contract) {
+		public boolean isObservableReady(Contract contract) {
 			return tickCnt >= READY_AFTER_TICKS;
 		}
 
 		@Override
-		public boolean shouldObserve(IModuleStrategyContext ctx, Contract contract) {
+		public boolean shouldObserve(Contract contract) {
 			return false;	// 死行情：决策点只能来自超时强触发
 		}
 
 		@Override
-		public float[] observe(IModuleStrategyContext ctx, Contract contract) {
-			if (!isObservableReady(ctx, contract)) {
+		public float[] observe(Contract contract) {
+			if (!isObservableReady(contract)) {
 				throw new IllegalStateException("指标未就绪时观测：预热不足被超时强触发");
 			}
-			return super.observe(ctx, contract);
+			return super.observe(contract);
 		}
 	}
 
