@@ -1,4 +1,4 @@
-# 注意：防止文件访问权限问题,请先在Power shell 执行
+﻿# 注意：防止文件访问权限问题,请先在Power shell 执行
 # set-executionpolicy remotesigned
 # 选Y
 #
@@ -145,7 +145,8 @@ if failures:
     sys.exit(1)
 print(f"Python {sys.version.split()[0]}, all RL dependencies verified")
 '@
-		& $VenvPython -c $verifyScript
+		# 通过 stdin 传入脚本而非 -c 参数：PS 5.1 向原生程序传参时无法正确处理内嵌双引号，会截断 f"..." 字符串
+		$verifyScript | & $VenvPython -
 		if($LASTEXITCODE -ne 0){
 			"WARNING: RL 依赖自检失败（详见上方输出），强化学习训练将不可用。请检查网络后重跑本脚本；如官方源无法访问，可先执行 `$env:PIP_INDEX_URL='https://pypi.tuna.tsinghua.edu.cn/simple' 再重试"
 		} else {

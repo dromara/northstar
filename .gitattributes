@@ -1,0 +1,6 @@
+# Shell 脚本强制 LF，避免 CRLF 导致 Linux 下 bash 报错（如 "invalid option name pipefail"）
+*.sh text eol=lf
+# PowerShell 脚本保持 CRLF（Windows 平台）
+# 注意：env.ps1 需保留 UTF-8 BOM（文件头 EF BB BF），
+# Windows PowerShell 5.1 依赖 BOM 识别 UTF-8，缺失时中文会按 GBK 误读导致解析错误
+*.ps1 text eol=crlf
