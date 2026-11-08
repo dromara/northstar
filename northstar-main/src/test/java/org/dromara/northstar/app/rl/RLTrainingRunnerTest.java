@@ -84,7 +84,7 @@ class RLTrainingRunnerTest {
 		for (TradingEnvironment env : List.of(env0, env1)) {
 			when(env.stateDim()).thenReturn(6);
 			when(env.sample(any(), anyInt(), anyDouble(), anyInt(), any()))
-					.thenAnswer(inv -> new TradingEnvironment.SampleStats(10, 5, 25, inv.getArgument(1)));
+					.thenAnswer(inv -> new TradingEnvironment.SampleStats(10, 5, 25, inv.getArgument(1), 500));
 			when(env.evaluate()).thenReturn(new TradingEnvironment.EvalOutcome(List.of(), 100_000, 100_000));
 		}
 		when(trainExecutor.trainRound(any(), anyInt(), anyInt(), any(), anyLong(), anyInt()))
@@ -356,5 +356,38 @@ class RLTrainingRunnerTest {
 		assertEquals(2, record.getCurrentRound());
 		assertEquals(2, record.getMetrics().size());
 		assertEquals(0.5, record.getMetrics().get(0).getLoss());
+	}
+
+	/* ---------- 连续空轮 fail-fast ---------- */
+
+	@Test
+	void failsFastAfterConsecutiveIdleRounds() throws Exception {
+		record.setTotalRounds(10);
+		// 每轮都无有效梯度更新（经验池样本不足，loss=NaN）
+		when(trainExecutor.trainRound(any(), anyInt(), anyInt(), any(), anyLong(), anyInt()))
+				.thenReturn(new RLTrainExecutor.RLTrainResult(Double.NaN, 0, 10));
+
+		runToEnd(newRunner(List.of(env0), new Semaphore(1)));
+
+		assertEquals(RLTrainingStatus.FAILED, record.getStatus());
+		assertNotNull(record.getFailReason());
+		assertEquals(RLTrainingRunner.MAX_IDLE_ROUNDS, record.getMetrics().size(), "达到空轮上限即停止，不跑完全部轮数");
+		assertNull(record.getMetrics().get(0).getLoss(), "NaN loss 应归一为 null");
+	}
+
+	@Test
+	void idleRoundCounterResetsAfterProductiveRound() throws Exception {
+		record.setTotalRounds(10);
+		// 每第 5 轮为有效训练轮：连续空轮最多 4 轮，不触发 fail-fast
+		AtomicInteger calls = new AtomicInteger();
+		when(trainExecutor.trainRound(any(), anyInt(), anyInt(), any(), anyLong(), anyInt())).thenAnswer(_ -> {
+			boolean productive = calls.incrementAndGet() % RLTrainingRunner.MAX_IDLE_ROUNDS == 0;
+			return new RLTrainExecutor.RLTrainResult(productive ? 0.5 : Double.NaN, productive ? 100 : 0, 1000);
+		});
+
+		runToEnd(newRunner(List.of(env0), new Semaphore(1)));
+
+		assertEquals(RLTrainingStatus.FINISHED, record.getStatus());
+		assertEquals(10, record.getMetrics().size(), "空轮计数被有效轮清零，应跑完全部轮数");
 	}
 }

@@ -117,6 +117,11 @@ class RLModelStoreTest {
         }
 
         @Override
+        public boolean isWarmupCompleted(Contract contract) {
+            return true;	// 模型仓库测试无关预热，恒为已完成
+        }
+
+        @Override
         public double reward(RLRewardContext ctx) {
             return 0;
         }

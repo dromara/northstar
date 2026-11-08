@@ -27,6 +27,7 @@ import org.dromara.northstar.gateway.TradeGateway;
 import org.dromara.northstar.gateway.playback.ticker.SimplePriceSimulation;
 import org.dromara.northstar.gateway.playback.ticker.TickEntry;
 import org.dromara.northstar.gateway.sim.trade.AccountPosition;
+import org.dromara.northstar.kline.KlineGenerator;
 import org.dromara.northstar.module.PlaybackModuleContext;
 import org.dromara.northstar.strategy.IAccount;
 import org.dromara.northstar.strategy.rl.RLStrategy;
@@ -56,6 +57,8 @@ public class RLModuleSandbox {
 	private final InMemoryAccountRepository accountRepo;
 	private final Contract contract;
 	private final SimplePriceSimulation tickSimulator = new SimplePriceSimulation();
+	/** 多周期K线合成：M1 bar 逐级合成为 M3/M15/H1/... 后回调 ctx.onBar，与模组回测链路一致 */
+	private final KlineGenerator klineGen;
 
 	private RLModuleSandbox(RLStrategy strategy, PlaybackModuleContext ctx, RLModuleAccount account,
 			InMemoryAccountRepository accountRepo, Contract contract) {
@@ -64,6 +67,7 @@ public class RLModuleSandbox {
 		this.account = account;
 		this.accountRepo = accountRepo;
 		this.contract = contract;
+		this.klineGen = new KlineGenerator(contract, ctx::onBar);
 	}
 
 	/**
@@ -127,14 +131,14 @@ public class RLModuleSandbox {
 		ctx.setEnabled(enabled);
 	}
 
-	/** 喂一根 bar：先生成模拟 tick 序列（驱动最新价与持仓浮盈），再喂 bar（驱动指标与策略） */
+	/** 喂一根 bar：先生成模拟 tick 序列（驱动最新价与持仓浮盈），再把 bar 经多周期合成后喂给模组（驱动指标与策略） */
 	public void feed(Bar bar) {
 		for (TickEntry entry : tickSimulator.generateFrom(bar)) {
 			Tick tick = makeTick(entry, bar);
 			ctx.onTick(tick);
 			account.onTick(tick);	// 模组账户持仓浮盈依赖最新价
 		}
-		ctx.onBar(bar);
+		klineGen.updateBar(bar);
 	}
 
 	/** 模组权益 = 静态权益（初始资金 + 已实现盈亏 - 手续费）+ 持仓浮动盈亏 */

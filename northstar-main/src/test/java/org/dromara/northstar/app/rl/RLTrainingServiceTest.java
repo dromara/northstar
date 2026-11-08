@@ -714,26 +714,12 @@ class RLTrainingServiceTest {
 	}
 
 	@Test
-	void buildRunnerRejectsInsufficientWarmupBars() throws Exception {
-		RLTrainingTaskRecord ready = readyRecord();
-		IContract ic = mock(IContract.class);
-		when(ic.contract()).thenReturn(mock(org.dromara.northstar.common.model.core.Contract.class));
-		when(mktCenter.getContract(eq(ChannelType.PLAYBACK), anyString())).thenReturn(ic);
-		// 全部 bar 早于训练起始日：预热段仅 10 根，不足策略要求的 60 根
-		when(dataManager.load(eq(ready.getTaskId()), any())).thenReturn(barsOn("2024-01-10", 10));
-
-		IllegalStateException e = assertThrows(IllegalStateException.class,
-				() -> rawService().buildRunner(ready));
-		assertTrue(e.getMessage().contains("预热时段"), e.getMessage());
-	}
-
-	@Test
 	void buildRunnerRejectsInvalidTimeSplit() throws Exception {
 		RLTrainingTaskRecord ready = readyRecord();
 		IContract ic = mock(IContract.class);
 		when(ic.contract()).thenReturn(mock(org.dromara.northstar.common.model.core.Contract.class));
 		when(mktCenter.getContract(eq(ChannelType.PLAYBACK), anyString())).thenReturn(ic);
-		// 训练段 70 根（满足预热），但全部 bar 早于验证起始日：验证段为空
+		// 全部 bar 早于验证起始日：验证段为空
 		List<org.dromara.northstar.common.model.core.Bar> bars = new ArrayList<>(barsOn("2024-01-15", 70));
 		bars.addAll(barsOn("2024-02-15", 30));
 		when(dataManager.load(eq(ready.getTaskId()), any())).thenReturn(bars);

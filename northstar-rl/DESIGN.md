@@ -151,7 +151,7 @@ public record RLModelSpec(
 ) {}
 ```
 
-接口另有三个带默认实现的方法：`default int rlWarmupBars() { return 60; }`（指标预热所需 bar 数，创建训练任务时静态校验预热时段 bar 数不低于该值，见 §5.3）；`default RLStatePreprocessor rlPreprocessor()`（**仅 `preprocessing = CUSTOM` 时被调用**，默认实现快速失败——声明 CUSTOM 却不提供预处理器会在创建训练任务时（syncModel 校验）暴露；`default boolean isObservableReady(...) { return true; }`（观测就绪守卫，见 §5.3 预热第四层收口）。
+接口另有一个带默认实现的方法 `default RLStatePreprocessor rlPreprocessor()`（**仅 `preprocessing = CUSTOM` 时被调用**，默认实现快速失败——声明 CUSTOM 却不提供预处理器会在创建训练任务时（syncModel 校验）暴露）。`boolean isWarmupCompleted(Contract)`（预热完成判定，见 §5.3 启用把关）与 observe/onAction/shouldObserve/reward 一样为抽象方法，**无默认实现**——每个策略必须有意识地定义自己的预热完成标准（典型实现：各指标 `isReady()` 合取）。
 
 要点：
 
@@ -200,10 +200,10 @@ public record RLModelSpec(
 | 沙箱初始资金 | 每局初始资金（initBalance > 0） |
 | 决策点超时强触发 bar 数 | maxHoldingBars ≥ 1，纯事件触发的失效兜底（见 §5.5） |
 | 权益击穿阈值 | ruinThreshold ∈ (0, 1)，权益跌破初始资金 × 阈值判 terminated |
-| 单局最长 bar 数 | maxEpisodeBars ≥ 1 |
+| 单局最长 bar 数 | maxEpisodeBars ≥ 1，单局上限保护：起点随机、正式段回放至训练段末尾，超出该上限才截断（默认取大值近似不限制，防配置失误单局无限拉长） |
 | 超参数 | 字段清单来自模型的 Hyperparameter 定义（见 §3.1 的键命名契约），值预填自基准版本 metadata |
 
-三个起始日期的设计同时解决了：训练/验证集人为划分（防过拟合）、指标预热范围（episode 前必须有预热前缀，只喂数据不采样）。
+三个起始日期的设计同时解决了：训练/验证集人为划分（防过拟合）、指标预热的历史范围（数据从预热起始日开始缓存，episode 开局从数据起点喂数直至策略就绪守卫放行，预热起始日越早各 episode 的就绪等待越短）。
 
 **任务持久化**：任务落 `RL_TRAINING_TASK` 表（taskId + dataStr JSON，含每轮指标列表），模式同 `EXPLORER_TASK`。
 
@@ -227,7 +227,7 @@ public record RLModelSpec(
 - **训练启动时从 CSV 读入**并缓存于各 Environment 的 MarketReplay 内（Bar 数组）；之后所有 episode 的 `reset()` 只移动游标，**零 I/O**；
 - 内存估算：M1 bar ≈ 100B，3 年 ≈ 25 万根 ≈ 25MB/合约，10 合约 ≈ 250MB，可接受；超出时按合约分段加载 + LRU 置换（v2）；
 - 跨任务共享缓存（key = unifiedSymbol + 时段）列入 v2，v1 为任务级缓存；
-- 指标预热逐 episode 重算（指标对象无法简单快照），成本 = 预热 bar 数 × episode 数；如需优化再引入指标快照机制（v2）。
+- 指标预热逐 episode 重算（指标对象无法简单快照，episode 开局喂数直至 `isWarmupCompleted()` 放行），成本 = 各 episode 开局到预热完成的 bar 数 × episode 数；如需优化再引入指标快照机制（v2）。
 
 **数据归属原则（任务级 vs 版本级）**：任务不拥有版本，任务只是产出一个版本的过程。数据按生命周期划分存放位置：
 
@@ -236,38 +236,33 @@ public record RLModelSpec(
 
 训练产物不放任务目录的理由：① model 是跨任务迭代的长期资产，一个 model 会经历多次训练任务进化，产物归任务会导致版本随任务删除而丢失；② 断点续训要求 rounds/ + buffer.npz + ingested.json + checkpoint.pt 四处跨轮状态在同一版本目录内自洽（train_round.py 全部从版本目录读取），拆到任务目录会破坏这份自洽性；③ 模组按固定路径绑定版本目录，要求版本路径长期稳定、只增不改；④ 失败任务的部分训练成果保留后可被后续任务作为基准版本继承。
 
-**采样调度**：Runner 串行遍历 Environment（内存恒定），每个 Environment 内随机时间切片跑 episodes；各合约的 episode 配额按余数分配（`base = 每轮局数 / 环境数`，前 `每轮局数 % 环境数` 个环境各 +1，配额为 0 的环境跳过），可按数据量加权；首轮无模型时纯随机冷启动。
+**采样调度**：Runner 串行遍历 Environment（内存恒定），每个 Environment 内随机起点、正式段回放至训练段末尾跑 episodes（受 maxEpisodeBars 上限保护）；各合约的 episode 配额按余数分配（`base = 每轮局数 / 环境数`，前 `每轮局数 % 环境数` 个环境各 +1，配额为 0 的环境跳过），可按数据量加权；首轮无模型时纯随机冷启动。
 
 ### 5.3 行情回放与随机定位（MarketReplay）
 
 MarketReplay 对外只有两个时间控制方法，设计底线是**只做游标算术，永远不做 I/O、不知道任何 RL 概念**。
 
-**`locate(startIdx, length, warmupBars)`——定位一个 episode 切片**（随机起点的选取在 TradingEnvironment 采样层完成，MarketReplay 只做定位）：
+**`locate(startIdx, length)`——定位一个 episode 切片**（随机起点的选取在 TradingEnvironment 采样层完成，MarketReplay 只做定位）：
 
-- 随机切片选择：episode 起点由 TradingEnvironment 在训练时段内随机取值，随机源显式传入 `Random(seed)`——**seed 记入版本 metadata，同一 seed 可完全复现采样序列**（出问题可回放排查；换 seed 重训可做最低成本的稳健性检验）。seed 取值限定在 [0, 2^32−1]（Python 端 numpy 播种只允许该范围）：Java 端生成时即取 32 位无符号值，轮次派生 `roundSeed = (seed + round) & 0xFFFFFFFF`；Python 端 trainer 对传入种子再做一次 `& 0xFFFFFFFF` 规整，兼容存量 metadata 中的 64 位种子；
-- 预热前缀回溯：游标落在 `episodeStart − warmupBars` 而非起点本身，预热段只喂数据不采样、不计 dt、不计奖励；
-- 边界保护：历史前缀不足时 clamp 或重选切片。
+- 随机起点 + 回放至段尾：episode 起点由 TradingEnvironment 在训练时段内随机取值，切片一直推进到训练段末尾，仅当超出 maxEpisodeBars 上限才截断；随机源显式传入 `Random(seed)`——**seed 记入版本 metadata，同一 seed 可完全复现采样序列**（出问题可回放排查；换 seed 重训可做最低成本的稳健性检验）。seed 取值限定在 [0, 2^32−1]（Python 端 numpy 播种只允许该范围）：Java 端生成时即取 32 位无符号值，轮次派生 `roundSeed = (seed + round) & 0xFFFFFFFF`；Python 端 trainer 对传入种子再做一次 `& 0xFFFFFFFF` 规整，兼容存量 metadata 中的 64 位种子；
+- 边界保护：episode 长度超出数据末尾时截断。
 
-**`advanceBar()`——显式单步推进**，返回三态：
+**`advanceBar()`——显式单步推进**，返回两态：
 
 ```java
 enum AdvanceResult {
-    WARMUP,     // 预热段：bar 喂给指标递推，不产生观测、不允许下单、不记录经验
-    OK,         // 正式段：正常推进
+    OK,         // 正常推进
     EXHAUSTED   // 数据耗尽 → truncated（正常结束，不是失败）
 }
 ```
 
-采用显式步进而非迭代器/流，因为环境需要在每根 bar 之后插入 `shouldObserve()` 判定与强制触发检查，节奏控制权必须在环境手里。
+采用显式步进而非迭代器/流，因为环境需要在每根 bar 之后插入 `isWarmupCompleted()` 启用把关与 `shouldObserve()` 判定、强制触发检查，节奏控制权必须在环境手里。
 
 **为什么起点随机而不是每次回到同一时点**：历史回放是确定性数据，固定起点等于把同一条轨迹给模型背诵——loss 照降、回报照涨、换时段即作废（CartPole 的随机初始状态在死数据上的等价物就是随机切片）。随机起点同时保证状态分布覆盖率与 replay buffer 样本多样性。配套原则是**训练随机、评估固定**：验证评估每轮在同一验证时段跑贪心策略，轮间指标才严格可比。
 
-**预热保证（四层收口）**：
+**预热与启用把关（策略自报，不再按固定 bar 数划段）**：
 
-1. 游标层：locate 回溯 warmupBars 根，预热段 `WARMUP` 语义隔离；
-2. 配置层：`warmupBars = max(策略各指标回看周期) × 安全系数`（EMA/ATR 等递推指标需 2~3 倍 burn-in），与实盘模组的 `weeksOfDataForPreparation` 语义对齐；
-3. 数据层：数据缓存从**预热起始日**开始加载；启动训练时静态校验"预热时段 bar 数 ≥ warmupBars"，不满足直接拒绝——预热不足从运行期事故变成配置期错误；
-4. 判定层：episode 正式段的**初始决策点**以策略的就绪守卫 `isObservableReady()` 把关——未就绪时不观测（就绪前不受 maxHoldingBars 超时强触发，预热不足被强触发会读到未就绪指标的空值）；就绪后 `shouldObserve()` 首次返回 true，或距首个正式 bar 达到 maxHoldingBars 强触发上限，即产生首个决策点（防死行情饿死采样）。指标未稳定时不会采到第一批 transition，数够根数只是必要条件。
+episode 开局模组保持**停用**状态，行情照常驱动指标递推，但环境每根 bar 后调用策略的预热完成判定 `isWarmupCompleted()`——返回 false（预热未完成）期间不产生观测、不允许下单、不记录经验（dt、奖励、formalBars 均不计）；**首次返回 true 时环境才启用模组**，本 bar 起建立初始观测、按 `shouldObserve()` / maxHoldingBars 超时强触发推进决策点。预热长度完全由策略通过本守卫自报（典型实现：各指标 `isReady()` 合取），不再用 `warmupBars` 配置项静态划段，也不再做"预热时段 bar 数 ≥ 声明值"的启动校验——预热不足从配置期错误变成运行期等待：数据不够长时该 episode 采不到 transition。maxHoldingBars 超时兜底只在模组启用后生效，预热完成前不会被强触发读到未就绪指标的空值。
 
 ### 5.4 经验数据：增量读取
 
@@ -301,9 +296,9 @@ s' = observe(); R = 区间累计收益 - 交易成本
 **训练侧配套改动**：
 
 - 经验 CSV 增加 `dt` 列（间隔 bar 数）；DQN target 计算改为 `R·a(dt) + γ^dt · max Q(s')`——不定长转移必须按 `γ^Δt` 折扣，否则"持有 5 根赚 100"与"持有 50 根赚 100"被视为等价，模型学不到时间价值；其中 `a(dt) = (1−γ^dt)/((1−γ)·dt)` 为**年金校正**因子：区间奖励 R 是 dt 根 bar 的不打折累加，按"区间内收益均匀累积"假设折算为等价打折回报，消除"R 随 dt 全额累加、bootstrap 却按 γ^dt 衰减"的持仓时长不对称（dt=1 时因子恒为 1，行为不变）；
-- **γ 的自动量纲（γ≤0 时生效）**：γ 的时间常数 τ=−1/ln γ 须与 dt 的量纲（bar）匹配——固定 0.99 的 τ≈100 bar，单局较长时一次长持仓转移就把 bootstrap 打到 e^(−1) 量级，Q 退化为短视。故 γ 配置 ≤0（`DqnHyperParams` 默认值）时按 **τ = 单局最长 bar 数**自动推导 γ=e^(−1/τ)（Java 经 `--episode-bars` 传任务参数，Python `resolve_gamma` 解析，显式正值 γ 优先）；单局内的远期价值衰减被控制在温和区间，持仓时长偏好交给 reward shaping（`dt` 已入 `RLRewardContext`）表达。每轮 stdout 输出 `GAMMA=…` 供复盘核对实际生效值；
+- **γ 的自动量纲（γ≤0 时生效）**：γ 的时间常数 τ=−1/ln γ 须与 dt 的量纲（bar）匹配——固定 0.99 的 τ≈100 bar，单局较长时一次长持仓转移就把 bootstrap 打到 e^(−1) 量级，Q 退化为短视。故 γ 配置 ≤0（`DqnHyperParams` 默认值）时按 **τ = 本轮采样实际单局平均正式段 bar 数**自动推导 γ=e^(−1/τ)（Java 采样侧按轮统计后经 `--episode-bars` 传给 Python `resolve_gamma` 解析，本轮无采样时回退 maxEpisodeBars；显式正值 γ 优先）；单局内的远期价值衰减被控制在温和区间，持仓时长偏好交给 reward shaping（`dt` 已入 `RLRewardContext`）表达。每轮 stdout 输出 `GAMMA=…` 供复盘核对实际生效值；
 - **强制触发点**（纯事件触发的失效兜底）：
-  - 超时触发：maxHoldingBars（如 240 根），防死行情里永不触发导致数据饿死；**初始决策点的超时强触发以策略 `isObservableReady()` 为前置**——未就绪不触发（预热不足被强触发会读到未就绪指标的空值），就绪后才启用超时兜底；
+  - 超时触发：maxHoldingBars（如 240 根），防死行情里永不触发导致数据饿死；超时兜底只在模组启用后生效——episode 开局由策略 `isWarmupCompleted()` 把关，预热完成前模组保持停用（行情照常驱动指标递推，不产生观测、不允许下单、不记录经验），预热完成时环境才启用模组并建立初始观测；
   - 回合边界：数据耗尽时强制平仓并记录最后一条 transition（truncated 语义）；
   - 风控触发：权益击穿阈值为 terminated（真失败）；止损只是普通决策点，两者不得混淆。
 
@@ -370,7 +365,7 @@ s' = observe(); R = 区间累计收益 - 交易成本
 
 - `createTask` 只做参数/策略/模型绑定校验（modelId 必须等于策略 modelName）与版本 fork：入口先 `syncModel` 确保模型级 metadata 与现场 spec 一致（缺失即 bootstrap、陈旧即重写，§3.3），落盘后任务处于 `CREATED`；落库失败回收 fork 的版本目录并回退 `latest_version`，回收失败以 suppressed 异常透出；
 - `loadData` 异步逐合约从数据源拉取数据并落地 CSV（已存在则跳过），全部就绪进入 `READY`；任一失败回到 `CREATED` 并记录原因（可重试，断点续传）；
-- `start` 仅接受 `READY` 任务，同步构建训练环境（读 CSV + 预热/时段静态校验），失败则任务置 `FAILED` 并透出原因。
+- `start` 仅接受 `READY` 任务，同步构建训练环境（读 CSV + 训练/验证时段静态校验），失败则任务置 `FAILED` 并透出原因。
 
 **服务重启恢复**：checkpoint 与经验分片均已持久化在版本目录，重启后 RUNNING 任务标记为 PAUSED、LOADING 任务标记回 `CREATED`；`resume` 时同步重建 runner 从 `currentRound` 继续（同样只读 CSV），重建失败直接报错。
 

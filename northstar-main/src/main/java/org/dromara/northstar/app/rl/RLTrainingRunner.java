@@ -41,6 +41,9 @@ public class RLTrainingRunner {
 	/** 验证评估间隔（每 N 轮一次 + 最后一轮） */
 	public static final int EVAL_INTERVAL = 5;
 
+	/** 连续无有效梯度更新的轮数上限：达到即判定训练空转（经验池样本持续不足或策略零交易），快速失败 */
+	public static final int MAX_IDLE_ROUNDS = 5;
+
 	/** 多任务串行队列：全局训练信号量（按轮获取/释放，暂停任务不占用训练资源） */
 	private final Semaphore trainLock;
 
@@ -58,6 +61,8 @@ public class RLTrainingRunner {
 
 	private volatile boolean pauseRequested;
 	private volatile boolean stopRequested;
+	/** 连续无有效梯度更新的轮数（有任一有效训练轮即清零） */
+	private int consecutiveIdleRounds;
 	/** 训练循环的终止句柄（删除任务前据此等待循环退出，避免滞后落库复活已删记录） */
 	private volatile CompletableFuture<Void> termination;
 
@@ -220,6 +225,8 @@ public class RLTrainingRunner {
 		int transitions = 0;
 		long totalDt = 0;
 		int envIdx = 0;
+		int totalFormalBars = 0;
+		int totalEpisodes = 0;
 		for (TradingEnvironment env : envs) {
 			int quota = episodeQuota(record.getEpisodesPerRound(), envs.size(), envIdx++);
 			if (quota == 0) {
@@ -229,14 +236,21 @@ public class RLTrainingRunner {
 			cumReward += stats.cumulativeReward();
 			transitions += stats.transitions();
 			totalDt += stats.totalDt();
+			totalFormalBars += stats.formalBars();
+			totalEpisodes += stats.episodes();
 		}
 		store.flush();
 
 		// 2) Python 单轮训练：先关闭全部 Agent 句柄（规避 Windows 文件锁），训练完成后同步刷新
 		envs.forEach(TradingEnvironment::markAgentStale);
+		// γ 自动量纲的时间常数须对齐"实际单局长度"：起点随机、正式段回放至训练段末尾后，
+		// 单局长度随起点分布而变，按本轮采样均值经 --episode-bars 传给 Python（本轮无采样时回退任务参数）
+		int episodeBars = totalEpisodes > 0
+				? Math.max(1, (int) Math.round((double) totalFormalBars / totalEpisodes))
+				: record.getMaxEpisodeBars();
 		RLTrainExecutor.RLTrainResult result = trainExecutor.trainRound(
 				modelStore.modelDir(modelId), targetVersion(), hp.gradSteps(transitions), lr, roundSeed,
-				record.getMaxEpisodeBars());
+				episodeBars);
 		envs.forEach(TradingEnvironment::reloadAgent);
 
 		// 3) 验证时段评估（训练随机、评估固定）
@@ -266,7 +280,8 @@ public class RLTrainingRunner {
 				.round(round + 1)
 				.avgReward(transitions > 0 ? cumReward / transitions : 0)
 				.cumulativeReward(cumReward)
-				.loss(result.loss())
+				// 无有效梯度更新时 Python 端回传 NaN；JSON 无 NaN 字面量，落库后会变成 null，源头归一避免下游双重口径
+				.loss(Double.isNaN(result.loss()) ? null : result.loss())
 				.epsilon(epsilon)
 				.lr(lr)
 				.avgDecisionInterval(transitions > 0 ? (double) totalDt / transitions : 0)
@@ -292,6 +307,22 @@ public class RLTrainingRunner {
 		} catch (IllegalArgumentException e) {
 			stopRequested = true;
 			log.info("RL 任务 {} 已被删除，第 {} 轮结算后退出", record.displayName(), round + 1);
+		}
+
+		// 连续空轮统计：trainedSteps=0 表示本轮无有效梯度更新（经验池样本不足或零采样），出现任一有效训练轮即清零
+		if (result.trainedSteps() == 0) {
+			consecutiveIdleRounds++;
+			log.warn("RL 任务 {} 第 {} 轮无有效梯度更新（连续 {} 轮）", record.displayName(), round + 1, consecutiveIdleRounds);
+		} else {
+			consecutiveIdleRounds = 0;
+		}
+		// 连续空轮达到上限判定为训练空转，快速失败；stopRequested 说明任务已被删除或人工停止，不覆写其状态
+		if (!stopRequested && consecutiveIdleRounds >= MAX_IDLE_ROUNDS) {
+			record.setStatus(RLTrainingStatus.FAILED);
+			record.setFailReason("连续 %d 轮无有效梯度更新，疑似策略未产生交易或奖励配置有误".formatted(MAX_IDLE_ROUNDS));
+			stopRequested = true;
+			log.error("RL 任务 {} 训练空转：{}", record.displayName(), record.getFailReason());
+			persistAndNotify();
 		}
 	}
 

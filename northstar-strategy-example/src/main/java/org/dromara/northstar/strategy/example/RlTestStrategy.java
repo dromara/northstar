@@ -97,11 +97,6 @@ public class RlTestStrategy extends AbstractStrategy implements RLStrategy {
 	}
 
 	@Override
-	public int rlWarmupBars() {
-		return 60;	// max(慢线20, 区间14) × 安全系数
-	}
-
-	@Override
 	protected void initIndicators() {
 		Contract contract = ctx.bindedContracts().get(0);
 		close = new SimpleValueIndicator(Configuration.builder()
@@ -139,13 +134,13 @@ public class RlTestStrategy extends AbstractStrategy implements RLStrategy {
 	}
 
 	@Override
-	public boolean isObservableReady(Contract contract) {
+	public boolean isWarmupCompleted(Contract contract) {
 		return close.isReady() && maSlow.isReady() && hhv.isReady() && llv.isReady();
 	}
 
 	@Override
 	public boolean shouldObserve(Contract contract) {
-		if (!isObservableReady(contract)) {
+		if (!isWarmupCompleted(contract)) {
 			return false;
 		}
 		double ret1 = close.value(0) / close.value(-1) - 1;

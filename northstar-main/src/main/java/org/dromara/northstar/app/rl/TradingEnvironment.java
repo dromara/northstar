@@ -36,18 +36,17 @@ public class TradingEnvironment {
 
 	/**
 	 * @param initBalance		每局初始资金
-	 * @param warmupBars		指标预热 bar 数（max(指标回看周期) × 安全系数）
 	 * @param maxHoldingBars	决策点超时强触发（防死行情里永不触发导致数据饿死）
 	 * @param ruinThreshold		权益击穿阈值（相对初始资金的最大回撤比例，击穿为 terminated 真失败）
 	 * @param maxEpisodeBars	单局最长 bar 数（采样预算）
 	 * @param defaultVolume		默认开仓数量（沙箱模组默认下单量，正数，允许小数）
 	 */
-	public record RLEnvConfig(double initBalance, int warmupBars, int maxHoldingBars, double ruinThreshold,
+	public record RLEnvConfig(double initBalance, int maxHoldingBars, double ruinThreshold,
 			int maxEpisodeBars, double defaultVolume) {
 	}
 
-	/** 单轮采样统计 */
-	public record SampleStats(double cumulativeReward, int transitions, long totalDt, int episodes) {
+	/** 单轮采样统计（formalBars = 正式段回放 bar 数，用于 γ 自动量纲的时间常数） */
+	public record SampleStats(double cumulativeReward, int transitions, long totalDt, int episodes, int formalBars) {
 	}
 
 	/** 验证时段评估产出（贪心策略） */
@@ -86,7 +85,8 @@ public class TradingEnvironment {
 	}
 
 	/**
-	 * 采样一局或多局（训练时段内随机时间切片），transition 汇入任务级 ExperienceStore。
+	 * 采样一局或多局：起点在训练时段内随机，正式段一直回放到训练段末尾
+	 * （maxEpisodeBars 仅作单局上限保护，防配置失误时单局无限拉长），transition 汇入任务级 ExperienceStore。
 	 *
 	 * @param rng		随机源（seed 显式传入，同一 seed 可完全复现采样序列）
 	 * @param episodes	本环境的局数配额
@@ -97,6 +97,7 @@ public class TradingEnvironment {
 		double cumReward = 0;
 		int transitions = 0;
 		long totalDt = 0;
+		int formalBars = 0;
 		for (int ep = 0; ep < episodes; ep++) {
 			int startIdx = trainStartIdx + rng.nextInt(Math.max(1, validationStartIdx - trainStartIdx - 1));
 			int length = Math.min(config.maxEpisodeBars(), validationStartIdx - startIdx);
@@ -104,8 +105,9 @@ public class TradingEnvironment {
 			cumReward += stats.cumulativeReward();
 			transitions += stats.transitions();
 			totalDt += stats.totalDt();
+			formalBars += stats.formalBars();
 		}
-		return new SampleStats(cumReward, transitions, totalDt, episodes);
+		return new SampleStats(cumReward, transitions, totalDt, episodes, formalBars);
 	}
 
 	/**
@@ -119,7 +121,7 @@ public class TradingEnvironment {
 		String moduleName = moduleNamePrefix + "-eval";
 		RLModuleSandbox sandbox = RLModuleSandbox.create(moduleName, strategyTemplate, contract,
 				config.initBalance(), config.defaultVolume(), dataSource);
-		replay.locate(validationStartIdx, replay.size() - validationStartIdx, config.warmupBars());
+		replay.locate(validationStartIdx, replay.size() - validationStartIdx);
 		runLoop(sandbox, 0.0, 0, null, new Random(0), true);
 		return new EvalOutcome(sandbox.accountRepo().findDealRecords(moduleName),
 				config.initBalance(), sandbox.equity());
@@ -130,7 +132,7 @@ public class TradingEnvironment {
 		String moduleName = "%s-r%d-c%d".formatted(moduleNamePrefix, round, contractIdx);
 		RLModuleSandbox sandbox = RLModuleSandbox.create(moduleName, strategyTemplate, contract,
 				config.initBalance(), config.defaultVolume(), dataSource);
-		replay.locate(startIdx, length, config.warmupBars());
+		replay.locate(startIdx, length);
 		return runLoop(sandbox, epsilon, round, store, rng, greedy);
 	}
 
@@ -141,6 +143,9 @@ public class TradingEnvironment {
 	 * loop: 推进一根 bar（指标照常更新）→ 累积浮盈 → if shouldObserve() 或 强制触发点: break
 	 * s' = observe(); R = 区间累计收益 - 交易成本; 记录 transition (s, a, R, s', dt, terminated)
 	 * </pre>
+	 *
+	 * 指标预热不由固定 bar 数划段：episode 开局模组保持停用，行情照常驱动指标递推，
+	 * 每根 bar 后由策略的预热完成判定（isWarmupCompleted）自报——预热完成才启用模组开始采样。
 	 */
 	private SampleStats runLoop(RLModuleSandbox sandbox, double epsilon, int round,
 			ExperienceStore store, Random rng, boolean greedy) {
@@ -154,28 +159,20 @@ public class TradingEnvironment {
 		double cumReward = 0;
 		int transitions = 0;
 		long totalDt = 0;
+		int formalBars = 0;
 
 		AdvanceResult r;
 		while ((r = replay.advanceBar()) != AdvanceResult.EXHAUSTED) {
 			sandbox.feed(replay.currentBar());
-			if (r == AdvanceResult.WARMUP) {
-				continue;	// 预热段：只喂数据不采样、不计 dt、不计奖励
-			}
 			if (!sandbox.context().isEnabled()) {
-				sandbox.setEnabled(true);
-			}
-			if (s == null) {	// 首个正式 bar 起等待初始决策点
-				// 预热第四层收口：初始观测推迟到指标稳定。就绪守卫（isObservableReady）把关——
-				// 未就绪时不观测（预热不足被 maxHoldingBars 强触发会读到未就绪指标的空值）；
-				// 就绪后 shouldObserve 优先，maxHoldingBars 超时兜底防死行情饿死采样
-				if (decisionCursor < 0) {
-					decisionCursor = replay.cursor();	// 首个正式 bar：等待起点
-				}
-				if (!strategy.isObservableReady(contract)
-						|| (replay.cursor() - decisionCursor < config.maxHoldingBars()
-								&& !strategy.shouldObserve(contract))) {
+				// 预热完成判定把关：未完成前只喂数据（不产生观测、不允许下单、不记录经验）
+				if (!strategy.isWarmupCompleted(contract)) {
 					continue;
 				}
+				sandbox.setEnabled(true);	// 预热完成：正式启用模组，本 bar 起开始采样
+			}
+			formalBars++;	// 启用后回放计数（γ 时间常数量纲用）
+			if (s == null) {	// 启用后首个 bar：建立初始观测与动作
 				s = strategy.observe(contract);
 				a = chooseAction(s, epsilon, rng, greedy);
 				strategy.onAction(a, contract);
@@ -200,7 +197,7 @@ public class TradingEnvironment {
 				totalDt += dt;
 				if (ruin) {
 					sandbox.forceClose();	// 风控触发：权益击穿为 terminated，回合提前结束
-					return new SampleStats(cumReward, transitions, totalDt, 1);
+					return new SampleStats(cumReward, transitions, totalDt, 1, formalBars);
 				}
 				s = ns;
 				a = chooseAction(s, epsilon, rng, greedy);
@@ -225,7 +222,7 @@ public class TradingEnvironment {
 			transitions++;
 			totalDt += dt;
 		}
-		return new SampleStats(cumReward, transitions, totalDt, 1);
+		return new SampleStats(cumReward, transitions, totalDt, 1, formalBars);
 	}
 
 	/** 模型状态维度（用于经验数据契约校验） */

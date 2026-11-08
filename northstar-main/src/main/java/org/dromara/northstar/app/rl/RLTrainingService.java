@@ -617,7 +617,6 @@ public class RLTrainingService implements CommandLineRunner {
 		modelStore.syncModel(strategy);	// metadata 可重建：启动训练前确保模型级 metadata 与现场 spec 一致
 		LocalDate trainStart = LocalDate.parse(record.getTrainStartDate(), DateTimeConstant.D_FORMAT_FORMATTER);
 		LocalDate validationStart = LocalDate.parse(record.getValidationStartDate(), DateTimeConstant.D_FORMAT_FORMATTER);
-		int warmupBars = strategy.rlWarmupBars();
 
 		List<TradingEnvironment> envs = new ArrayList<>();
 		int idx = 0;
@@ -626,10 +625,6 @@ public class RLTrainingService implements CommandLineRunner {
 			List<Bar> bars = dataManager.load(record.getTaskId(), ic.contract());
 			int trainStartIdx = lowerBound(bars, trainStart);
 			int validationStartIdx = lowerBound(bars, validationStart);
-			if (trainStartIdx < warmupBars) {
-				throw new IllegalStateException(String.format(
-						"合约 %s 预热时段 bar 数(%d)不足策略要求的预热长度(%d)，请提前预热起始日", unifiedSymbol, trainStartIdx, warmupBars));
-			}
 			if (validationStartIdx <= trainStartIdx || validationStartIdx >= bars.size()) {
 				throw new IllegalStateException(String.format(
 						"合约 %s 训练/验证时段划分无效：训练段[%d, %d)，验证段[%d, %d)",
@@ -641,7 +636,7 @@ public class RLTrainingService implements CommandLineRunner {
 							: null);
 			envs.add(new TradingEnvironment(ic, bars, trainStartIdx, validationStartIdx,
 					strategy, agent, idx++, "rl-" + record.getTaskId().substring(0, 8),
-					new TradingEnvironment.RLEnvConfig(record.getInitBalance(), warmupBars,
+					new TradingEnvironment.RLEnvConfig(record.getInitBalance(),
 							record.getMaxHoldingBars(), record.getRuinThreshold(), record.getMaxEpisodeBars(),
 							record.getDefaultVolume() > 0 ? record.getDefaultVolume() : 1)));
 		}
@@ -739,7 +734,8 @@ public class RLTrainingService implements CommandLineRunner {
 				.createdAt(r.getCreatedAt())
 				.hyperParams(r.getHyperParams())
 				.latestAvgReward(latest == null ? null : latest.getAvgReward())
-				.latestLoss(latest == null ? null : (Double.isNaN(latest.getLoss()) ? null : latest.getLoss()))
+				.latestLoss(latest == null || latest.getLoss() == null || Double.isNaN(latest.getLoss())
+						? null : latest.getLoss())
 				.failReason(r.getFailReason())
 				.build();
 	}

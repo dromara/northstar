@@ -24,41 +24,31 @@ class MarketReplayTest {
     }
 
     @Test
-    void warmupPrefixIsSkippedThenOkThenExhausted() {
+    void sliceAdvancesThenExhausted() {
         MarketReplay replay = new MarketReplay(bars(100));
-        replay.locate(50, 20, 10);
+        replay.locate(50, 20);
 
-        int warmup = 0, ok = 0;
-        AdvanceResult r;
-        while ((r = replay.advanceBar()) != AdvanceResult.EXHAUSTED) {
-            if (r == AdvanceResult.WARMUP) {
-                warmup++;
-            } else {
-                ok++;
-            }
+        int ok = 0;
+        while (replay.advanceBar() != AdvanceResult.EXHAUSTED) {
+            ok++;
         }
-        assertEquals(10, warmup, "预热段只喂数据");
-        assertEquals(20, ok, "正式段长度");
+        assertEquals(20, ok, "切片长度");
         assertEquals(0, replay.barsRemaining());
     }
 
     @Test
-    void warmupPrefixClampedWhenHistoryInsufficient() {
+    void sliceStartsAtEpisodeStart() {
         MarketReplay replay = new MarketReplay(bars(30));
-        replay.locate(5, 10, 20);	// 历史前缀只有 5 根，预热需求 20 根 -> clamp
-        int warmup = 0;
-        while (replay.advanceBar() != AdvanceResult.EXHAUSTED) {
-            if (replay.cursor() < 5) {
-                warmup++;
-            }
-        }
-        assertEquals(5, warmup);
+        replay.locate(5, 10);
+        assertEquals(4, replay.cursor(), "定位后游标落在起点前一根");
+        replay.advanceBar();
+        assertEquals(5, replay.cursor(), "首根 bar 即 episode 起点");
     }
 
     @Test
     void episodeTruncatedAtDataEnd() {
         MarketReplay replay = new MarketReplay(bars(15));
-        replay.locate(10, 100, 5);
+        replay.locate(10, 100);
         int ok = 0;
         while (replay.advanceBar() != AdvanceResult.EXHAUSTED) {
             if (replay.cursor() >= 10) {
@@ -71,9 +61,9 @@ class MarketReplayTest {
     @Test
     void rejectsInvalidSlice() {
         MarketReplay replay = new MarketReplay(bars(10));
-        assertThrows(IllegalArgumentException.class, () -> replay.locate(-1, 5, 0));
-        assertThrows(IllegalArgumentException.class, () -> replay.locate(10, 5, 0));
-        assertThrows(IllegalArgumentException.class, () -> replay.locate(3, 0, 0));
+        assertThrows(IllegalArgumentException.class, () -> replay.locate(-1, 5));
+        assertThrows(IllegalArgumentException.class, () -> replay.locate(10, 5));
+        assertThrows(IllegalArgumentException.class, () -> replay.locate(3, 0));
         assertThrows(IllegalArgumentException.class, () -> new MarketReplay(List.of()));
     }
 

@@ -78,7 +78,7 @@ public class TradingEnvironmentTest {
 		}
 
 		@Override
-		public boolean isObservableReady(Contract contract) {
+		public boolean isWarmupCompleted(Contract contract) {
 			return tickCnt >= READY_AFTER_TICKS;
 		}
 
@@ -89,7 +89,7 @@ public class TradingEnvironmentTest {
 
 		@Override
 		public float[] observe(Contract contract) {
-			if (!isObservableReady(contract)) {
+			if (!isWarmupCompleted(contract)) {
 				throw new IllegalStateException("指标未就绪时观测：预热不足被超时强触发");
 			}
 			return super.observe(contract);
@@ -174,11 +174,11 @@ public class TradingEnvironmentTest {
 	}
 
 	private TradingEnvironment newEnv(RLAgent agent, RlTestStrategy strategy) {
-		// maxHoldingBars 取 10：初始决策点在策略就绪守卫（isObservableReady）通过后，
-		// 由 shouldObserve 触发或 maxHoldingBars 超时强触发产生（预热第四层收口），
+		// maxHoldingBars 取 10：模组启用（策略就绪守卫通过）后建立初始观测，
+		// 之后决策点由 shouldObserve 触发或 maxHoldingBars 超时强触发产生，
 		// 上限须小于单局 bar 数上限(120)，否则低波动合成行情下整局无决策点、零采样
 		return new TradingEnvironment(gatewayContract, bars, 120, 300, strategy, agent, 0,
-				"rl-test", new TradingEnvironment.RLEnvConfig(100_000, 60, 10, 0.5, 120, 1));
+				"rl-test", new TradingEnvironment.RLEnvConfig(100_000, 10, 0.5, 120, 1));
 	}
 
 	@Test
@@ -307,7 +307,7 @@ public class TradingEnvironmentTest {
 		List<Bar> downBars = synthBars(1, 100, i -> 4000 - i * 30);
 		TradingEnvironment env = new TradingEnvironment(gatewayContract, downBars, 20, 99,
 				new RlTestStrategy(), fixedActionAgent(TradeAction.BUY), 0, "rl-ruin",
-				new TradingEnvironment.RLEnvConfig(100_000, 20, 5, 0.02, 500, 1));
+				new TradingEnvironment.RLEnvConfig(100_000, 5, 0.02, 500, 1));
 
 		TradingEnvironment.SampleStats stats;
 		List<String[]> rows;
@@ -333,7 +333,7 @@ public class TradingEnvironmentTest {
 		List<Bar> flatBars = synthBars(3, 100, _ -> 3000);
 		TradingEnvironment env = new TradingEnvironment(gatewayContract, flatBars, 20, 299,
 				new RlTestStrategy(), fixedActionAgent(TradeAction.HOLD), 0, "rl-flat",
-				new TradingEnvironment.RLEnvConfig(100_000, 20, 10, 0.9, 500, 1));
+				new TradingEnvironment.RLEnvConfig(100_000, 10, 0.9, 500, 1));
 
 		TradingEnvironment.SampleStats stats;
 		List<String[]> rows;
@@ -353,10 +353,11 @@ public class TradingEnvironmentTest {
 
 	@Test
 	void initialObservationWaitsForReadinessDespiteMaxHoldingBars() throws Exception {
-		// 就绪延迟(约40根bar)远超 maxHoldingBars(10)：初始决策点不得被超时强触发提前。
-		// 初始决策点本身不记录 transition，但会调用 observe()——修复前它在第 10 根正式 bar
-		// 就被强触发，UnreadyObserveThrowsStrategy 抛出"指标未就绪"异常（即预热不足的空值问题）；
-		// 修复后环境等到策略就绪才观测，之后超时强触发照常工作、dt 被封顶
+		// 就绪延迟(约40根bar)远超 maxHoldingBars(10)：episode 开局模组保持停用只喂数据，
+		// 预热完成判定（isWarmupCompleted）通过后才启用模组并建立初始观测——
+		// 修复前初始观测在第 10 根 bar 就被超时强触发，UnreadyObserveThrowsStrategy
+		// 抛出"指标未就绪"异常（即预热不足的空值问题）；
+		// 修复后环境等到策略就绪才启用采样，之后超时强触发照常工作、dt 被封顶
 		List<Bar> flatBars = synthBars(3, 100, _ -> 3000);
 		Random fixedZero = new Random() {
 			@Override
@@ -366,7 +367,7 @@ public class TradingEnvironmentTest {
 		};
 		TradingEnvironment env = new TradingEnvironment(gatewayContract, flatBars, 20, 299,
 				new UnreadyObserveThrowsStrategy(), fixedActionAgent(TradeAction.HOLD), 0, "rl-late-ready",
-				new TradingEnvironment.RLEnvConfig(100_000, 20, 10, 0.9, 500, 1));
+				new TradingEnvironment.RLEnvConfig(100_000, 10, 0.9, 500, 1));
 
 		TradingEnvironment.SampleStats stats;
 		List<String[]> rows;

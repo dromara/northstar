@@ -365,7 +365,7 @@ function drawNote(ctx, x, y, text, w) {
   drawNote(ctx, 620, 590, "轮边界调参：每轮开始重读任务最新超参", 250);
   drawNote(ctx, 880, 560, "数据任务启动时并行预载，缓存于各 Environment 内；reset 零 I/O", 330);
   drawNote(ctx, 880, 596, "不同合约 = 同一游戏的不同挑战：经验汇入同一经验集，训练同一个 model", 350);
-  drawNote(ctx, 880, 360, "AdvanceResult：WARMUP / OK / EXHAUSTED(=truncated)；训练随机切片（seed 可复现），评估固定时段", 380);
+  drawNote(ctx, 880, 360, "AdvanceResult：OK / EXHAUSTED(=truncated)；isWarmupCompleted 把关模组启用；训练随机切片（seed 可复现），评估固定时段", 380);
   drawNote(ctx, 390, 820, "各 RLAgent 实例是同一 model.pt 的只读副本（Predictor 线程安全约束），每轮训练后同步刷新权重", 560);
 })();
 

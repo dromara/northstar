@@ -80,21 +80,21 @@ public interface RLStrategy extends TradeStrategy {
 	boolean shouldObserve(Contract contract);
 
 	/**
-	 * 观测就绪守卫：策略内部指标等前置状态已稳定，此时调用 {@link #observe} 不会产生空值/异常。
+	 * 预热完成判定：策略内部指标等前置状态已稳定（预热已完成），此时调用 {@link #observe} 不会产生空值/异常。
 	 *
-	 * 训练环境在初始决策点用它把关：未就绪时不观测（就绪前不受 maxHoldingBars 超时强触发——
-	 * 预热不足被强触发会读到未就绪指标的空值）；就绪后超时兜底继续生效，防死行情饿死采样。
-	 * 典型实现与 shouldObserve() 的就绪前置一致（如 RlTestStrategy 的各指标 isReady() 合取）。
+	 * 训练环境用它把关节省启用：episode 开局模组保持停用，行情照常驱动指标递推，
+	 * 每根 bar 后调用本守卫——返回 false 期间不产生观测、不允许下单、不记录经验，
+	 * 首次返回 true（预热完成）时才启用模组开始采样。
+	 * 预热完成后 maxHoldingBars 超时兜底继续生效，防死行情饿死采样。
+	 * 典型实现与 shouldObserve() 的预热前置一致（如 RlTestStrategy 的各指标 isReady() 合取）。
 	 *
 	 * 必须廉价：纯指标状态判断，不做模型推理。
-	 * 默认返回 true：未实现该守卫的策略保持原有"超时强触发"行为（预热长度以 rlWarmupBars() 声明为准）。
+	 * 无默认实现：每个策略必须有意识地定义自己的预热完成标准（如各指标 isReady() 合取）。
 	 *
 	 * @param contract	采样合约
-	 * @return true 表示 observe() 已可安全调用
+	 * @return true 表示预热已完成，observe() 已可安全调用
 	 */
-	default boolean isObservableReady(Contract contract) {
-		return true;
-	}
+	boolean isWarmupCompleted(Contract contract);
 
 	/**
 	 * 奖励函数：纯函数计算（不碰游标、不记账），含手续费/成本扣除。
@@ -103,13 +103,4 @@ public interface RLStrategy extends TradeStrategy {
 	 * @return		该决策区间的奖励值
 	 */
 	double reward(RLRewardContext ctx);
-
-	/**
-	 * 指标预热所需的 bar 数：max(策略各指标回看周期) × 安全系数。
-	 * 与实盘模组的 weeksOfDataForPreparation 语义对齐；
-	 * 创建训练任务时会静态校验预热时段 bar 数不低于该值。
-	 */
-	default int rlWarmupBars() {
-		return 60;
-	}
 }

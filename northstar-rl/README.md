@@ -44,8 +44,8 @@ northstar-rl/
     │   └── RLModelStore.java     # 模型目录仓库：syncModel 重建/引导、fork 版本（双重校验）
     ├── env/
     │   ├── CartPoleEnv.java      # CartPole-v1 物理环境（示例）
-    │   ├── MarketReplay.java     # 行情回放游标：locate/advanceBar 三态，纯游标算术零 I/O
-    │   └── AdvanceResult.java    # WARMUP/OK/EXHAUSTED
+    │   ├── MarketReplay.java     # 行情回放游标：locate/advanceBar 两态，纯游标算术零 I/O
+    │   └── AdvanceResult.java    # OK/EXHAUSTED
     ├── experience/
     │   ├── ExperienceStore.java  # 任务级经验仓库：replay-r{轮}-c{合约}.csv 分片
     │   └── Transition.java       # (s, a, r, s', dt, terminated)
