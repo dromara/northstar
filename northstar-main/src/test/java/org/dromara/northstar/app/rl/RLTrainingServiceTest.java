@@ -14,6 +14,7 @@ import java.util.function.Function;
 import org.dromara.northstar.common.constant.ChannelType;
 import org.dromara.northstar.common.model.rl.RLTrainingStatus;
 import org.dromara.northstar.common.model.rl.RLTrainingTaskDTO;
+import org.dromara.northstar.common.model.rl.RLTrainingTaskDetailVO;
 import org.dromara.northstar.common.model.rl.RLTrainingTaskVO;
 import org.dromara.northstar.data.jdbc.RLTrainingTaskRepository;
 import org.dromara.northstar.data.jdbc.entity.RLTrainingTaskDO;
@@ -199,6 +200,15 @@ class RLTrainingServiceTest {
 		assertTrue(service.built.isEmpty(), "创建阶段不构建训练环境");
 		verify(repo, atLeastOnce()).save(any(RLTrainingTaskDO.class));
 		verifyNoInteractions(mktCenter, dataManager);
+	}
+
+	@Test
+	void detailIncludesEvalInterval() {
+		RLTrainingTaskVO vo = service.createTask(dto());
+		persistedAs(record(vo));
+		RLTrainingTaskDetailVO detail = service.detail(vo.getTaskId());
+		assertEquals(RLTrainingRunner.EVAL_INTERVAL, detail.getEvalInterval(), "详情应暴露验证集评估间隔");
+		assertTrue(detail.getMetrics().isEmpty(), "新建任务无训练指标");
 	}
 
 	@Test

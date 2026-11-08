@@ -18,4 +18,6 @@ public class RLTrainingTaskDetailVO {
 
 	private RLTrainingTaskVO task;
 	private List<RLRoundMetrics> metrics;
+	/** 验证集评估间隔（每 N 轮评估一次，含末轮） */
+	private Integer evalInterval;
 }

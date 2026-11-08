@@ -33,4 +33,8 @@ public class RLRoundMetrics {
 	private Integer evalTrades;
 	/** 验证集收益率（%） */
 	private Double evalReturn;
+	/** 验证集实际利润（期末权益 - 初始权益） */
+	private Double evalProfit;
+	/** 验证集实际手续费（平仓记录合计） */
+	private Double evalFee;
 }

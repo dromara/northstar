@@ -375,6 +375,7 @@ public class RLTrainingService implements CommandLineRunner {
 		return RLTrainingTaskDetailVO.builder()
 				.task(toVO(record))
 				.metrics(record.getMetrics())
+				.evalInterval(RLTrainingRunner.EVAL_INTERVAL)
 				.build();
 	}
 

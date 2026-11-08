@@ -143,12 +143,14 @@ class RLControllerTest {
 						.round(1).avgReward(0.1).cumulativeReward(2.5).loss(0.05)
 						.epsilon(0.9).lr(0.0005).avgDecisionInterval(12.5)
 						.build()))
+				.evalInterval(5)
 				.build());
 		mockMvc.perform(get("/northstar/rl/training/task-1"))
 				.andExpect(status().isOk())
 				.andExpect(jsonPath("$.task.taskId").value("task-1"))
 				.andExpect(jsonPath("$.metrics[0].round").value(1))
-				.andExpect(jsonPath("$.metrics[0].avgDecisionInterval").value(12.5));
+				.andExpect(jsonPath("$.metrics[0].avgDecisionInterval").value(12.5))
+				.andExpect(jsonPath("$.evalInterval").value(5));
 	}
 
 	@Test

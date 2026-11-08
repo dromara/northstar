@@ -255,7 +255,7 @@ public class RLTrainingRunner {
 		envs.forEach(TradingEnvironment::reloadAgent);
 
 		// 3) 验证时段评估（训练随机、评估固定）
-		Double evalWinRate = null, evalProfitFactor = null, evalReturn = null;
+		Double evalWinRate = null, evalProfitFactor = null, evalReturn = null, evalProfit = null, evalFee = null;
 		Integer evalTrades = null;
 		if ((round + 1) % EVAL_INTERVAL == 0 || round + 1 == record.getTotalRounds()) {
 			List<DealRecord> pooledDeals = new ArrayList<>();
@@ -274,6 +274,8 @@ public class RLTrainingRunner {
 				evalProfitFactor = profitFactor(pooledDeals);
 				evalTrades = pooledDeals.size();
 				evalReturn = totalInit > 0 ? (totalEquity / totalInit - 1) * 100 : null;
+				evalProfit = totalInit > 0 ? totalEquity - totalInit : null;
+				evalFee = pooledDeals.stream().mapToDouble(DealRecord::getTransactionFee).sum();
 			}
 		}
 
@@ -290,6 +292,8 @@ public class RLTrainingRunner {
 				.evalProfitFactor(evalProfitFactor)
 				.evalTrades(evalTrades)
 				.evalReturn(evalReturn)
+				.evalProfit(evalProfit)
+				.evalFee(evalFee)
 				.build();
 		record.getMetrics().add(metrics);
 		record.setCurrentRound(round + 1);
