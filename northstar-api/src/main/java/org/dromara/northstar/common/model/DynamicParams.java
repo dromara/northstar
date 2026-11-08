@@ -73,7 +73,7 @@ public abstract class DynamicParams {
 					log.warn(f.getName() + "字段获取失败", e);
 					value = null;
 				}
-				result.add(new ComponentField(label,fieldName, order, type, value, unit, options, optionsVal, placeholder, required));
+				result.add(new ComponentField(label, anno.description(), fieldName, order, type, value, unit, options, optionsVal, placeholder, required));
 			}
 		}
 		return result;

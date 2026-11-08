@@ -76,6 +76,14 @@ class DqnHyperParamsTest {
     }
 
     @Test
+    void settingDescriptionExposedInMetaInfo() {
+        ComponentField gamma = new DqnHyperParams().getMetaInfo().stream()
+                .filter(f -> f.getName().equals("gamma")).findFirst().orElseThrow();
+        assertEquals("折扣因子γ", gamma.getLabel());
+        assertEquals("0=按单局长度自动", gamma.getDescription(), "括号内补充说明应拆入 description，随 metaInfo 下发前端");
+    }
+
+    @Test
     void ppoAlgoFailsFastUntilV2() {
         assertThrows(UnsupportedOperationException.class, () -> RLAlgorithms.hyperParamsOf(RLAlgo.PPO));
     }

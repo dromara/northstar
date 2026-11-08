@@ -12,7 +12,9 @@ import lombok.NoArgsConstructor;
 public class ComponentField {
 
 	private String label;
-	
+
+	private String description;
+
 	private String name;
 	
 	private int order;

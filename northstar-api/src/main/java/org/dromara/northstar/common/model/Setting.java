@@ -24,6 +24,11 @@ public @interface Setting {
 	 */
 	String label() default "";
 	/**
+	 * label 的补充说明（前端以 hover title 形式展示）
+	 * @return
+	 */
+	String description() default "";
+	/**
 	 * 数值单位
 	 * @return
 	 */
