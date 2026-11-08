@@ -1,5 +1,6 @@
 package org.dromara.northstar.app.rl;
 
+import java.time.LocalDate;
 import java.util.List;
 import java.util.Random;
 
@@ -38,11 +39,11 @@ public class TradingEnvironment {
 	 * @param initBalance		每局初始资金
 	 * @param maxHoldingBars	决策点超时强触发（防死行情里永不触发导致数据饿死）
 	 * @param ruinThreshold		权益击穿阈值（相对初始资金的最大回撤比例，击穿为 terminated 真失败）
-	 * @param maxEpisodeBars	单局最长 bar 数（采样预算）
+	 * @param maxEpisodeDays	单局最长天数（采样预算；从 episode 起点所在交易日算起，覆盖该日起 maxEpisodeDays 个自然日内的 bar）
 	 * @param defaultVolume		默认开仓数量（沙箱模组默认下单量，正数，允许小数）
 	 */
 	public record RLEnvConfig(double initBalance, int maxHoldingBars, double ruinThreshold,
-			int maxEpisodeBars, double defaultVolume) {
+			int maxEpisodeDays, double defaultVolume) {
 	}
 
 	/** 单轮采样统计（formalBars = 正式段回放 bar 数，用于 γ 自动量纲的时间常数） */
@@ -55,6 +56,7 @@ public class TradingEnvironment {
 
 	private final Contract contract;
 	private final MarketReplay replay;
+	private final List<Bar> bars;	// 时间升序全量数据（episode 按天切片的依据）
 	private final int trainStartIdx;
 	private final int validationStartIdx;
 	private final RLStrategy strategyTemplate;
@@ -71,6 +73,7 @@ public class TradingEnvironment {
 			String moduleNamePrefix, RLEnvConfig config) {
 		this.contract = ic.contract();
 		this.replay = new MarketReplay(ascendingBars);
+		this.bars = ascendingBars;
 		this.trainStartIdx = trainStartIdx;
 		this.validationStartIdx = validationStartIdx;
 		this.strategyTemplate = strategyTemplate;
@@ -85,8 +88,8 @@ public class TradingEnvironment {
 	}
 
 	/**
-	 * 采样一局或多局：起点在训练时段内随机，正式段一直回放到训练段末尾
-	 * （maxEpisodeBars 仅作单局上限保护，防配置失误时单局无限拉长），transition 汇入任务级 ExperienceStore。
+	 * 采样一局或多局：起点在训练时段内随机，切片覆盖起点所在交易日起 maxEpisodeDays 个自然日内的 bar
+	 * （至训练段末尾截止；maxEpisodeDays 仅作单局上限保护，防配置失误时单局无限拉长），transition 汇入任务级 ExperienceStore。
 	 *
 	 * @param rng		随机源（seed 显式传入，同一 seed 可完全复现采样序列）
 	 * @param episodes	本环境的局数配额
@@ -100,7 +103,7 @@ public class TradingEnvironment {
 		int formalBars = 0;
 		for (int ep = 0; ep < episodes; ep++) {
 			int startIdx = trainStartIdx + rng.nextInt(Math.max(1, validationStartIdx - trainStartIdx - 1));
-			int length = Math.min(config.maxEpisodeBars(), validationStartIdx - startIdx);
+			int length = episodeLength(startIdx);
 			SampleStats stats = runEpisode(startIdx, length, epsilon, round, store, rng, false);
 			cumReward += stats.cumulativeReward();
 			transitions += stats.transitions();
@@ -108,6 +111,25 @@ public class TradingEnvironment {
 			formalBars += stats.formalBars();
 		}
 		return new SampleStats(cumReward, transitions, totalDt, episodes, formalBars);
+	}
+
+	/**
+	 * 单局切片长度（bar 数）：起点所在交易日起 maxEpisodeDays 个自然日内的 bar，
+	 * 至训练段末尾（验证起点）截止；数据不足一天时至少 1 根。
+	 */
+	private int episodeLength(int startIdx) {
+		LocalDate deadline = bars.get(startIdx).actionDay().plusDays(config.maxEpisodeDays());
+		int end = startIdx;
+		while (end < validationStartIdx && bars.get(end).actionDay().isBefore(deadline)) {
+			end++;
+		}
+		return Math.max(1, end - startIdx);
+	}
+
+	/** 全数据平均每自然日 bar 数（γ 自动量纲零采样回退估算用） */
+	public double avgBarsPerDay() {
+		long days = bars.stream().map(Bar::actionDay).distinct().count();
+		return days == 0 ? 0 : (double) bars.size() / days;
 	}
 
 	/**

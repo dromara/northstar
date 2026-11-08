@@ -169,8 +169,8 @@ public class RLTrainingService implements CommandLineRunner {
 		Assert.notNull(dto.getRuinThreshold(), "权益击穿阈值不能为空");
 		Assert.isTrue(dto.getRuinThreshold() > 0 && dto.getRuinThreshold() < 1,
 				"权益击穿阈值必须在 (0, 1) 区间内");
-		Assert.notNull(dto.getMaxEpisodeBars(), "单局最长 bar 数不能为空");
-		Assert.isTrue(dto.getMaxEpisodeBars() >= 1, "单局最长 bar 数至少为 1");
+		Assert.notNull(dto.getMaxEpisodeDays(), "单局最长天数不能为空");
+		Assert.isTrue(dto.getMaxEpisodeDays() >= 1, "单局最长天数至少为 1");
 		Assert.notNull(dto.getDefaultVolume(), "默认开仓数量不能为空");
 		Assert.isTrue(dto.getDefaultVolume() > 0, "默认开仓数量必须大于 0");
 
@@ -215,8 +215,8 @@ public class RLTrainingService implements CommandLineRunner {
 		training.setContracts(dto.getContracts());
 		training.setSeed(seed);
 		// 触发条件摘要：影响转移语义但不进 specHash，记入版本 metadata 供复盘
-		training.setTriggerSummary(String.format("策略=%s, 决策点超时强触发=%dbar, 权益击穿阈值=%s, 单局最长=%dbar",
-				dto.getStrategyClass(), dto.getMaxHoldingBars(), dto.getRuinThreshold(), dto.getMaxEpisodeBars()));
+		training.setTriggerSummary(String.format("策略=%s, 决策点超时强触发=%dbar, 权益击穿阈值=%s, 单局最长=%d天",
+				dto.getStrategyClass(), dto.getMaxHoldingBars(), dto.getRuinThreshold(), dto.getMaxEpisodeDays()));
 		boolean inheritWeights = dto.getInheritWeights() != null ? dto.getInheritWeights() : dto.getBaseVersion() > 0;
 		RLVersionMetadata version = modelStore.forkVersion(
 				strategy, dto.getBaseVersion(), inheritWeights, hyperParams, training);
@@ -239,7 +239,7 @@ public class RLTrainingService implements CommandLineRunner {
 				.initBalance(dto.getInitBalance())
 				.maxHoldingBars(dto.getMaxHoldingBars())
 				.ruinThreshold(dto.getRuinThreshold())
-				.maxEpisodeBars(dto.getMaxEpisodeBars())
+				.maxEpisodeDays(dto.getMaxEpisodeDays())
 				.defaultVolume(dto.getDefaultVolume())
 				.hyperParams(hyperParams)
 				.status(RLTrainingStatus.CREATED)
@@ -637,7 +637,7 @@ public class RLTrainingService implements CommandLineRunner {
 			envs.add(new TradingEnvironment(ic, bars, trainStartIdx, validationStartIdx,
 					strategy, agent, idx++, "rl-" + record.getTaskId().substring(0, 8),
 					new TradingEnvironment.RLEnvConfig(record.getInitBalance(),
-							record.getMaxHoldingBars(), record.getRuinThreshold(), record.getMaxEpisodeBars(),
+							record.getMaxHoldingBars(), record.getRuinThreshold(), record.getMaxEpisodeDays(),
 							record.getDefaultVolume() > 0 ? record.getDefaultVolume() : 1)));
 		}
 		return new RLTrainingRunner(record, envs, modelStore, trainExecutor, trainLock,
@@ -724,7 +724,7 @@ public class RLTrainingService implements CommandLineRunner {
 				.initBalance(r.getInitBalance())
 				.maxHoldingBars(r.getMaxHoldingBars())
 				.ruinThreshold(r.getRuinThreshold())
-				.maxEpisodeBars(r.getMaxEpisodeBars())
+				.maxEpisodeDays(r.getMaxEpisodeDays())
 				.defaultVolume(r.getDefaultVolume())
 				.status(r.getStatus())
 				.currentRound(r.getCurrentRound())

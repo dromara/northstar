@@ -41,8 +41,8 @@ public class RLTrainingTaskDTO {
 	private Integer maxHoldingBars;
 	/** 权益击穿阈值（相对初始资金的最大回撤比例，(0,1)，击穿即 terminated） */
 	private Double ruinThreshold;
-	/** 单局最长 bar 数（采样预算，>=1） */
-	private Integer maxEpisodeBars;
+	/** 单局最长天数（采样预算，>=1；从 episode 起点所在交易日算起，覆盖该日起 maxEpisodeDays 个自然日内的 bar） */
+	private Integer maxEpisodeDays;
 	/** 默认开仓数量（正数，允许小数） */
 	private Double defaultVolume;
 	/** 超参数取值表（字段清单由模型的 Hyperparameter 类定义） */

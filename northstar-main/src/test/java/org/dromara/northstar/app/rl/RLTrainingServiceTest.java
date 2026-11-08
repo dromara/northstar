@@ -101,7 +101,7 @@ class RLTrainingServiceTest {
 				.initBalance(100_000d)
 				.maxHoldingBars(240)
 				.ruinThreshold(0.5)
-				.maxEpisodeBars(2000)
+				.maxEpisodeDays(2000)
 				.defaultVolume(1.0)
 				.hyperParams(new HashMap<>(Map.of("lr", 0.001)))
 				.build();
@@ -176,9 +176,9 @@ class RLTrainingServiceTest {
 		badRuin.setRuinThreshold(1.0);
 		assertThrows(IllegalArgumentException.class, () -> service.createTask(badRuin));
 
-		RLTrainingTaskDTO badEpisodeBars = dto();
-		badEpisodeBars.setMaxEpisodeBars(0);
-		assertThrows(IllegalArgumentException.class, () -> service.createTask(badEpisodeBars));
+		RLTrainingTaskDTO badEpisodeDays = dto();
+		badEpisodeDays.setMaxEpisodeDays(0);
+		assertThrows(IllegalArgumentException.class, () -> service.createTask(badEpisodeDays));
 
 		RLTrainingTaskDTO badVolume = dto();
 		badVolume.setDefaultVolume(0.0);
@@ -835,7 +835,7 @@ class RLTrainingServiceTest {
 				.initBalance(vo.getInitBalance())
 				.maxHoldingBars(vo.getMaxHoldingBars())
 				.ruinThreshold(vo.getRuinThreshold())
-				.maxEpisodeBars(vo.getMaxEpisodeBars())
+				.maxEpisodeDays(vo.getMaxEpisodeDays())
 				.defaultVolume(vo.getDefaultVolume())
 				.hyperParams(new HashMap<>(vo.getHyperParams()))
 				.status(vo.getStatus())

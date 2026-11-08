@@ -243,11 +243,12 @@ public class RLTrainingRunner {
 
 		// 2) Python 单轮训练：先关闭全部 Agent 句柄（规避 Windows 文件锁），训练完成后同步刷新
 		envs.forEach(TradingEnvironment::markAgentStale);
-		// γ 自动量纲的时间常数须对齐"实际单局长度"：起点随机、正式段回放至训练段末尾后，
-		// 单局长度随起点分布而变，按本轮采样均值经 --episode-bars 传给 Python（本轮无采样时回退任务参数）
+		// γ 自动量纲的时间常数须对齐"实际单局长度"：起点随机、切片覆盖起点日起 maxEpisodeDays 个自然日，
+		// 单局长度随起点分布而变，按本轮采样均值经 --episode-bars 传给 Python（本轮无采样时按
+		// 全数据平均每自然日 bar 数 × 单局天数估算回退）
 		int episodeBars = totalEpisodes > 0
 				? Math.max(1, (int) Math.round((double) totalFormalBars / totalEpisodes))
-				: record.getMaxEpisodeBars();
+				: Math.max(1, (int) Math.round(envs.get(0).avgBarsPerDay() * record.getMaxEpisodeDays()));
 		RLTrainExecutor.RLTrainResult result = trainExecutor.trainRound(
 				modelStore.modelDir(modelId), targetVersion(), hp.gradSteps(transitions), lr, roundSeed,
 				episodeBars);

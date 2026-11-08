@@ -168,7 +168,7 @@ class RLTrainingFlowIT extends RestE2ESupport {
 				.initBalance(100000d)
 				.maxHoldingBars(240)
 				.ruinThreshold(0.5)
-				.maxEpisodeBars(2000)
+				.maxEpisodeDays(2000)
 				.defaultVolume(1.0)
 				.hyperParams(Map.of("lr", 0.0005))
 				.build();

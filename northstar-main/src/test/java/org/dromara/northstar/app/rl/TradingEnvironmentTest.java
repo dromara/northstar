@@ -174,11 +174,12 @@ public class TradingEnvironmentTest {
 	}
 
 	private TradingEnvironment newEnv(RLAgent agent, RlTestStrategy strategy) {
-		// maxHoldingBars 取 10：模组启用（策略就绪守卫通过）后建立初始观测，
-		// 之后决策点由 shouldObserve 触发或 maxHoldingBars 超时强触发产生，
-		// 上限须小于单局 bar 数上限(120)，否则低波动合成行情下整局无决策点、零采样
+		// maxHoldingBars 取 10：模组启用（策略预热完成判定通过）后建立初始观测，
+		// 之后决策点由 shouldObserve 触发或 maxHoldingBars 超时强触发产生；
+		// maxEpisodeDays 取 2：合成行情每天 120 根 M1，单局覆盖起点日起 2 个自然日
+		// （训练段本身不足 2 天时至验证起点截止），须保证预热(~20根)后仍有决策点，否则零采样
 		return new TradingEnvironment(gatewayContract, bars, 120, 300, strategy, agent, 0,
-				"rl-test", new TradingEnvironment.RLEnvConfig(100_000, 10, 0.5, 120, 1));
+				"rl-test", new TradingEnvironment.RLEnvConfig(100_000, 10, 0.5, 2, 1));
 	}
 
 	@Test
@@ -307,7 +308,7 @@ public class TradingEnvironmentTest {
 		List<Bar> downBars = synthBars(1, 100, i -> 4000 - i * 30);
 		TradingEnvironment env = new TradingEnvironment(gatewayContract, downBars, 20, 99,
 				new RlTestStrategy(), fixedActionAgent(TradeAction.BUY), 0, "rl-ruin",
-				new TradingEnvironment.RLEnvConfig(100_000, 5, 0.02, 500, 1));
+				new TradingEnvironment.RLEnvConfig(100_000, 5, 0.02, 30, 1));
 
 		TradingEnvironment.SampleStats stats;
 		List<String[]> rows;
@@ -333,7 +334,7 @@ public class TradingEnvironmentTest {
 		List<Bar> flatBars = synthBars(3, 100, _ -> 3000);
 		TradingEnvironment env = new TradingEnvironment(gatewayContract, flatBars, 20, 299,
 				new RlTestStrategy(), fixedActionAgent(TradeAction.HOLD), 0, "rl-flat",
-				new TradingEnvironment.RLEnvConfig(100_000, 10, 0.9, 500, 1));
+				new TradingEnvironment.RLEnvConfig(100_000, 10, 0.9, 30, 1));
 
 		TradingEnvironment.SampleStats stats;
 		List<String[]> rows;
@@ -367,7 +368,7 @@ public class TradingEnvironmentTest {
 		};
 		TradingEnvironment env = new TradingEnvironment(gatewayContract, flatBars, 20, 299,
 				new UnreadyObserveThrowsStrategy(), fixedActionAgent(TradeAction.HOLD), 0, "rl-late-ready",
-				new TradingEnvironment.RLEnvConfig(100_000, 10, 0.9, 500, 1));
+				new TradingEnvironment.RLEnvConfig(100_000, 10, 0.9, 30, 1));
 
 		TradingEnvironment.SampleStats stats;
 		List<String[]> rows;

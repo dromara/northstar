@@ -41,8 +41,8 @@ public class RLTrainingTaskRecord {
 	private int maxHoldingBars;
 	/** 权益击穿阈值（相对初始资金的最大回撤比例） */
 	private double ruinThreshold;
-	/** 单局最长 bar 数（采样预算） */
-	private int maxEpisodeBars;
+	/** 单局最长天数（采样预算；从 episode 起点所在交易日算起，覆盖该日起 maxEpisodeDays 个自然日内的 bar） */
+	private int maxEpisodeDays;
 	/** 默认开仓数量（正数，允许小数） */
 	private double defaultVolume;
 	private Map<String, Double> hyperParams;
