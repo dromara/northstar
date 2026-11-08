@@ -292,7 +292,7 @@ function drawNote(ctx, x, y, text, w) {
     { id: "mm", x: 780, y: 30, name: "ModelMetadata", stereotype: "模型级 json · 不可变",
       attrs: ["+strategyClass / algo", "+stateDim / actionDim / actions", "+network / preprocessing", "+specHash", "+latestVersion"] },
     { id: "vmd", x: 780, y: 330, name: "RLVersionMetadata", stereotype: "版本级 json",
-      attrs: ["+version / parentVersion", "+weightInherited", "+specHash / checkpointSignature", "+training: {rounds, 三个起始日,", "   contracts, hyperParams, acceptedBy}"] }
+      attrs: ["+version / parentVersion", "+weightInherited", "+specHash / checkpointSignature", "+training: {rounds, 训练/验证起始日,", "   contracts, hyperParams, acceptedBy}"] }
   ];
   boxes.forEach(b => drawClassBox(ctx, reg, b));
   const edges = [
@@ -319,7 +319,7 @@ function drawNote(ctx, x, y, text, w) {
     { id: "svc", x: 30, y: 560, name: "RLTrainingService",
       methods: ["+createTask(dto)", "+updateParams(taskId, params)", "-roundLoop()  // 每轮重读超参"] },
     { id: "task", x: 30, y: 700, name: "RLTrainingTaskDO", stereotype: "JPA",
-      attrs: ["+taskId / modelId / baseVersion", "+contracts / 三个起始日", "+hyperParams(JSON) / status", "+currentRound / totalRounds"] },
+      attrs: ["+taskId / modelId / baseVersion", "+contracts / 训练验证起始日", "+hyperParams(JSON) / status", "+currentRound / totalRounds"] },
     { id: "runner", x: 390, y: 40, name: "RLTrainingRunner（一任务一实例）",
       attrs: ["-envs: Map<Contract, TradingEnvironment>"],
       methods: ["+runRound(task, hyperParams)", "-sampleEnv(env)  // 串行遍历"] },

@@ -93,7 +93,6 @@ class RLTrainingServiceTest {
 				.modelId("dqn-demo")
 				.baseVersion(0)
 				.contracts(List.of("rb0000@SHFE@FUTURES"))
-				.warmupStartDate("2024-01-01")
 				.trainStartDate("2024-02-01")
 				.validationStartDate("2024-03-01")
 				.totalRounds(2)
@@ -143,8 +142,7 @@ class RLTrainingServiceTest {
 	@Test
 	void createTaskValidatesDateOrder() {
 		RLTrainingTaskDTO bad = dto();
-		bad.setTrainStartDate("2024-01-01");
-		bad.setWarmupStartDate("2024-02-01");
+		bad.setTrainStartDate("2024-03-15");	// 训练起始日晚于验证起始日
 		assertThrows(IllegalArgumentException.class, () -> service.createTask(bad));
 	}
 
@@ -827,7 +825,6 @@ class RLTrainingServiceTest {
 				.baseVersion(vo.getBaseVersion())
 				.targetVersion(vo.getTargetVersion())
 				.contracts(vo.getContracts())
-				.warmupStartDate(vo.getWarmupStartDate())
 				.trainStartDate(vo.getTrainStartDate())
 				.validationStartDate(vo.getValidationStartDate())
 				.totalRounds(vo.getTotalRounds())

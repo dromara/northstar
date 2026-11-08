@@ -30,7 +30,7 @@ public class RLTrainingTaskRecord {
 	private int baseVersion;
 	private int targetVersion;
 	private List<String> contracts;
-	private String warmupStartDate;
+	/** 数据范围 = [训练起始日, 数据末日]；episode 开局由策略 isWarmupCompleted 自报预热范围 */
 	private String trainStartDate;
 	private String validationStartDate;
 	private int totalRounds;

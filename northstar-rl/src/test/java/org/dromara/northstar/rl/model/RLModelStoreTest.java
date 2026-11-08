@@ -135,7 +135,6 @@ class RLModelStoreTest {
     private RLVersionMetadata.TrainingInfo training() {
         RLVersionMetadata.TrainingInfo t = new RLVersionMetadata.TrainingInfo();
         t.setRounds(30);
-        t.setWarmupStartDate("2022-01-01");
         t.setTrainStartDate("2023-01-01");
         t.setValidationStartDate("2024-07-01");
         t.setContracts(List.of("rb0000@SHFE@FUTURES"));

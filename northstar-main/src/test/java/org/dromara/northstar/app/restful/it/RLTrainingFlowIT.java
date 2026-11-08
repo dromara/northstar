@@ -160,7 +160,6 @@ class RLTrainingFlowIT extends RestE2ESupport {
 				.modelId("dqn-demo")
 				.baseVersion(0)
 				.contracts(List.of(SYMBOL))
-				.warmupStartDate("2024-01-01")
 				.trainStartDate("2024-02-01")
 				.validationStartDate("2024-03-01")
 				.totalRounds(rounds)
@@ -357,9 +356,9 @@ class RLTrainingFlowIT extends RestE2ESupport {
 				.andReturn();
 		assertThat(r1.getResponse().getStatus()).isNotEqualTo(200);
 
-		// 日期不递增
+		// 日期不递增（训练起始日晚于验证起始日）
 		RLTrainingTaskDTO badDates = taskDTO(2);
-		badDates.setWarmupStartDate("2024-03-01");
+		badDates.setTrainStartDate("2024-03-01");
 		MvcResult r2 = mvc.perform(authed(auth, post("/northstar/rl/training")
 						.contentType(org.springframework.http.MediaType.APPLICATION_JSON)
 						.content(JSON.toJSONString(badDates))))

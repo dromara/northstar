@@ -174,12 +174,11 @@ public class RLTrainingService implements CommandLineRunner {
 		Assert.notNull(dto.getDefaultVolume(), "默认开仓数量不能为空");
 		Assert.isTrue(dto.getDefaultVolume() > 0, "默认开仓数量必须大于 0");
 
-		// 三个起始日期严格递增：预热=[预热起始, 训练起始)、训练=[训练起始, 验证起始)、验证=[验证起始, 数据末日]
-		LocalDate warmupStart = LocalDate.parse(dto.getWarmupStartDate(), DateTimeConstant.D_FORMAT_FORMATTER);
+		// 两个起始日期严格递增：数据范围 = [训练起始日, 数据末日]，训练=[训练起始, 验证起始)、验证=[验证起始, 数据末日]
 		LocalDate trainStart = LocalDate.parse(dto.getTrainStartDate(), DateTimeConstant.D_FORMAT_FORMATTER);
 		LocalDate validationStart = LocalDate.parse(dto.getValidationStartDate(), DateTimeConstant.D_FORMAT_FORMATTER);
-		Assert.isTrue(warmupStart.isBefore(trainStart) && trainStart.isBefore(validationStart),
-				"预热/训练/验证起始日必须严格递增");
+		Assert.isTrue(trainStart.isBefore(validationStart),
+				"训练/验证起始日必须严格递增");
 
 		RLStrategy strategy = findRLStrategy(dto.getStrategyClass());
 		if (!dto.getModelId().equals(strategy.modelName())) {
@@ -209,7 +208,6 @@ public class RLTrainingService implements CommandLineRunner {
 		long seed = UUID.randomUUID().getLeastSignificantBits() & 0xFFFFFFFFL;
 		RLVersionMetadata.TrainingInfo training = new RLVersionMetadata.TrainingInfo();
 		training.setRounds(dto.getTotalRounds());
-		training.setWarmupStartDate(dto.getWarmupStartDate());
 		training.setTrainStartDate(dto.getTrainStartDate());
 		training.setValidationStartDate(dto.getValidationStartDate());
 		training.setContracts(dto.getContracts());
@@ -231,7 +229,6 @@ public class RLTrainingService implements CommandLineRunner {
 				.baseVersion(dto.getBaseVersion())
 				.targetVersion(version.getVersion())
 				.contracts(dto.getContracts())
-				.warmupStartDate(dto.getWarmupStartDate())
 				.trainStartDate(dto.getTrainStartDate())
 				.validationStartDate(dto.getValidationStartDate())
 				.totalRounds(dto.getTotalRounds())
@@ -287,7 +284,9 @@ public class RLTrainingService implements CommandLineRunner {
 
 	private void doLoadData(RLTrainingTaskRecord record) {
 		try {
-			LocalDate warmupStart = LocalDate.parse(record.getWarmupStartDate(), DateTimeConstant.D_FORMAT_FORMATTER);
+			// 数据直接从训练起始日开始加载：episode 开局预热由策略 isWarmupCompleted 自报，
+			// 不再预留独立预热数据窗口
+			LocalDate dataStart = LocalDate.parse(record.getTrainStartDate(), DateTimeConstant.D_FORMAT_FORMATTER);
 			for (String unifiedSymbol : record.getContracts()) {
 				if (loadCancelled(record)) {
 					return;
@@ -297,7 +296,7 @@ public class RLTrainingService implements CommandLineRunner {
 					log.info("RL 任务 {} 合约 {} 数据文件已存在，跳过加载", record.displayName(), unifiedSymbol);
 				} else {
 					IContract ic = mktCenter.getContract(ChannelType.PLAYBACK, unifiedSymbol);
-					int bars = dataManager.fetchAndSave(ic, warmupStart, record.getTaskId(), record.displayName());
+					int bars = dataManager.fetchAndSave(ic, dataStart, record.getTaskId(), record.displayName());
 					record.setDataLoadedBars(record.getDataLoadedBars() + bars);
 				}
 				record.setDataLoadedContracts(record.getDataLoadedContracts() + 1);
@@ -716,7 +715,6 @@ public class RLTrainingService implements CommandLineRunner {
 				.baseVersion(r.getBaseVersion())
 				.targetVersion(r.getTargetVersion())
 				.contracts(r.getContracts())
-				.warmupStartDate(r.getWarmupStartDate())
 				.trainStartDate(r.getTrainStartDate())
 				.validationStartDate(r.getValidationStartDate())
 				.totalRounds(r.getTotalRounds())

@@ -110,7 +110,6 @@ northstar-rl/models/{modelId}/
   "preprocessing": { "type": "standardize", "mean": [...], "std": [...] },
   "training": {
     "rounds": 30,
-    "warmup_start_date": "2022-01-01",
     "train_start_date": "2023-01-01",
     "validation_start_date": "2024-07-01",
     "contracts": ["rbINDEX", "cuINDEX"],
@@ -195,7 +194,7 @@ public record RLModelSpec(
 | 基准版本 | "从零训练"(0) 或某历史版本；决定超参数预填值 |
 | 权重继承 | `inheritWeights`：基准版本 > 0 时默认 true（复制父版本 checkpoint）；显式 false = 不复制 checkpoint 从零训练，但继承特征定义与数据配置（见 §7.3） |
 | 合约 | ContractSelection 组件，多选；以**指数合约**为基准（规避具体合约到期问题）。与策略探索一致，前端 `ContractSelection` 使用 `channelType="PLAYBACK"`（回放网关订阅的指数合约），不新增合约查询接口，不改动 `ContractSelection` 组件；后端按 unifiedSymbol 从数据服务解析合约并加载历史数据 |
-| 预热起始日 / 训练起始日 / 验证起始日 | 三个日期框定三段范围：预热=[预热起始, 训练起始)、训练=[训练起始, 验证起始)、验证=[验证起始, 数据末日]；校验严格递增 |
+| 训练起始日 / 验证起始日 | 两个日期框定两段范围：数据=[训练起始, 数据末日]、训练=[训练起始, 验证起始)、验证=[验证起始, 数据末日]；校验严格递增。数据直接从训练起始日开始加载，episode 开局预热由策略 `isWarmupCompleted` 自报（见 §5.3），不再预留独立预热数据窗口 |
 | 总轮数 / 每轮局数 | 训练预算 |
 | 沙箱初始资金 | 每局初始资金（initBalance > 0） |
 | 决策点超时强触发 bar 数 | maxHoldingBars ≥ 1，纯事件触发的失效兜底（见 §5.5） |
@@ -203,7 +202,7 @@ public record RLModelSpec(
 | 单局最长天数 | maxEpisodeDays ≥ 1，单局上限保护：起点随机，切片覆盖起点所在交易日起 maxEpisodeDays 个自然日内的 bar（至训练段末尾截止；默认取大值近似不限制，防配置失误单局无限拉长） |
 | 超参数 | 字段清单来自模型的 Hyperparameter 定义（见 §3.1 的键命名契约），值预填自基准版本 metadata |
 
-三个起始日期的设计同时解决了：训练/验证集人为划分（防过拟合）、指标预热的历史范围（数据从预热起始日开始缓存，episode 开局从数据起点喂数直至策略就绪守卫放行，预热起始日越早各 episode 的就绪等待越短）。
+两个起始日期的设计同时解决了：训练/验证集人为划分（防过拟合）、episode 开局的指标预热（数据从训练起始日开始缓存，episode 开局从起点喂数直至策略 `isWarmupCompleted()` 放行，预热长度完全由策略自报；环境在每局预热完成时打印"实际开始日 + 预热完成日 + 开局喂数 bar 数"日志，预热未完成整局零采样时打印 warn，便于排查）。
 
 **任务持久化**：任务落 `RL_TRAINING_TASK` 表（taskId + dataStr JSON，含每轮指标列表），模式同 `EXPLORER_TASK`。
 

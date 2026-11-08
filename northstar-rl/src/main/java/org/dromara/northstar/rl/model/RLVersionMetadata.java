@@ -55,8 +55,6 @@ public class RLVersionMetadata {
 	public static class TrainingInfo {
 		@SerializedName("rounds")
 		private int rounds;
-		@SerializedName("warmup_start_date")
-		private String warmupStartDate;
 		@SerializedName("train_start_date")
 		private String trainStartDate;
 		@SerializedName("validation_start_date")
@@ -78,14 +76,6 @@ public class RLVersionMetadata {
 
 		public void setRounds(int rounds) {
 			this.rounds = rounds;
-		}
-
-		public String getWarmupStartDate() {
-			return warmupStartDate;
-		}
-
-		public void setWarmupStartDate(String warmupStartDate) {
-			this.warmupStartDate = warmupStartDate;
 		}
 
 		public String getTrainStartDate() {

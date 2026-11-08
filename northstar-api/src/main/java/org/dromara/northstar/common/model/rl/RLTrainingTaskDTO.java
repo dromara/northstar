@@ -25,9 +25,7 @@ public class RLTrainingTaskDTO {
 	private int baseVersion;
 	/** 采样合约（指数合约 unifiedSymbol 列表） */
 	private List<String> contracts;
-	/** 预热起始日（YYYY-MM-DD），预热范围 = [预热起始日, 训练起始日) */
-	private String warmupStartDate;
-	/** 训练起始日（YYYY-MM-DD），训练范围 = [训练起始日, 验证起始日) */
+	/** 训练起始日（YYYY-MM-DD），数据范围 = [训练起始日, 数据末日]，训练范围 = [训练起始日, 验证起始日) */
 	private String trainStartDate;
 	/** 验证起始日（YYYY-MM-DD），验证范围 = [验证起始日, 数据末日] */
 	private String validationStartDate;

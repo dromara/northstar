@@ -144,7 +144,7 @@ public class TradingEnvironment {
 		RLModuleSandbox sandbox = RLModuleSandbox.create(moduleName, strategyTemplate, contract,
 				config.initBalance(), config.defaultVolume(), dataSource);
 		replay.locate(validationStartIdx, replay.size() - validationStartIdx);
-		runLoop(sandbox, 0.0, 0, null, new Random(0), true);
+		runLoop(sandbox, validationStartIdx, moduleName, 0.0, 0, null, new Random(0), true);
 		return new EvalOutcome(sandbox.accountRepo().findDealRecords(moduleName),
 				config.initBalance(), sandbox.equity());
 	}
@@ -155,7 +155,7 @@ public class TradingEnvironment {
 		RLModuleSandbox sandbox = RLModuleSandbox.create(moduleName, strategyTemplate, contract,
 				config.initBalance(), config.defaultVolume(), dataSource);
 		replay.locate(startIdx, length);
-		return runLoop(sandbox, epsilon, round, store, rng, greedy);
+		return runLoop(sandbox, startIdx, moduleName, epsilon, round, store, rng, greedy);
 	}
 
 	/**
@@ -169,10 +169,11 @@ public class TradingEnvironment {
 	 * 指标预热不由固定 bar 数划段：episode 开局模组保持停用，行情照常驱动指标递推，
 	 * 每根 bar 后由策略的预热完成判定（isWarmupCompleted）自报——预热完成才启用模组开始采样。
 	 */
-	private SampleStats runLoop(RLModuleSandbox sandbox, double epsilon, int round,
-			ExperienceStore store, Random rng, boolean greedy) {
+	private SampleStats runLoop(RLModuleSandbox sandbox, int episodeStartIdx, String moduleName,
+			double epsilon, int round, ExperienceStore store, Random rng, boolean greedy) {
 		RLStrategy strategy = sandbox.strategy();
 		sandbox.setEnabled(false);
+		LocalDate episodeStartDay = bars.get(episodeStartIdx).actionDay();
 
 		float[] s = null;
 		TradeAction a = null;
@@ -192,6 +193,9 @@ public class TradingEnvironment {
 					continue;
 				}
 				sandbox.setEnabled(true);	// 预热完成：正式启用模组，本 bar 起开始采样
+				log.info("RL episode 预热完成：模组[{}] 实际开始日={} 预热完成日={}（开局喂数{}根bar）",
+						moduleName, episodeStartDay, replay.currentBar().actionDay(),
+						replay.cursor() - episodeStartIdx + 1);
 			}
 			formalBars++;	// 启用后回放计数（γ 时间常数量纲用）
 			if (s == null) {	// 启用后首个 bar：建立初始观测与动作
@@ -229,6 +233,10 @@ public class TradingEnvironment {
 			}
 		}
 		// 回合边界：数据耗尽强制平仓并记录最后一条 transition（truncated 语义）
+		if (!sandbox.context().isEnabled()) {
+			log.warn("RL episode 预热未完成：模组[{}] 实际开始日={}，策略 isWarmupCompleted 恒为 false，本局零采样",
+					moduleName, episodeStartDay);
+		}
 		if (s != null) {
 			sandbox.forceClose();
 			int dt = Math.max(1, replay.cursor() - decisionCursor);

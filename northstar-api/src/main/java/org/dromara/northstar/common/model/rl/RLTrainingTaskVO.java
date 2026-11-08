@@ -27,7 +27,6 @@ public class RLTrainingTaskVO {
 	private Integer baseVersion;
 	private Integer targetVersion;
 	private List<String> contracts;
-	private String warmupStartDate;
 	private String trainStartDate;
 	private String validationStartDate;
 	private Integer totalRounds;
