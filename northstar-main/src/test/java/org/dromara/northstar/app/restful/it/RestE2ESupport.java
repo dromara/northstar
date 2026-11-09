@@ -5,9 +5,9 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import com.alibaba.fastjson2.JSON;
 import java.util.List;
 import java.util.function.BooleanSupplier;
-
 import org.dromara.northstar.NorthstarApplication;
 import org.dromara.northstar.account.AccountManager;
 import org.dromara.northstar.account.GatewayManager;
@@ -20,7 +20,6 @@ import org.dromara.northstar.common.model.GatewayDescription;
 import org.dromara.northstar.gateway.mktdata.MarketCenter;
 import org.dromara.northstar.strategy.IMessageSender;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.http.MediaType;
@@ -29,8 +28,6 @@ import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
-
-import com.alibaba.fastjson2.JSON;
 
 /**
  * RESTful API 端到端测试支撑类（无界面，直连 Controller 层）

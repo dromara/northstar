@@ -7,10 +7,10 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import com.alibaba.fastjson2.JSON;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
-
 import org.dromara.northstar.NorthstarApplication;
 import org.dromara.northstar.app.service.StrategyExplorerService;
 import org.dromara.northstar.common.model.BacktestModuleTradeDetailsVO;
@@ -25,14 +25,9 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
-import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
-import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.http.MediaType;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
-
-import com.alibaba.fastjson2.JSON;
 
 @SpringBootTest(classes = NorthstarApplication.class, value = "spring.profiles.active=unittest")
 @AutoConfigureMockMvc
