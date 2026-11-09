@@ -70,6 +70,15 @@ northstar/
 - **可选 `smart` profile**: TensorFlow Java 0.5.0（`tensorflow-core-platform`）
 - **DJL 0.38.0**（`northstar-rl` 模块）：DJL API + PyTorch 引擎 + `pytorch-native-cpu` 2.7.1（classifier 按平台选择，默认 `win-x86_64`），版本由根 POM 的 DJL BOM 管理
 
+### AI Copilot 模块
+
+- **Spring AI 2.0.0**（`spring-ai-bom`，与 Spring Boot 4.x 配套）- 大模型接入框架
+- 统一经 Spring AI OpenAI ChatModel 接入 OpenAI 兼容平台：Kimi、DeepSeek、MiniMax、GLM、OpenAI
+- 代码组织：`org.dromara.northstar.copilot.llm` - `LlmProvider`（平台枚举，封装 baseUrl/默认模型/环境变量）与 `LlmChatClientFactory`（构建 `ChatClient`/`ChatModel`）；`org.dromara.northstar.copilot.tool` - `CopilotTool`（工具类标记注解）与 `ToolLoader`（基于 reflections 的运行时工具扫描动态加载）
+- 各平台 API Key 经环境变量配置（`KIMI_API_KEY` / `DEEPSEEK_API_KEY` / `MINIMAX_API_KEY` / `GLM_API_KEY` / `OPENAI_API_KEY`），用法见 `northstar-copilot/README.md`
+- 注意：该模块在根 `pom.xml` 的 `<modules>` 中暂被注释，不参与聚合构建，需用 `mvn -f northstar-copilot/pom.xml ...` 单独构建
+- **OkHttp3 SSE** / **jtokkit** - Token 管理与流式对话
+
 ### 前端
 
 - **Vue 3** + **Vite 5** + **TypeScript**
@@ -79,6 +88,7 @@ northstar/
 - **Cypress** - E2E 测试
 - **protobuf-ts** - TypeScript protobuf 生成
 - 包管理器：**pnpm >= 9**（`package.json` 通过 `only-allow pnpm` 强制）
+- Node 版本要求：`^18.18.0 || ^20.9.0 || >=21.1.0`
 
 前端项目有独立的 `northstar-monitor-next/AGENTS.md`，前端开发请优先参考该文件。
 
@@ -91,7 +101,7 @@ northstar/
 | `northstar-main/src/main/resources/application.yml` | 主应用配置（Profile、SSL、数据库、日志、虚拟线程、数据服务） |
 | `northstar-main/src/main/resources/logback-spring.xml` | 日志配置 |
 | `northstar-monitor-next/package.json` | 前端依赖与脚本 |
-| `northstar-monitor-next/vite.config.ts` | Vite 构建配置 |
+| `northstar-monitor-next/vite.config.ts` | Vite 构建配置（端口由 `.env` 中 `VITE_PORT` 决定，默认 8848） |
 | `lombok.config` | Lombok 配置（`lombok.addLombokGeneratedAnnotation=true`） |
 | `.gitmodules` | Git 子模块配置 |
 | `env.sh` / `env.ps1` | Linux / Windows 环境初始化脚本（安装 JDK 25；并准备 RL 训练 Python 虚拟环境 rl-venv + 依赖，写入 NS_RL_PYTHON） |
@@ -136,7 +146,7 @@ pnpm dev       # 开发服务（默认端口 8848）
 pnpm build     # 生产构建，输出到 dist/
 pnpm lint      # eslint + prettier + stylelint
 pnpm typecheck # tsc + vue-tsc
-pnpm e2e       # Cypress E2E 测试
+pnpm e2e       # Cypress E2E 测试（chrome / firefox / edge）
 ```
 
 前端 `dist/` 会在 `northstar-main` 的 Maven `generate-resources` 阶段被复制到 `src/main/resources/static/`（见 `northstar-main/pom.xml`）。因此完整构建时需要先执行 `pnpm build`。
@@ -318,7 +328,7 @@ server:
 - 使用 SLF4J + Logback
 - 日志文件输出到 `logs/` 目录
 - 主日志：`logs/Northstar_%d{yyyy-MM-dd}.log`，保留 30 天
-- 调试日志：`logs/DEBUG/` 下分主题输出，保留 3 天
+- 调试日志：`logs/DEBUG/` 下分主题输出（BroadcastHandler、MarketCenter、KlineData），保留 3 天
 
 ### 外部数据服务
 
@@ -340,7 +350,7 @@ server:
 - 可通过环境变量覆盖：
   - `NS_USER`
   - `NS_PWD`
-- 登录失败 3 次后锁定账户；同时 `LoginIPLockService` 对 IP 进行限制：5 次失败冻结 1 小时，冻结期间再次失败则封禁 1 天。
+- 登录失败 3 次后锁定账户；同时 `LoginIPLockService` 对 IP 进行限制：5 次失败（`MAX_FAILURES`）冻结 1 小时（`FREEZE_DURATION_MS`），冻结期间再次失败则封禁 1 天（`BAN_DURATION_MS`）。
 
 ### CSRF / Session 流程
 
@@ -357,7 +367,7 @@ server:
 - `MaliciousIPCollector` / `MaliciousRequestFilter`：统计 404 请求 IP，单日超过 10 次则拦截
 - `CommonControllerAdvice`：全局异常处理，将 404 请求 IP 记录到 `MaliciousIPCollector`
 - Session Cookie 配置：`SameSite=strict`、`secure=true`
-- CORS：在 `AppConfig` 中配置，允许任意来源，暴露 `token` 响应头
+- CORS：在 `AppConfig` 中以 `CorsFilter` Bean 配置，`allowedOriginPattern("*")` 允许任意来源、`allowCredentials(true)`，暴露 `token` 响应头
 
 ### JWT
 
@@ -383,6 +393,7 @@ server:
   - `northstar-strategy-example`: 0
   - `northstar-rl`: 10（含 `DqnInferenceExampleTest`：真实加载 `models/cartpole/versions/v1/model.pt` 的推理示例，默认跳过，需 `-Drl.inference.test=true` 显式开启；`RlTestStrategyGoldenTest`：rlSpec 的 specHash golden 测试，防策略无意识演进；`RlTestStrategyTest`：observe() golden 快照、reward 重罚分支与模组加载 specHash 失败路径；`RLModelStoreTest`：模型/版本目录、fork 校验与回收；`PythonTrainExecutorTest`：训练 stdout 协议解析）
 - Python 侧另有 `northstar-rl/training/tests/`（pytest，覆盖 DQN 训练器、增量经验读取、版本目录契约、预处理存量转换与原子写不残留）
+  - `northstar-copilot`: 7
 
 ### 集成测试
 

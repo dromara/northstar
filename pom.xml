@@ -36,6 +36,9 @@
     <tensorflow-version>0.5.0</tensorflow-version>
     <djl-version>0.38.0</djl-version>
     <retrofit2.version>2.11.0</retrofit2.version>
+    <byte-buddy-version>1.17.5</byte-buddy-version>
+    <netty-version>4.1.104.Final</netty-version>
+    <tensorflow-version>0.5.0</tensorflow-version>
   </properties>
   <modules>
     <module>northstar-api</module>
@@ -43,6 +46,7 @@
     <module>northstar-gateway-playback</module>
     <module>northstar-strategy-example</module>
     <module>northstar-rl</module>
+	  <module>northstar-copilot</module>
     <module>northstar-main</module>
   </modules>
   <dependencyManagement>
@@ -170,6 +174,11 @@
         <version>${jackson-version}</version>
         <type>pom</type>
         <scope>import</scope>
+      </dependency>
+      <dependency>
+        <groupId>net.sf.ehcache</groupId>
+        <artifactId>ehcache</artifactId>
+        <version>2.10.9.2</version>
       </dependency>
       <dependency>
         <groupId>commons-io</groupId>

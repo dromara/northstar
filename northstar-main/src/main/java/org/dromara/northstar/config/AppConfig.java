@@ -30,6 +30,7 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.CommandLineRunner;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnExpression;
 import org.springframework.boot.info.BuildProperties;
+import org.springframework.boot.jackson.autoconfigure.JsonMapperBuilderCustomizer;
 import org.springframework.boot.restclient.RestTemplateBuilder;
 import org.springframework.boot.web.servlet.FilterRegistrationBean;
 import org.springframework.cache.annotation.EnableCaching;
@@ -48,6 +49,8 @@ import org.springframework.web.servlet.LocaleResolver;
 import org.springframework.web.servlet.config.annotation.InterceptorRegistry;
 import org.springframework.web.servlet.config.annotation.WebMvcConfigurer;
 import org.springframework.web.servlet.i18n.AcceptHeaderLocaleResolver;
+
+import com.fasterxml.jackson.annotation.JsonAutoDetect;
 
 import lombok.extern.slf4j.Slf4j;
 
@@ -76,6 +79,14 @@ public class AppConfig implements WebMvcConfigurer, InitializingBean {
 	
 	@Autowired
 	private AuthCheckerInterceptor authChecker;
+	
+	/**
+	 * Jackson 3 默认可访问性收紧，导致 Lombok @Builder 生成的包私有全参构造器无法用于反序列化，此处放宽以兼容
+	 */
+	@Bean
+	JsonMapperBuilderCustomizer jsonMapperBuilderCustomizer() {
+		return builder -> builder.changeDefaultVisibility(vc -> vc.withCreatorVisibility(JsonAutoDetect.Visibility.ANY));
+	}
 	
 	@Bean
     public LocaleResolver localeResolver() {
