@@ -1,45 +1,50 @@
 # Northstar Pro - AGENTS.md
 
-> 本文件面向 AI 编程代理，包含处理 Northstar Pro 项目所需的关键信息。信息基于对项目实际文件的核对整理；如发现与源码不一致，请以源码为准。
+> 本文件面向首次接触本仓库的 AI 编程代理，内容依据当前源码、构建配置、测试与脚本核对整理。源码与配置变化后，应以源码为准并同步更新本文件。
 
-## 项目概述
+## 1. 项目概述
 
-**Northstar Pro（盈富量化交易平台）** 是一个基于 Java 和 Spring Boot 开发的量化交易平台，提供模块化的策略开发、回测、模拟交易和实盘部署框架。
+**Northstar Pro（Northstar 盈富量化交易平台）** 是一个事件驱动、插件式的 B/S 量化交易平台，主要面向期货、股票、外汇和数字资产等场景，提供：
 
-- **当前源码版本**: `9.1.6`（定义在根 `pom.xml` 的 `<northstar-version>` 属性）
-- **当前分支**: `master`
-- **语言**: Java 25（根 `pom.xml` 声明 `<java.version>25</java.version>`）
-- **构建工具**: Maven 3.x
-- **框架**: Spring Boot 4.1.1（`spring-boot-starter-parent`，基于 Spring Framework 7）
-- **Group ID**: `org.dromara.northstar.pro`
-- **Artifact ID**: `northstar`
-- **仓库**: `https://gitee.com/dromara/northstar`
-- **前端子模块**: `northstar-monitor-next`（Git 子模块，独立仓库 `git@gitee.com:kevinhuangwl/northstar-monitor-next.git`）
+- Java 交易策略、指标框架与交易模组运行时；
+- 实时行情接入、模拟交易、历史回放与批量回测；
+- 网关、账户、持仓、订单、绩效、日志和通知管理；
+- Vue 监控台、多图表分析、自定义 JavaScript 指标与画线交易；
+- Java/DJL 推理与 Python/PyTorch 训练分离的强化学习链路；
+- 基于 Spring AI 的 OpenAI 兼容大模型接入与工具调用能力。
 
-### 版本与分支说明
+关键事实：
 
-- 源码目标为 Java 25 / Spring Boot 4.1.1，源码版本为 `9.1.6`，构建前请确认本地 JDK 版本与 POM 一致。
-- 各模块下的 `.flattened-pom.xml` 由 Flatten Maven Plugin 在构建时生成，未纳入 Git 跟踪，请勿以其为准。
-- `northstar-monitor-next/package.json` 版本号为 `9.1.6`，与后端源码版本一致。
-- `.gitmodules` 登记了两个子模块：`northstar-monitor-next` 和 `northstar-external`。其中 `northstar-monitor-next` 在父仓库中尚未初始化（`git submodule status` 显示 `-` 前缀），其目录内容系独立克隆；`northstar-external` 未注册进 git 索引，目录不存在。
+- 根项目：`org.dromara.northstar.pro:northstar`，仓库地址 `https://gitee.com/dromara/northstar`。
+- 当前后端源码版本：**9.2.0**，由根 `pom.xml` 的 `<northstar-version>` 定义；`northstar-monitor-next/package.json` 同为 `9.2.0`。
+- 后端：Java 25、Maven、Spring Boot 4.1.1（Spring Framework 7）。
+- 本地存储：H2；生产默认文件数据库，测试使用内存数据库。历史行情主要依赖外部数据服务。
+- 实时架构：LMAX Disruptor 事件引擎 + 可插拔网关/策略 + SSE 前端推送。
+- 根 README 提醒：`master` 不是稳定分支，稳定发布以 tag 为准。
 
-## 项目结构
+## 2. 项目结构与模块职责
 
-```
+```text
 northstar/
-├── pom.xml                          # 父 POM，定义版本、模块、依赖管理
-├── northstar-api/                   # API 模块 - 核心接口、数据模型、指标与策略框架
-├── northstar-gateway-sim/           # 模拟网关模块（模拟行情/交易）
-├── northstar-gateway-playback/      # 回放网关模块（回测）
-├── northstar-strategy-example/      # 策略示例模块
-├── northstar-rl/                    # 强化学习模块（RL 策略 SPI 实现、模型版本管理、DJL 推理、Python 离线训练），另有 DESIGN.md 与 README.md
-├── northstar-main/                  # 主 Spring Boot 应用模块
-├── northstar-monitor-next/          # 前端项目（Vue3 + Vite），以 Git 子模块引入，另有独立 AGENTS.md
-├── northstar-doc/                   # 用户使用文档（VitePress 静态站点，pnpm dev/build/preview）
-└── northstar-dist/                  # 构建产物目录，非 Maven 模块
+├── pom.xml                         # Maven 父 POM：版本、模块、依赖与插件管理
+├── northstar-api/                  # 核心模型、策略/指标/网关 SPI、事件与仓库接口
+├── northstar-gateway-sim/          # SIM 模拟行情与模拟交易网关
+├── northstar-gateway-playback/     # PLAYBACK 历史行情回放网关
+├── northstar-strategy-example/     # 普通策略与 RL 策略示例
+├── northstar-rl/                   # DJL 推理、模型版本仓库、经验格式、Python 训练器
+├── northstar-copilot/              # Spring AI 大模型工厂与工具动态加载
+├── northstar-main/                 # Spring Boot 主应用、REST、持久化、事件处理、模组运行时
+├── northstar-monitor-next/         # Vue 3 监控台，独立 Git 仓库/子模块
+├── northstar-doc/                  # VitePress 用户文档站点
+├── docs/                           # 独立设计稿，例如智能盯盘模组设计；不等同于已实现功能
+└── northstar-dist/                 # 可执行 jar 输出目录，不是 Maven 模块
 ```
 
-### 后端源码根包
+根 `pom.xml` 聚合七个 Maven 模块：`northstar-api`、两个网关模块、`northstar-strategy-example`、`northstar-rl`、`northstar-copilot`、`northstar-main`。前端和文档站点不参与 Maven 聚合。
+
+`northstar-main` 依赖 API、RL、SIM、PLAYBACK 和策略示例模块；它没有声明对 `northstar-copilot` 的依赖，因此 Copilot 虽参与聚合构建，仍是独立类库，不要默认其类已打入主应用。
+
+### 后端根包
 
 | 模块 | 根包 |
 |---|---|
@@ -49,433 +54,411 @@ northstar/
 | `northstar-gateway-playback` | `org.dromara.northstar.gateway.playback` |
 | `northstar-strategy-example` | `org.dromara.northstar.strategy.example` |
 | `northstar-rl` | `org.dromara.northstar.rl` |
+| `northstar-copilot` | `org.dromara.northstar.copilot` |
 
-## 技术栈
+## 3. 技术栈与关键配置
 
-### 后端
+### 后端与 AI
 
-- **Spring Boot 4.1.1** - 应用框架（Web / Data JPA / Scheduling / Cache），基于 Spring Framework 7
-- **Spring Retry 2.0.13** - 重试机制（Spring Boot 4 起不再托管该依赖，版本在根 POM 显式钉版）
-- **H2 Database 2.4.240**（随 Boot 托管）- 嵌入式数据库（生产环境文件模式，测试内存模式）
-- **Protocol Buffers 4.28.3** / protobuf-java-format 1.4 - 数据序列化
-- **Disruptor 3.4.4** - 高性能事件处理
-- **Netty 4.2.17.Final**（随 Boot 托管）
-- **Lombok 1.18.46** - 减少样板代码（编译期注解处理）
-- **Fastjson2 2.0.56** - JSON 处理主力；**Jackson 双版本并存**：Boot 4 内部使用 Jackson 3（`tools.jackson`），项目代码/retrofit 使用 Jackson 2（`com.fasterxml.jackson:jackson-bom` 2.22.3 导入式管理）
-- **Guava 33.0.0-jre** / **Apache Commons**（Lang3 3.17.0、IO 2.15.1、Math3 3.6.1、Codec 1.16.0）- 工具库
-- **Hutool-crypto 5.7.22** - 加密
-- **OkHttp3 4.12.0** / **Retrofit2 2.11.0** - HTTP 客户端
-- **java-jwt 4.4.0** - 仅用于解码数据服务订阅令牌
-- **RestTemplateBuilder**：Boot 4 移至 `spring-boot-restclient` 模块（`org.springframework.boot.restclient` 包），`spring-boot-starter-web` 不再传递引入
-- **可选 `smart` profile**: TensorFlow Java 0.5.0（`tensorflow-core-platform`）
-- **DJL 0.38.0**（`northstar-rl` 模块）：DJL API + PyTorch 引擎 + `pytorch-native-cpu` 2.7.1（classifier 按平台选择，默认 `win-x86_64`），版本由根 POM 的 DJL BOM 管理
+- Spring Boot Web、Data JPA、Scheduling、Cache、Mail、RestClient。
+- H2、Spring Data JPA/Hibernate；复杂对象常以 JSON 字符串存入实体字段。
+- LMAX Disruptor 3.4.4、Protocol Buffers 4.28.3、Lombok 1.18.46。
+- Fastjson2 是项目主要 JSON 工具之一；同时存在 Jackson 2（项目代码/Retrofit）和 Boot 4 使用的 Jackson 3（`tools.jackson`），修改序列化行为时不要混用 API。
+- OkHttp、Retrofit、Guava、Apache Commons、Hutool Crypto、Spring Retry。
+- `smart` Maven Profile 为 `northstar-main` 增加 TensorFlow Java 0.5.0，并改变产物名。
+- `northstar-rl` 使用 DJL 0.38.0、PyTorch Engine 和 CPU 原生库；默认 classifier 为 `win-x86_64`，其他操作系统需调整 `pytorch.native.classifier`。
+- `northstar-copilot` 使用 Spring AI 2.0.0，统一通过 OpenAI ChatModel 接入 Kimi、DeepSeek、MiniMax、GLM 和 OpenAI。
 
-### AI Copilot 模块
+### 前端与文档
 
-- **Spring AI 2.0.0**（`spring-ai-bom`，与 Spring Boot 4.x 配套）- 大模型接入框架
-- 统一经 Spring AI OpenAI ChatModel 接入 OpenAI 兼容平台：Kimi、DeepSeek、MiniMax、GLM、OpenAI
-- 代码组织：`org.dromara.northstar.copilot.llm` - `LlmProvider`（平台枚举，封装 baseUrl/默认模型/环境变量）与 `LlmChatClientFactory`（构建 `ChatClient`/`ChatModel`）；`org.dromara.northstar.copilot.tool` - `CopilotTool`（工具类标记注解）与 `ToolLoader`（基于 reflections 的运行时工具扫描动态加载）
-- 各平台 API Key 经环境变量配置（`KIMI_API_KEY` / `DEEPSEEK_API_KEY` / `MINIMAX_API_KEY` / `GLM_API_KEY` / `OPENAI_API_KEY`），用法见 `northstar-copilot/README.md`
-- 注意：该模块在根 `pom.xml` 的 `<modules>` 中暂被注释，不参与聚合构建，需用 `mvn -f northstar-copilot/pom.xml ...` 单独构建
-- **OkHttp3 SSE** / **jtokkit** - Token 管理与流式对话
+- Vue 3、TypeScript、Vite 5、Vue Router、Pinia、Vue I18n。
+- Element Plus、Tailwind CSS、SCSS、ECharts、KLineCharts、Monaco Editor。
+- Axios、SSE、protobuf-ts；Vitest 单元测试与 Cypress E2E。
+- Node 要求：`^18.18.0 || ^20.9.0 || >=21.1.0`；pnpm 引擎要求 `>=9`，`packageManager` 固定为 `pnpm@12.8.1`，安装脚本通过 `only-allow` 强制 pnpm。
+- `northstar-doc` 是独立的 VitePress 1.x 静态站点，其 package 版本 `9.1.0` 不代表主程序版本。
 
-### 前端
+### 关键文件
 
-- **Vue 3** + **Vite 5** + **TypeScript**
-- **Vue Router** + **Pinia** + **Vue I18n**
-- **Element Plus** + **TailwindCSS**
-- **Klinecharts** + **ECharts** + **Monaco Editor**
-- **Cypress** - E2E 测试
-- **protobuf-ts** - TypeScript protobuf 生成
-- 包管理器：**pnpm >= 9**（`package.json` 通过 `only-allow pnpm` 强制）
-- Node 版本要求：`^18.18.0 || ^20.9.0 || >=21.1.0`
-
-前端项目有独立的 `northstar-monitor-next/AGENTS.md`，前端开发请优先参考该文件。
-
-## 关键配置文件
-
-| 文件 | 说明 |
+| 文件 | 作用 |
 |---|---|
-| `pom.xml` | 根 Maven POM，定义版本、模块、依赖管理 |
-| `northstar-main/pom.xml` | 主应用 POM，定义可执行 jar 名称、前端静态资源拷贝、产物输出目录 |
-| `northstar-main/src/main/resources/application.yml` | 主应用配置（Profile、SSL、数据库、日志、虚拟线程、数据服务） |
-| `northstar-main/src/main/resources/logback-spring.xml` | 日志配置 |
-| `northstar-monitor-next/package.json` | 前端依赖与脚本 |
-| `northstar-monitor-next/vite.config.ts` | Vite 构建配置（端口由 `.env` 中 `VITE_PORT` 决定，默认 8848） |
-| `lombok.config` | Lombok 配置（`lombok.addLombokGeneratedAnnotation=true`） |
-| `.gitmodules` | Git 子模块配置 |
-| `env.sh` / `env.ps1` | Linux / Windows 环境初始化脚本（安装 JDK 25；并准备 RL 训练 Python 虚拟环境 rl-venv + 依赖，写入 NS_RL_PYTHON） |
-| `startup.sh` | 生产启动脚本 |
-| `update-protobuf-obj.ps1` | 重新生成 protobuf Java 类 |
+| `pom.xml` | 后端版本、聚合模块、依赖管理、Surefire/Failsafe/JaCoCo 配置 |
+| `northstar-main/pom.xml` | 可执行 jar、前端资源复制、`smart` Profile、产物输出目录 |
+| `northstar-main/src/main/resources/application.yml` | Profile、端口、SSL、H2、虚拟线程、数据服务和 RL 配置 |
+| `northstar-main/src/main/resources/logback-spring.xml` | 主日志及分主题 DEBUG 日志 |
+| `northstar-monitor-next/package.json` | 前端依赖、测试、构建、lint 和 protobuf 脚本 |
+| `northstar-monitor-next/vite.config.ts` | 开发服务器、`/northstar` 代理与构建输出 |
+| `northstar-monitor-next/pnpm-workspace.yaml` | pnpm 10+ 的构建许可、提升安装和依赖规则 |
+| `northstar-monitor-next/AGENTS.md` | 更详细的前端目录、组件、状态、样式和 E2E 约定；其中版本号等事实以当前源码清单为准 |
+| `northstar-rl/README.md`、`northstar-rl/DESIGN.md` | RL 模型目录、版本血缘、训练/推理契约 |
+| `northstar-rl/training/requirements.txt` | Python 训练与测试依赖：torch、gymnasium、numpy、pytest |
+| `northstar-copilot/README.md` | 大模型平台配置、工具调用与测试示例 |
+| `northstar-doc/package.json` | VitePress 开发、构建、预览脚本 |
+| `env.sh` / `env.ps1` | JDK 25 与 RL Python 虚拟环境准备 |
+| `startup.sh` | Linux 生产启动，显式使用 `PropertiesLauncher` |
+| `update-protobuf-obj.ps1` | 根据 proto 重新生成 Java 类 |
+| `lombok.config` | 为 Lombok 生成代码添加 `@Generated` 标记 |
 
-## 构建命令
+仓库没有根级 `pyproject.toml`、`Cargo.toml` 或通用 JavaScript 工作区清单；不要按这些工具链处理项目。
+
+## 4. 构建、运行与常用命令
+
+### 环境准备
+
+- 后端必须使用与 POM 一致的 JDK 25。
+- 前端使用符合 engines 要求的 Node 与 pnpm。
+- RL 训练要求 Python 3.10+ 及 `requirements.txt` 中的依赖。可用根目录 `env.sh`（Linux）或 `env.ps1`（Windows）同时准备 JDK 和 RL 虚拟环境。
+- Linux 脚本默认安装到 `~/northstar-env`、`~/northstar-dist`；Windows 脚本使用 `c:\northstar_env`、`c:\northstar_dist`，并设置 `NS_RL_PYTHON`。
 
 ### 后端
+
+在仓库根目录执行：
 
 ```bash
-# 编译打包（默认会执行单元测试）
+# 单元测试与打包
 mvn clean package
 
-# 跳过测试加速构建
+# 跳过测试打包
 mvn clean package -DskipTests
 
-# 包含 TensorFlow 的 smart profile
-mvn clean package -P smart
-
-# 运行单元测试
+# 仅运行单元测试
 mvn test
 
-# 运行集成测试（Failsafe，当前项目无 *IT.java）
+# 运行 Failsafe 集成测试
 mvn failsafe:integration-test
+
+# 完整验证：单元测试、集成测试、JaCoCo 报告与覆盖率检查
+mvn clean verify
 
 # 生成覆盖率报告
 mvn jacoco:report
 
-# 完整验证（含覆盖率检查）
-mvn clean verify
+# 包含 TensorFlow 的 smart 产物
+mvn clean package -P smart
 ```
 
-构建完成后，`northstar-main` 的可执行 jar 会输出到 `northstar-dist/`，默认名称为 `northstar-9.1.6.jar`（由 `finalName` 决定）；`smart` profile 输出为 `northstar-9.1.6-smart.jar`。
+`northstar-main` 的 Spring Boot 插件把可执行 jar 输出到 `northstar-dist/`：普通产物为 `northstar-9.2.0.jar`，`smart` 产物为 `northstar-9.2.0-smart.jar`。
 
-### 前端
+要得到**包含监控台静态资源**的完整 jar，必须先构建前端：
 
 ```bash
 cd northstar-monitor-next
 pnpm install
-pnpm dev       # 开发服务（默认端口 8848）
-pnpm build     # 生产构建，输出到 dist/
-pnpm lint      # eslint + prettier + stylelint
-pnpm typecheck # tsc + vue-tsc
-pnpm e2e       # Cypress E2E 测试（chrome / firefox / edge）
+pnpm build       # 会先执行 pnpm test，再清理 dist 并执行 Vite 构建
+cd ..
+mvn clean package
 ```
 
-前端 `dist/` 会在 `northstar-main` 的 Maven `generate-resources` 阶段被复制到 `src/main/resources/static/`（见 `northstar-main/pom.xml`）。因此完整构建时需要先执行 `pnpm build`。
+`northstar-main` 在 Maven `generate-resources` 阶段把 `northstar-monitor-next/dist/` 复制到 `northstar-main/src/main/resources/static/`。没有前端产物时，该复制步骤没有可复制的监控台内容。
 
-## 代码组织
+### 前端
 
-### `northstar-api` 核心目录
-
-- `org.dromara.northstar.common.model.core/` - 核心数据模型（`Tick`、`Bar`、`Contract`、`Order`、`Trade`、`Position`、`Account`、`SubmitOrderReq` 等）
-- `org.dromara.northstar.common.model.rl/` - RL 训练 Web 契约（`RLTrainingTaskDTO/VO`、`RLRoundMetrics`、`RLModelVO`、`RLStrategyVO` 等）
-- `org.dromara.northstar.strategy.rl/` - RL 策略 SPI（`RLStrategy`、`RLModelSpec`、`RLFeatureSpec`、`RLRewardContext`、`TradeAction`、`RLAlgo`、`RLStatePreprocessor`）
-- `org.dromara.northstar.common.constant/` - 公共常量（`Constants.java`）
-- `org.dromara.northstar.strategy/` - 策略框架（`TradeStrategy`、`AbstractStrategy`、`IModuleContext`、`IAccount`、`IModuleAccount`）
-- `org.dromara.northstar.indicator/` - 指标框架（`Indicator`、`AbstractIndicator`）及指标实现；`Configuration`、`Num` 位于 `indicator/model/` 子包
-- `org.dromara.northstar.gateway/` - 网关抽象层（`Gateway`、`MarketGateway`、`TradeGateway`、`IMarketCenter`）
-- `org.dromara.northstar.data/` - 数据仓库接口（`IGatewayRepository`、`IModuleRepository`、`IMarketDataRepository`、`IAccountRepository`）
-
-### `northstar-main` 主要目录
-
-- `org.dromara.northstar.app.restful/` - REST 控制器
-- `org.dromara.northstar.app.service/` - 服务层
-- `org.dromara.northstar.app.auth/` - `AuthCheckerInterceptor`
-- `org.dromara.northstar.app.security/` - 登录 IP 锁定、恶意 IP 收集与拦截
-- `org.dromara.northstar.data.jdbc/` - JPA Repository、Adapter、Entity（`DO` 后缀）
-- `org.dromara.northstar.event/` - 事件引擎/Disruptor 处理器
-- `org.dromara.northstar.module/` - 模组运行时
-- `org.dromara.northstar.account/` - 账户与网关管理器
-- `org.dromara.northstar.config/` - Spring 配置类
-- `org.dromara.northstar.support/` - 定时任务、消息发送、工具类
-
-### 主应用入口
-
-`northstar-main/src/main/java/org/dromara/northstar/NorthstarApplication.java`
-
-```java
-@SpringBootApplication
-@EnableScheduling
-@EnableJpaRepositories(basePackages = "org.dromara.northstar.data.jdbc")
-public class NorthstarApplication { ... }
-```
-
-### REST API 控制器
-
-位于 `northstar-main/src/main/java/org/dromara/northstar/app/restful/`，基础路径 `/northstar/...`：
-
-| 控制器 | 功能 |
-|---|---|
-| `GatewayController` | 网关 CRUD 和连接管理 |
-| `ModuleController` | 交易模组管理 |
-| `TradeController` | 订单提交和管理 |
-| `MarketDataController` | 行情数据查询 |
-| `PlaybackController` | 回测回放控制 |
-| `StrategyExplorerController` | 策略开发工具 |
-| `CustomIndicatorController` | 自定义指标管理 |
-| `UserController` | 用户认证和管理 |
-| `SseStreamController` | 服务器推送实时数据 |
-| `MultichartsController` | 多图表数据接口 |
-| `LoggingController` | 应用日志访问 |
-| `MetaDataController` | 元数据管理 |
-| `NotificationController` | 通知设置 |
-| `ContractConfigController` | 合约配置 |
-| `RLController` | RL 强化学习训练（策略/模型目录、训练任务 CRUD 与三段式生命周期控制：创建/加载数据/启动训练/暂停/继续/停止/删除，路径 `/northstar/rl`） |
-| `ResetController` | 系统重置操作（仅在 `e2e`、`dev` profile 启用） |
-| `CommonControllerAdvice` | 全局异常处理 |
-
-### 服务层
-
-位于 `northstar-main/src/main/java/org/dromara/northstar/app/service/`，与控制器一一对应：
-
-- `GatewayService` - 网关生命周期管理，启动时恢复网关
-- `ModuleService` - 模组生命周期、回测、模拟交易，启动时恢复模组
-- `TradeService` - 交易订单处理
-- `MarketDataService` - 行情数据服务
-- `PlaybackService` - 回放服务
-- `StrategyExplorerService` - 策略探索
-- `ContractConfigService` - 合约配置
-- `CustomIndicatorService` - 自定义指标
-- `LoggingService` - 日志服务
-- `MetaDataService` - 元数据
-- `MultichartsService` - 多图表
-- `NotificationService` - 通知
-- `RLTrainingService`（`org.dromara.northstar.app.rl`）- RL 训练任务三段式生命周期（创建 CREATED → 数据加载 LOADING/READY → 启动训练 RUNNING）、模型目录、SSE 推送（事件名 `RL_TRAINING`）；同包还有 `RLTrainingDataManager`（数据加载阶段从数据源拉取行情并落地 CSV，训练阶段只读 CSV，CSV 按任务ID分目录存于 `northstar.rl.data-root`）、`TradingEnvironment`（单合约交易环境）、`RLTrainingRunner`（按轮驱动）、`RLModuleSandbox`（模组沙箱）
-
-### RL 训练配置（application.yml `northstar.rl.*`）
-
-| 配置项 | 默认值 | 说明 |
-|---|---|---|
-| `models-root` | `models` | 模型根目录（缺省按 `models`、`northstar-rl/models`、`../northstar-rl/models` 候选解析） |
-| `python` | `python` | Python 解释器路径（显式配置优先；缺省为 `python` 时自动探测环境脚本安装的 rl-venv（`~/northstar-env/rl-venv` / `c:\northstar_env\rl-venv`），其次系统 python） |
-| `training-dir` | 自动解析 | `train_round.py` 所在目录 |
-| `train-executor` | `python` | `python` 子进程 / `stub`（无 PyTorch 的测试环境） |
-| `data-root` | `data/rl-training` | 训练数据根目录（数据加载阶段落地的 CSV，按任务ID分目录，任务数据仅加载一次，重启后仍有效） |
-
-存放归属原则：`data-root` 存任务级临时生产资料（行情 CSV，随任务删除）；`models-root` 存版本级长期资产（checkpoint.pt、model.pt、rounds/ 经验分片、buffer.npz、ingested.json、版本 metadata，随版本保留，供跨任务 fork 继承、模组绑定与血缘复盘）。详见 `northstar-rl/DESIGN.md` §5.2「数据归属原则」。
-
-沙箱每局初始资金、决策点超时强触发 bar 数、权益击穿阈值、单局最长 bar 数四项已移至训练任务创建窗口（任务级参数，随任务持久化），不再由配置文件管理。
-
-均可用环境变量覆盖（`NS_RL_MODELS_ROOT`、`NS_RL_PYTHON`、`NS_RL_TRAINING_DIR`、`NS_RL_TRAIN_EXECUTOR`、`NS_RL_DATA_ROOT` 等）。
-
-### 事件引擎
-
-- `DisruptorFastEventEngine` 基于 LMAX Disruptor 实现。
-- 事件处理器位于 `northstar-main/src/main/java/org/dromara/northstar/event/`，包括：
-  - `AccountHandler` - 账户事件
-  - `ConnectionHandler` - 网关连接事件
-  - `ModuleHandler` - 模组事件
-  - `SseBroadcastHandler` - SSE 实时广播
-  - `MarketDataPersistanceHandler` - 行情数据持久化
-  - `SimMarketHandler` - 模拟市场
-  - `EventNotificationHandler` - 事件通知
-  - `IllegalOrderHandler` - 废单处理
-  - `PlannedTradeHandler` - 计划交易
-  - `KlineDispatcher` - K 线分发
-  - `InternalDispatcher` - 内部事件分发
-
-### 数据访问层
-
-采用 **Adapter 模式** 包装 Spring Data JPA Repository：
-
-- `northstar-api/src/main/java/org/dromara/northstar/data/` 定义 Repository 接口。
-- `northstar-main/src/main/java/org/dromara/northstar/data/jdbc/` 提供：
-  - `entity/` - JPA 实体（以 `DO` 为后缀）
-  - `*Repository.java` - Spring Data JPA Repository
-  - `*Adapter.java` - Repository 适配器
-- `RepositoryConfig` 通过 `@Bean` 将 Adapter 暴露为接口实现。
-
-部分 JPA 实体采用 JSON 字符串字段（`dataStr`、`dataEncoded`）存储复杂对象，并提供 `convertFrom` / `convertTo` 静态方法。
-
-### 数据流架构
-
-1. **行情数据流**：外部网关 → `MarketGateway` → `IMarketCenter` → 模组 → 策略
-2. **订单流**：策略 → `IModuleContext` → 模组 → `TradeGateway` → 外部券商
-3. **事件流**：`DisruptorFastEventEngine` → 事件处理器 → 组件更新
-4. **实时推送**：事件 → `SseBroadcastHandler` → `SseStreamController` → 前端 SSE 连接
-
-## 运行时配置
-
-主配置文件：`northstar-main/src/main/resources/application.yml`
-
-### Spring Profile
-
-| Profile | 端口 | SSL | 数据库 | 虚拟线程 |
-|---|---|---|---|---|
-| `prod` / `demo`（默认） | 443 | 启用 | H2 文件模式 `./data/storage` | 启用 |
-| `dev` | 80 | 禁用 | H2 文件模式 | 禁用 |
-| `test` / `unittest` / `train` / `devtest` | 80 | 禁用 | H2 内存模式 `jdbc:h2:mem:testdb` | 启用 |
-| `e2e` | 443 | 启用 | H2 内存模式 | 启用 |
-
-默认激活的 profile 由环境变量 `env` 决定：
-
-```yaml
-spring:
-  profiles:
-    active: ${env:prod}
-```
-
-可通过 `-Denv=<profile>` 或 `-Dspring.profiles.active=<profile>` 覆盖。
-
-### SSL/TLS
-
-```yaml
-server:
-  ssl:
-    key-store-type: JKS
-    key-store: classpath:keystore/northstar.quantit.tech.jks
-    key-store-password: s20ku0o017
-    enabled-protocols: TLSv1.2,TLSv1.3
-```
-
-### 数据库
-
-- 生产/默认：`jdbc:h2:file:./data/storage;DB_CLOSE_ON_EXIT=FALSE;`
-- 测试内存模式：`jdbc:h2:mem:testdb`
-- JPA：`ddl-auto: update`，`H2Dialect`
-- H2 Console 在所有 profile 下均启用，路径 `/h2-console`
-
-### 日志
-
-- 使用 SLF4J + Logback
-- 日志文件输出到 `logs/` 目录
-- 主日志：`logs/Northstar_%d{yyyy-MM-dd}.log`，保留 30 天
-- 调试日志：`logs/DEBUG/` 下分主题输出（BroadcastHandler、MarketCenter、KlineData），保留 3 天
-
-### 外部数据服务
-
-- 数据源基础 URL：`https://marketplace.quantit.tech`
-- 订阅令牌通过 `quantit.datasource.secret` 或环境变量 `NS_DS_SECRET` 配置
-
-## 安全考虑
-
-### 认证机制
-
-项目使用**自定义 Session + CSRF Token 方案**，**未使用 Spring Security**。
-
-- `AuthCheckerInterceptor`：对 `/northstar/**` 请求校验 CSRF Token，放行 `/northstar/user/**` 和 `/northstar/reset`
-- `UserController`：登录、登出、校验接口
-- `UserInfo`：保存用户账号密码及登录失败次数
-- 默认账号密码定义在 `northstar-api/src/main/java/org/dromara/northstar/common/constant/Constants.java`：
-  - 用户 ID：`admin`（`DEFAULT_USERID`）
-  - 密码：`123456`（`DEFAULT_PASSWORD`）
-- 可通过环境变量覆盖：
-  - `NS_USER`
-  - `NS_PWD`
-- 登录失败 3 次后锁定账户；同时 `LoginIPLockService` 对 IP 进行限制：5 次失败（`MAX_FAILURES`）冻结 1 小时（`FREEZE_DURATION_MS`），冻结期间再次失败则封禁 1 天（`BAN_DURATION_MS`）。
-
-### CSRF / Session 流程
-
-拦截器在 `AppConfig` 中注册（仅非 `unittest` profile 生效），拦截 `/northstar/**`，排除 `/northstar/user/**` 和 `/northstar/reset`；`AuthCheckerInterceptor` 内部还直接放行 `/northstar/sse/stream`。
-
-1. `POST /northstar/user/login` 校验凭据
-2. 成功后，随机 UUID 作为 CSRF Token 存入 HTTP Session（键 `SESS_CSRF`）
-3. 后续 `/northstar/**` 请求须携带请求头 `CSRF_token` 并匹配 Session 值
-4. `InternalLoopCallUtils` 生成一次性 UUID 用于内部循环调用，3 分钟后过期
-5. `GET /northstar/user/validate` 检查 Session 有效性
-
-### 其他安全措施
-
-- `MaliciousIPCollector` / `MaliciousRequestFilter`：统计 404 请求 IP，单日超过 10 次则拦截
-- `CommonControllerAdvice`：全局异常处理，将 404 请求 IP 记录到 `MaliciousIPCollector`
-- Session Cookie 配置：`SameSite=strict`、`secure=true`
-- CORS：在 `AppConfig` 中以 `CorsFilter` Bean 配置，`allowedOriginPattern("*")` 允许任意来源、`allowCredentials(true)`，暴露 `token` 响应头
-
-### JWT
-
-`java-jwt` 仅用于**解码数据服务订阅令牌**（`UserController.payedServices()`），不用于用户认证。
-
-## 测试策略
-
-### 单元测试
-
-- 位置：各模块的 `src/test/java`
-- 框架：JUnit 5（Jupiter）、Mockito、AssertJ、Spring Boot Test
-- 命名：`*Test.java`
-- 插件：Maven Surefire 3.5.6
-- **Spring Boot 4.1 测试注解已迁移**（经典包名已移除）：
-  - `@MockitoBean` → `org.springframework.test.context.bean.override.mockito.MockitoBean`（spring-test）
-  - `@DataJpaTest` → `org.springframework.boot.data.jpa.test.autoconfigure.DataJpaTest`（依赖 `spring-boot-data-jpa-test`，northstar-main 已声明）
-  - `@AutoConfigureMockMvc` → `org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc`（依赖 `spring-boot-webmvc-test`，northstar-main 已声明）
-- 当前项目共有 **104** 个 `*Test.java` 文件，分布如下：
-  - `northstar-api`: 41（含 `RLModelSpecTest`：RL 模型规格 specHash 稳定性与结构化 diff）
-  - `northstar-main`: 42（含 `TradePlanE2ETest`：画线交易计划的 Controller 层 e2e 测试，通过向事件引擎投递指定价格的 Tick 模拟行情，替代原 Cypress 版本中依赖随机行情的用例；以及 `PlannedTradeHandlerTest` / `LineTraderTest`：画线交易计划的纯 mock 单元测试；`RLTrainingServiceTest` / `RLTrainingRunnerTest` / `TradingEnvironmentTest` / `RLTrainingDataManagerTest`：RL 训练服务与生命周期、按轮驱动（串行信号量/轮边界调参/达标判定/配额分配）、交易环境（三类强制触发点）与训练数据 CSV 存取；`RLControllerTest`：RL REST 端点）
-  - `northstar-gateway-sim`: 6
-  - `northstar-gateway-playback`: 5
-  - `northstar-strategy-example`: 0
-  - `northstar-rl`: 10（含 `DqnInferenceExampleTest`：真实加载 `models/cartpole/versions/v1/model.pt` 的推理示例，默认跳过，需 `-Drl.inference.test=true` 显式开启；`RlTestStrategyGoldenTest`：rlSpec 的 specHash golden 测试，防策略无意识演进；`RlTestStrategyTest`：observe() golden 快照、reward 重罚分支与模组加载 specHash 失败路径；`RLModelStoreTest`：模型/版本目录、fork 校验与回收；`PythonTrainExecutorTest`：训练 stdout 协议解析）
-- Python 侧另有 `northstar-rl/training/tests/`（pytest，覆盖 DQN 训练器、增量经验读取、版本目录契约、预处理存量转换与原子写不残留）
-  - `northstar-copilot`: 7
-
-### 集成测试
-
-- 命名：`*IT.java`
-- 插件：Maven Failsafe 3.5.6（绑定 integration-test + verify）
-- 现有 6 个 RESTful API e2e 测试位于 `northstar-main/src/test/java/org/dromara/northstar/app/restful/it/`（含 `RLTrainingFlowIT`：RL 训练全链路，数据源与 Python 执行器以替身注入）
-- 运行：`mvn failsafe:integration-test` 或随 `mvn clean verify` 执行
-
-### 测试覆盖率
-
-- 工具：JaCoCo 0.8.13
-- 最低行覆盖率：**30%**（`mvn clean verify` 时校验）
-- 排除项：
-  - `northstar-api`: protobuf 生成代码、指标、策略、`gateway/contract/**`
-  - `northstar-gateway-sim`: `org/dromara/northstar/gateway/sim/market/*`
-
-### 测试 Profile
-
-多数 `northstar-main` 的 Spring 测试使用：
-
-```java
-@SpringBootTest(classes = NorthstarApplication.class, value="spring.profiles.active=unittest")
-```
-
-## 部署与启动
-
-### 生产启动（`startup.sh`）
+在 `northstar-monitor-next/` 下执行：
 
 ```bash
-nohup java -Xlog:gc*:gc.log -Xms2g -Xmx2g \
-  -Dloader.path=$(pwd) \
-  -Denv=prod \
-  -jar $(find /root/northstar-dist -name 'northstar-[0-9]*.*.jar') \
-  >/root/northstar-dist/ns.log &
+pnpm install
+pnpm dev           # 默认端口 8848，可由 VITE_PORT 覆盖
+pnpm test          # Vitest
+pnpm typecheck     # tsc + vue-tsc
+pnpm build         # 先跑 Vitest，再输出 dist/
+pnpm build:staging # staging 构建，不隐式运行测试
+pnpm preview
+pnpm lint          # ESLint + Prettier + Stylelint
+pnpm e2e           # 依次运行 Chrome、Firefox、Edge Cypress 测试
 ```
 
-### 环境初始化
+注意：`pnpm lint` 中各命令带 `--fix` 或 `--write`，会修改文件，不是只读检查。Vite 把 `/northstar` 代理到 `http://localhost`，本地联调需启动相应后端；Cypress 也需要可访问的被测前端、后端及浏览器。
 
-- `env.sh`（Linux）：创建 `~/northstar-env` 和 `~/northstar-dist`，安装 JDK 25；并在 `~/northstar-env/rl-venv` 创建 RL 训练虚拟环境、安装内置依赖（torch/gymnasium/numpy/pytest 直接内嵌在脚本中，不依赖 requirements.txt）、写入 `NS_RL_PYTHON`
-- `env.ps1`（Windows）：创建 `c:\northstar_env\` 和 `c:\northstar_dist\`，安装 JDK 25 MSI 并更新用户 PATH；并在 `c:\northstar_env\rl-venv` 创建 RL 训练虚拟环境、写入用户级环境变量 `NS_RL_PYTHON`
+### 文档站点
 
-### Docker / CI
+在 `northstar-doc/` 下执行：
 
-- 仓库中**没有后端 Dockerfile 或 docker-compose.yml**
-- 仅有前端 Dockerfile：`northstar-monitor-next/Dockerfile`（基于 Nginx 部署构建产物）
-- 仓库中**没有 GitHub Actions、Gitee CI、Jenkinsfile 等 CI/CD 配置**
+```bash
+pnpm install
+pnpm dev
+pnpm build         # 输出 docs/.vitepress/dist/
+pnpm preview
+```
 
-## 代码风格与开发规范
+构建产物是纯静态文件，可部署到 Nginx、对象存储或静态页面服务。
 
-### 命名规范
+## 5. 代码组织与运行时架构
 
-- 接口：`I` 前缀（如 `IAccount`、`IModuleContext`、`IGatewayRepository`）或无前缀（如 `TradeStrategy`、`Indicator`）
-- 抽象类：`Abstract` 前缀（如 `AbstractStrategy`、`AbstractIndicator`、`AbstractEventHandler`）
-- 实现类：描述性名称（如 `GatewayManager`、`MarketCenter`）
-- 测试类：`*Test.java`（单元测试），`*IT.java`（集成测试）
-- JPA 实体：以 `DO` 为后缀（如 `GatewayDescriptionDO`、`BarDO`）
-- API 模型：视情况使用 `VO` / `DTO` 后缀
+### 主应用
 
-### 代码风格
+入口：`northstar-main/src/main/java/org/dromara/northstar/NorthstarApplication.java`，启用 `@SpringBootApplication`、`@EnableScheduling` 和指定包下的 JPA Repository。
 
-- 使用 Lombok 减少样板代码（`@Data`、`@Slf4j`、`@Builder`、`@AllArgsConstructor` 等）
-- 控制器与服务类中**字段注入（`@Autowired`）和构造器注入并存**；控制器以字段注入为主
-- 不可变字段使用 `final`
-- 代码注释主要使用中文
-- 编码：UTF-8（`maven.compiler.encoding` / `file.encoding` 均已配置）
+`northstar-api` 的主要包：
 
-### 版本管理
+- `common.model.core`：`Tick`、`Bar`、`Contract`、`Order`、`Trade`、`Position`、`Account`、`SubmitOrderReq` 等核心记录/模型。
+- `common.model`：网关、模组、回测、图表、通知等 Web/配置模型；RL 契约在 `common.model.rl`。
+- `strategy`：`TradeStrategy`、`AbstractStrategy`、`IModuleContext`、`IModuleStrategyContext`、`IAccount`、`IModuleAccount`。
+- `strategy.rl`：`RLStrategy`、`RLModelSpec`、`RLFeatureSpec`、`RLRewardContext`、`TradeAction`、预处理与算法枚举。
+- `indicator`：指标接口、抽象类与实现；`Configuration`、`Num` 位于 `indicator.model`。
+- `gateway`：`Gateway`、`MarketGateway`、`TradeGateway`、`IMarketCenter`、合约抽象。
+- `gateway.mktdata`：行情中心、数据服务与合约定义相关实现。
+- `kline`：K 线生成和不同周期的 Bar 合并。
+- `common.event`：事件模型、事件引擎接口和处理器抽象。
+- `data`：`IGatewayRepository`、`IModuleRepository`、`IMarketDataRepository`、`IAccountRepository`。
 
-- 使用 Maven Flatten Plugin 1.7.3 管理版本
-- 版本定义在父 POM：`<northstar-version>9.1.6</northstar-version>`
-- 通过 `<revision>${northstar-version}</revision>` 占位符供各模块继承
-- 构建时生成 `.flattened-pom.xml`
+`northstar-main` 的主要包：
 
-## 重要注意事项
+- `app.restful`： `/northstar/**` REST 控制器，包括网关、模组、交易、行情、回放、策略探索、自定义指标、用户、SSE、多图表、日志、元数据、通知、合约配置和 RL。
+- `app.service`：与上述领域对应的应用服务；RL 服务独立放在 `app.rl`。
+- `app.auth`、`app.security`：Session/CSRF 校验、登录锁定与恶意请求过滤。
+- `app.rl`：训练任务生命周期、CSV 数据加载、按轮 Runner、单合约交易环境、模组沙箱和执行器装配。
+- `account`：`GatewayManager`、`AccountManager`、`TradeAccount`。
+- `module`：`TradeModule`、`ModuleManager`、`ModuleContext`、`ModuleAccount`、状态机、订单过滤器与回测运行器。
+- `event`：Disruptor 引擎、内部/K 线分发器及账户、连接、模组、模拟市场、持久化、通知、废单、计划交易和 SSE 处理器。
+- `data.jdbc`：Spring Data Repository、Adapter 和以 `DO` 结尾的 JPA 实体。
+- `config`：事件引擎、处理器、仓库、Web、认证、CORS 和数据源装配。
+- `trader`：画线交易执行逻辑；`support` 包含定时任务、消息与工具。
 
-1. **JDK 25 要求**：源码 POM 目标为 Java 25 / Spring Boot 4.1.1。构建前请确认本地 JDK 与 POM 配置一致。
-2. **Protobuf 生成类不可手动修改**：生成类位于 `xyz.redtorch.pb` 包中，更新请使用 `update-protobuf-obj.ps1`。
-3. **H2 用于生产数据存储**：生产环境使用 H2 文件模式，历史行情数据主要依赖外部 marketplace 服务。
-4. **虚拟线程**：默认在非 `dev` profile 下启用。
-5. **`.flattened-pom.xml` 不可信**：工作目录中的 `.flattened-pom.xml` 文件未纳入 Git，且可能与源码 POM 不符，请勿以其为准。
-6. **H2 Console 在生产环境启用**：路径 `/h2-console`，仅通过 CSRF 拦截器保护。
-7. **前端构建顺序**：打包后端前必须先在前端目录执行 `pnpm build` 生成 `dist/`。
-8. **测试环境默认账号**：`admin` / `123456`，可通过 `NS_USER` / `NS_PWD` 环境变量覆盖。
-9. **版本对齐**：后端源码版本与 `northstar-monitor-next/package.json` 均为 `9.1.6`，已对齐。
-10. **子模块状态**：`northstar-monitor-next` 在父仓库中未初始化（目录为独立克隆）；`northstar-external` 在 `.gitmodules` 中登记但未注册进索引、目录不存在。
+### 事件与数据流
+
+`EngineConfig` 创建使用 `BlockingWaitStrategy` 的 `DisruptorFastEventEngine`。`InternalDispatcher` 注册到 RingBuffer，并按固定顺序调用计划交易、模组、模拟市场、SSE、账户、连接、行情持久化、废单和通知处理器；`KlineDispatcher` 独立处理已注册合约/周期的 Bar SSE 推送。
+
+主要链路可概括为：
+
+1. 行情：外部或内置行情网关 → `MarketCenter`/事件引擎 → `ModuleHandler` → `TradeModule` → 策略的 `onTick` / `onMergedBar`。
+2. 下单：策略 → `IModuleContext.submitOrderReq` → 模组风控、状态机与账户 → `TradeGateway` → 外部交易接口或模拟实现。
+3. 委托/成交/账户事件：事件引擎 → 对应处理器更新运行时状态、持久化并广播。
+4. 前端实时数据：事件 → `SseBroadcastHandler` 或 `KlineDispatcher` → `SseStreamController` → 浏览器 SSE。
+
+`ModuleHandler` 使用并行流遍历模组，而 `TradeModule.onEvent` 在单个模组上同步执行：不要假定不同模组或策略的回调全局串行，也不要在模组间无保护地共享可变状态。
+
+### 数据访问
+
+数据访问采用 Adapter 模式：API 模块定义仓库接口，`northstar-main/data.jdbc` 提供 JPA Repository 和 Adapter，`RepositoryConfig` 将 Adapter 暴露为接口 Bean。部分 `DO` 使用 `dataStr` / `dataEncoded` 保存 JSON，并提供 `convertFrom` / `convertTo`。
+
+### 前端组织
+
+`northstar-monitor-next/src/` 下：
+
+- `api`：按领域封装 `/northstar` REST 请求。
+- `views`：网关、模组、图表、策略探索、RL 训练、日志等页面。
+- `components/Chart`：KLineCharts 封装、实时/回放 DataFeed、指标与画线扩展。
+- `store`：Pinia 状态；`router`：静态/动态路由和守卫；`utils/http`：Axios 与 CSRF 头处理。
+- `lib/xyz/redtorch/pb`：proto 与生成的 TypeScript 文件。
+- `locales`：中英文资源；`types`：全局和领域类型。
+
+前端默认通过同源 `/northstar` 访问后端，运行时平台配置从 `public/platform-config.json` 加载。前端开发还需遵守其独立 `AGENTS.md`；版本号等事实以当前 `package.json` 为准。
+
+### RL 训练与推理
+
+RL 使用“Java 采样/编排/推理，Python 单轮训练”的分离架构：
+
+```text
+RLTrainingService / RLTrainingRunner
+  ├─ 每合约 TradingEnvironment（MarketReplay × RLModuleSandbox × RLAgent）
+  ├─ 经验 CSV 分片
+  ├─ python train_round.py --model-dir <dir> --version <n>
+  └─ 验证评估 → REST / SSE（事件名 RL_TRAINING）
+```
+
+- Python 网络结构由 `training/registry.py` 按模型名注册；Java 策略通过 `RLStrategy.modelName()` 绑定同名模型。
+- 模型级和版本级 `metadata.json` 使用 snake_case；REST VO 使用 camelCase。
+- 版本目录包含 `checkpoint.pt`、TorchScript `model.pt`、`rounds/`、`buffer.npz`、`ingested.json` 等长期资产。
+- 任务行情 CSV 位于 `<data-root>/<taskId>/`，属于任务级临时数据。
+- 任务采用创建 → 加载数据 → 启动训练的三段式生命周期，并支持暂停、继续、失败重试、停止和删除；超参数修改在下一轮生效。
+- 训练与实盘复用策略的 `observe`、`shouldObserve`、`onAction` 等钩子；模型/版本 `specHash` 用于阻止不兼容的特征、动作或预处理规格加载。
+- 完整契约必须查阅 `northstar-rl/README.md` 和 `DESIGN.md`，不要仅凭通用 DQN 经验修改目录或经验格式。
+
+### Copilot
+
+`org.dromara.northstar.copilot.llm` 中的 `LlmProvider` 定义平台地址、默认模型和环境变量，`LlmChatClientFactory` 创建 Spring AI `ChatClient` / `ChatModel`。`copilot.tool` 中的 `@CopilotTool` 与 `ToolLoader` 支持运行时扫描工具。
+
+API Key 通过 `KIMI_API_KEY`、`DEEPSEEK_API_KEY`、`MINIMAX_API_KEY`、`GLM_API_KEY`、`OPENAI_API_KEY` 配置，模型可用对应 `*_MODEL` 覆盖。真实密钥不得写入源码。
+
+## 6. 运行时配置
+
+主配置：`northstar-main/src/main/resources/application.yml`。默认 Profile 由环境变量 `env` 决定：`spring.profiles.active=${env:prod}`，也可用 JVM 参数覆盖。
+
+| Profile | 端口 / SSL | 数据库 | 虚拟线程 |
+|---|---|---|---|
+| `prod`、`demo`（默认 `prod`） | 443 / 开启 | H2 文件 `./data/storage` | 开启 |
+| `dev` | 80 / 关闭 | H2 文件 `./data/storage` | 关闭 |
+| `test`、`unittest`、`train`、`devtest` | 80 / 关闭 | H2 内存 `testdb` | 继承默认开启 |
+| `e2e` | 443 / 开启 | H2 内存 `testdb` | 继承默认开启 |
+
+其他运行要点：
+
+- SSL 使用 `classpath:keystore/demo.jks`；配置注释明确要求生产替换示例证书。
+- Session Cookie 设置 `SameSite=strict` 和 `secure=true`。
+- JPA `ddl-auto=update`；H2 Console 在所有 Profile 开启，路径 `/h2-console`。
+- 数据服务默认地址为 `https://marketplace.quantit.tech`；令牌来自 `quantit.datasource.secret`，未配置时使用 `NS_DS_SECRET`。
+- 主日志为 `logs/Northstar_yyyy-MM-dd.log`，保留 30 天；SSE、MarketCenter、KlineData 的 DEBUG 日志在 `logs/DEBUG/`，保留 3 天。
+- 根 README 建议最大堆内存不小于 2G，服务器时间校准为北京时间，并尽量避免开市期间重启。
+
+### RL 配置
+
+| 配置 | 环境变量 | 默认值/行为 |
+|---|---|---|
+| `northstar.rl.models-root` | `NS_RL_MODELS_ROOT` | `models`，并按仓库布局回退到 `northstar-rl/models` 等候选路径 |
+| `northstar.rl.python` | `NS_RL_PYTHON` | `python`；裸默认值会优先探测环境脚本创建的 rl-venv |
+| `northstar.rl.training-dir` | `NS_RL_TRAINING_DIR` | 自动查找 `train_round.py` 所在目录 |
+| `northstar.rl.train-executor` | `NS_RL_TRAIN_EXECUTOR` | `python`；`stub` 仅供无 PyTorch 的测试环境 |
+| `northstar.rl.data-root` | `NS_RL_DATA_ROOT` | `data/rl-training` |
+
+`stub` 不产生真实模型，生产环境不得使用。
+
+## 7. 开发约定
+
+### Java 与策略
+
+- 源码、编译和测试均使用 UTF-8；遵循现有代码格式，不为后端引入项目未配置的格式化工具。
+- 使用 Lombok（`@Data`、`@Builder`、`@Slf4j` 等）；字段注入与构造器注入并存，修改时跟随所在类风格。
+- 接口可使用 `I` 前缀（如 `IModuleContext`）或领域名（如 `TradeStrategy`）；抽象类常用 `Abstract` 前缀；JPA 实体以 `DO` 结尾；Web 模型按现有用途使用 `DTO` / `VO`。
+- 测试类命名为 `*Test.java`，Failsafe 集成测试命名为 `*IT.java`。
+- 新策略通常继承 `AbstractStrategy`，用 `@StrategicComponent` 注册；动态参数类按现有约定命名为 static `InitParams`、继承 `common.model.DynamicParams`，字段用 `@Setting` 描述。示例见 `BeginnerExampleStrategy`。
+- 策略及参数对象由模组框架按类名反射创建，需要可用的无参构造器；不要把策略当作可自由注入其他 Bean 的普通 Spring Service。
+- `onTick` / `onMergedBar` 在模组停用期间仍可能回调；上下文会忽略停用时的下单请求。下单应通过模组上下文，不要绕过风控和状态机。
+- 策略需要时间语义时使用 Tick/Bar 自带的交易时间戳，不要用机器当前时间替代，否则回放与实盘会不一致。
+- 指标、策略、网关和 protobuf 生成代码在 JaCoCo 中有特定排除，不代表可以省略行为测试。
+
+### 前端
+
+- 新组件使用 Vue 3 `<script setup>`；TypeScript strict 当前为 `false`，但仍应尽量保持明确类型。
+- 路径别名：`@/` → `src/`，`@build/` → `build/`；类型导入使用 `import type`。
+- API 统一走 `@/utils/http`，状态遵循 Pinia `useXxxStoreHook()` 模式。
+- 用户可见文案同时维护 `locales/zh-CN.yaml` 与 `locales/en.yaml`。
+- Prettier：2 空格、100 列、双引号、无尾逗号、单参数箭头省略括号。
+- Git hooks 使用 Husky、lint-staged 和 Conventional Commits；提交头最大长度 108。
+- Cypress 依赖大量固定元素 ID，重命名或删除前必须检查 E2E 选择器。
+- 简单样式可使用 Tailwind，复杂样式沿用 SCSS 和 Element Plus CSS 变量。
+
+### 生成代码、版本与子模块
+
+- `xyz.redtorch.pb` 下 Java 生成类不要手改。proto 源位于 `northstar-api/src/main/resources/proto/`；Java 可用根 `update-protobuf-obj.ps1` 重新生成，前端在 `northstar-monitor-next` 运行 `pnpm update-proto`。
+- 当前 PowerShell 生成脚本含开发机绝对路径，换环境使用前必须调整脚本中的源码和输出目录。
+- 版本由 `<northstar-version>` 和 `<revision>` 管理，Flatten Maven Plugin 1.7.3 在构建时生成 `.flattened-pom.xml`。后者未纳入 Git，不作为配置事实来源，也不要手工编辑。
+- `target/`、前端 `dist/`、主应用复制出的静态资源、日志和运行数据属于构建/运行产物，不要当作手写源码修改。
+- `.gitmodules` 登记 `northstar-monitor-next` 与 `northstar-external`。监控台目录本身是独立 Git 克隆，修改前端时需分别检查父仓库与前端仓库状态；当前工作区没有 `northstar-external` 目录。
+
+## 8. 测试策略
+
+### Java 单元与切片测试
+
+- 测试位于各模块 `src/test/java`，使用 JUnit 5、Mockito、AssertJ、Spring Boot Test、MockMvc 和 Spring Data JPA 测试切片。
+- Surefire 3.5.6 默认执行 `*Test.java`；多数主应用 Spring 测试使用 `spring.profiles.active=unittest`，该 Profile 不注册认证拦截器。
+- Spring Boot 4.1 使用新测试包名，新增测试应沿用：
+  - `org.springframework.test.context.bean.override.mockito.MockitoBean`
+  - `org.springframework.boot.data.jpa.test.autoconfigure.DataJpaTest`
+  - `org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc`
+- 普通 REST 单元/Controller 测试与 `app/restful/it` 下的 Failsafe 测试不是同一层，不要混淆 Profile 和认证假设。
+
+### REST 集成测试
+
+`northstar-main/src/test/java/org/dromara/northstar/app/restful/it/` 当前有六条流程：认证、网关生命周期、模组生命周期、交易、回放和 RL 训练。
+
+- 统一继承 `RestE2ESupport`，使用 `e2e` Profile、真实 Spring Context 和 MockMvc，不启动真实 SSL 连接。
+- 会注册认证拦截器并启用 `ResetController`，通过真实登录获取 Session + CSRF Token，再调用 Controller。
+- 测试事件引擎是异步的，沿用支撑类的条件轮询，不要随意加固定长时间 `sleep`。
+- RL 全链路测试使用数据源与训练执行器替身，不要求真实 PyTorch 训练。
+
+```bash
+mvn failsafe:integration-test
+# 或随完整验证一起运行
+mvn clean verify
+```
+
+### 覆盖率
+
+JaCoCo 0.8.13 在 `verify` 阶段检查 bundle 行覆盖率，最低 **30%**。`northstar-api` 排除 protobuf 生成代码、指标、策略和 `gateway/contract/**`；`northstar-gateway-sim` 排除 `gateway/sim/market/*`。
+
+### RL Java 与 Python 测试
+
+```bash
+# RL 常规模块测试（同时构建其依赖模块）
+mvn -pl northstar-rl -am test
+
+# 额外运行真实 model.pt / PyTorch 原生库推理示例
+mvn -pl northstar-rl -am test -Drl.inference.test=true
+
+# Python 训练侧 pytest；使用已安装 requirements.txt 依赖的解释器
+python -m pytest northstar-rl/training/tests
+```
+
+`DqnInferenceExampleTest` 默认跳过，只有显式设置 `rl.inference.test=true` 才运行；原生库 classifier 必须与当前平台匹配。
+
+### Copilot 测试
+
+`northstar-copilot/pom.xml` 当前设置 `<skipTests>true</skipTests>`，所以即使模块参与根聚合，默认 `mvn test` 也会跳过它的测试。需要显式覆盖：
+
+```bash
+mvn -pl northstar-copilot -am test -DskipTests=false
+```
+
+`LlmChatClientFactoryTest` 和 `ToolsRegistrationTest` 为离线测试；Kimi、DeepSeek、OpenAI 的真实调用测试由对应 API Key 环境变量控制，未配置时跳过。真实调用会产生外部请求，运行前确认密钥和平台额度。
+
+### 前端测试
+
+- `tests/**/*.spec.ts`：Vitest，Node 环境；`pnpm test`。
+- `cypress/e2e/*.cy.ts`：Cypress；可用 `pnpm e2e:cy` 打开界面，或用 `pnpm e2e:chrome` / `e2e:firefox` / `e2e:edge` 分浏览器运行。
+- `pnpm build` 已包含 Vitest，但不包含 Cypress 和 typecheck；交付前端改动时按改动范围分别执行。
+
+仓库当前没有 GitHub Actions、Gitee CI 或 Jenkinsfile。`.github` 下只有 Java 升级辅助脚本，`.gitee` 下只有 Issue 模板，不能把它们当作自动 CI。
+
+## 9. 安全考虑
+
+### 认证与授权边界
+
+项目未使用 Spring Security，而是自定义 **HTTP Session + CSRF Token**：
+
+1. `POST /northstar/user/login` 校验单租户账号密码。
+2. 成功后生成 UUID，存入 Session 的 `SESS_CSRF` 并返回给前端。
+3. 后续受保护请求必须携带同一 Session，以及与 Session 匹配的 `CSRF_token` 请求头。
+4. `GET /northstar/user/validate` 检查 Session；登出使 Session 失效。
+
+默认账号为 `admin` / `123456`。凭据优先级为 JVM 系统属性 `monitor.user` / `monitor.pwd`，其次环境变量 `NS_USER` / `NS_PWD`，最后才是默认值；生产必须修改默认凭据。
+
+`AuthCheckerInterceptor` 拦截 `/northstar/**`，但：
+
+- 注册时排除 `/northstar/user/**` 和 `/northstar/reset`；
+- 内部直接放行 `/northstar/sse/stream`；
+- `unittest` Profile 不注册该拦截器；
+- `/h2-console` 不在 `/northstar/**` 范围内，**不受此 CSRF 拦截器保护**。
+
+`ResetController` 仅在 `dev`、`e2e` Profile 注册，`DELETE /northstar/reset` 无认证即可清空模组、网关、指标、合约配置和 RL 任务，绝不能在不受控环境开放。
+
+### 失败锁定与请求过滤
+
+- 账号连续登录失败 3 次后的锁定只在 `prod` Profile 生效。
+- `LoginIPLockService` 对同一 IP 连续失败 5 次冻结 1 小时；冻结期间再次失败升级为封禁 1 天。
+- `MaliciousIPCollector` 记录 404 来源 IP，一天内累计达到 10 次后，`MaliciousRequestFilter` 拒绝其请求。
+- CORS 当前允许任意 Origin Pattern、任意方法/请求头并允许凭据，同时暴露 `token` 响应头；收紧部署边界时需同步评估前端 Cookie 与 CSRF 流程。
+
+### 密钥与令牌
+
+- `java-jwt` 只用于解码数据服务订阅令牌，不是平台登录认证机制。
+- `NS_DS_SECRET`、各 LLM API Key、生产证书和默认登录凭据都属于部署敏感配置，不要提交真实值或写入测试断言。
+- 示例 JKS 仅用于演示；生产应替换证书，并重新评估 H2 Console、CORS、SSE 与 reset 的暴露范围。
+
+## 10. 部署与运行注意事项
+
+### 主程序
+
+根 `startup.sh` 假设 jar 位于 `/root/northstar-dist`，以 2G 初始/最大堆、`prod` Profile 后台启动，并将输出写入 `/root/northstar-dist/ns.log`。外部策略和网关 jar 放在程序同级目录，通过 `-Dloader.path=$(pwd)` 加载。
+
+Spring Boot 4 默认可执行 jar 使用 `JarLauncher`，因此脚本不是简单 `java -jar`，而是：
+
+```bash
+java -Xms2g -Xmx2g -Dloader.path=$(pwd) -Denv=prod \
+  -cp <northstar-jar> org.springframework.boot.loader.launch.PropertiesLauncher
+```
+
+需要外挂 jar 时必须保留 `PropertiesLauncher` 方式；仅把 `loader.path` 与 `-jar` 组合不会得到同样的外置依赖加载行为。CTP、OKX 等实盘网关是独立项目，不在本仓库内。
+
+### 前端与文档
+
+- 通常将前端构建进主 jar，由后端同源提供页面和 API。
+- `northstar-monitor-next/Dockerfile` 也提供 Node 构建 + Nginx 静态部署的两阶段镜像，监听容器 80 端口。
+- 该 Dockerfile 当前固定 `pnpm@8.6.10`，与 `package.json` 的 `pnpm@12.8.1` 不一致；使用或修改 Docker 部署时需先核对 pnpm 与 `pnpm-workspace.yaml` 的兼容性，不能默认该镜像路径已随当前依赖验证。
+- 仓库没有后端 Dockerfile 或 docker-compose 配置。
+- `northstar-doc` 构建结果可独立部署到静态服务器；截图工具在 `northstar-doc/tools/screenshots/`，使用 Playwright 和本机 Edge，不属于主程序运行依赖。
+
+### 交易运行约束
+
+- 实盘操作具有真实资金风险；代码验证优先使用 SIM、PLAYBACK、单元测试或 MockMvc，不要在测试中连接真实交易账户。
+- 服务器时间应为北京时间；策略回测与实盘统一依赖行情时间戳。
+- 尽量避免开市期间重启，以免实时接收的当日 K 线出现缺口。
+- Mac 对 CTP、XTP 动态库的支持受根 README 明确限制；生产建议 Linux 云服务器或 Windows。
