@@ -4,10 +4,14 @@ import java.io.BufferedReader;
 import java.io.BufferedWriter;
 import java.io.IOException;
 import java.io.UncheckedIOException;
+import java.nio.ByteBuffer;
+import java.nio.channels.FileChannel;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.AtomicMoveNotSupportedException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
+import java.nio.file.StandardOpenOption;
 import java.time.LocalDate;
 import java.time.LocalTime;
 import java.util.ArrayList;
@@ -29,9 +33,17 @@ import lombok.extern.slf4j.Slf4j;
  * 目录布局：{@code <data-root>/<taskId>/<unifiedSymbol>.csv}（每合约一个文件）。
  * 写入先落 {@code .tmp} 再原子改名，保证「文件存在即数据完整」，
  * 程序重启后已落盘的合约可直接跳过加载（断点续传）。
+ *
+ * 跨任务复用：新建任务加载数据时，可复用同模型历史任务已落盘的 CSV——
+ * 旧数据首日不晚于本任务训练起始日即视为可复用（更早的头部数据加载时按起始日过滤）；
+ * 旧数据末日早于今天时仅补全缺失尾部，不重复拉取已有部分。
  */
 @Slf4j
 public class RLTrainingDataManager {
+
+	/** 已落盘 CSV 的数据区间（首/末数据行的 actionDay 与末行 actionTimestamp） */
+	public record CsvRange(LocalDate firstDay, LocalDate lastDay, long lastTs) {
+	}
 
 	private static final String CSV_HEADER = String.join(",",
 			"actionDay", "actionTime", "tradingDay", "actionTimestamp",
@@ -87,7 +99,7 @@ public class RLTrainingDataManager {
 		try (BufferedWriter writer = Files.newBufferedWriter(tmp)) {
 			writer.write(CSV_HEADER);
 			writer.newLine();
-			total = streamPagesToCsv(ic, startDate, writer);
+			total = streamPagesToCsv(ic, startDate, LocalDate.now(), Long.MIN_VALUE, writer);
 		}
 		try {
 			Files.move(tmp, target, StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING);
@@ -99,19 +111,20 @@ public class RLTrainingDataManager {
 	}
 
 	/**
-	 * 按周分页拉取 [startDate, 今天] 的 M1 数据并逐页写入 CSV。
+	 * 按周分页拉取 [startDate, endDate] 内且 actionTimestamp 大于 minTsExclusive 的 M1 数据并逐页写入 CSV。
 	 * 页内按时间排序（数据源不保证顺序）；各分页时间区间互不重叠且游标递增，
 	 * 排序后的分页顺序拼接即全局升序。连续 4 个空页视为无数据，终止翻页。
 	 *
+	 * @param minTsExclusive 增量去重水位：只写入时间戳大于该值的 bar（复用旧数据补全尾部时滤掉重叠部分）
 	 * @return 写入的 bar 总数
 	 */
-	private int streamPagesToCsv(IContract ic, LocalDate startDate, BufferedWriter writer) throws IOException {
+	private int streamPagesToCsv(IContract ic, LocalDate startDate, LocalDate endDate, long minTsExclusive,
+			BufferedWriter writer) throws IOException {
 		int total = 0;
 		LocalDate cursor = startDate;
-		LocalDate today = LocalDate.now();
 		int emptyStreak = 0;
 		IDataSource dataSource = ic.dataSource();
-		while (!cursor.isAfter(today) && emptyStreak < 4) {
+		while (!cursor.isAfter(endDate) && emptyStreak < 4) {
 			List<Bar> data = dataSource.getData(ic.contract(), Interval.M1, cursor, cursor.plusDays(6));
 			if (data == null || data.isEmpty()) {
 				emptyStreak++;
@@ -121,14 +134,180 @@ public class RLTrainingDataManager {
 				List<Bar> page = new ArrayList<>(data);
 				page.sort(Comparator.comparingLong(Bar::actionTimestamp));
 				for (Bar bar : page) {
-					writer.write(toCsvLine(bar));
-					writer.newLine();
+					if (bar.actionTimestamp() > minTsExclusive) {
+						writer.write(toCsvLine(bar));
+						writer.newLine();
+						total++;
+					}
 				}
-				total += page.size();
 			}
 			cursor = cursor.plusWeeks(1);
 		}
 		return total;
+	}
+
+	/**
+	 * 探测已落盘 CSV 的数据区间（首/末数据行的 actionDay 与末行 actionTimestamp）。
+	 * 末行从文件尾部反向读取，避免全文件扫描。文件不存在或仅表头时返回 null。
+	 */
+	public CsvRange probeRange(String taskId, String unifiedSymbol) throws IOException {
+		Path csv = csvFile(taskId, unifiedSymbol);
+		if (!Files.isRegularFile(csv)) {
+			return null;
+		}
+		String firstLine = null;
+		try (BufferedReader reader = Files.newBufferedReader(csv)) {
+			String header = reader.readLine();
+			if (!CSV_HEADER.equals(header)) {
+				// 列结构与当前版本不一致（跨版本演进）：不可复用，返回 null 让调用方回退全量拉取
+				return null;
+			}
+			String line;
+			while (firstLine == null && (line = reader.readLine()) != null) {
+				if (!line.isBlank()) {
+					firstLine = line;
+				}
+			}
+		}
+		String lastLine = lastNonBlankLine(csv);
+		if (firstLine == null || lastLine == null) {
+			return null;
+		}
+		String[] first = firstLine.split(",", -1);
+		String[] last = lastLine.split(",", -1);
+		return new CsvRange(LocalDate.parse(first[0]), LocalDate.parse(last[0]), Long.parseLong(last[3]));
+	}
+
+	/** 从文件尾部反向读取最后一个非空行（单行文件或末行超长时退化为全量扫描） */
+	private static String lastNonBlankLine(Path csv) throws IOException {
+		try (FileChannel channel = FileChannel.open(csv, StandardOpenOption.READ)) {
+			long size = channel.size();
+			int chunk = (int) Math.min(size, 8192);
+			if (chunk == 0) {
+				return null;
+			}
+			ByteBuffer buffer = ByteBuffer.allocate(chunk);
+			channel.position(size - chunk);
+			channel.read(buffer);
+			byte[] bytes = buffer.array();
+			// 去掉末尾空白（换行/回车/空格）
+			int end = chunk;
+			while (end > 0 && Character.isWhitespace(bytes[end - 1])) {
+				end--;
+			}
+			if (end == 0) {
+				return null;
+			}
+			// '\n' 不会出现在 UTF-8 多字节字符内部，按字节反向查找是安全的
+			int newline = -1;
+			for (int i = end - 1; i >= 0; i--) {
+				if (bytes[i] == '\n') {
+					newline = i;
+					break;
+				}
+			}
+			if (newline < 0) {
+				// 整个 chunk 只有一行：文件过小或末行超长，退化为全量扫描取最后一行
+				try (BufferedReader reader = Files.newBufferedReader(csv)) {
+					String line = null, last = null;
+					while ((line = reader.readLine()) != null) {
+						if (!line.isBlank()) {
+							last = line;
+						}
+					}
+					return last;
+				}
+			}
+			return new String(bytes, newline + 1, end - newline - 1, StandardCharsets.UTF_8);
+		}
+	}
+
+	/**
+	 * 复用同模型历史任务的数据文件并补全缺口，结果落地为本任务的 CSV（原子改名）。
+	 *
+	 * 调用方需先用 {@link #probeRange} 确认旧数据首日不晚于本任务训练起始日。
+	 * 旧数据已覆盖 [startDate, 今天] 时整文件复制；否则拼入旧数据（早于 startDate 的头部行裁剪）
+	 * 并从旧数据末日续拉至今天（按时间戳去重，重叠部分不重复写入）。
+	 *
+	 * @param range 源文件数据区间（{@link #probeRange} 的返回值）
+	 * @return 落盘的 bar 数
+	 */
+	public int reuseFrom(String taskId, String taskName, IContract ic, LocalDate startDate, String sourceTaskId,
+			CsvRange range) throws IOException {
+		String unifiedSymbol = ic.contract().unifiedSymbol();
+		Path source = csvFile(sourceTaskId, unifiedSymbol);
+		Path target = csvFile(taskId, unifiedSymbol);
+		Files.createDirectories(target.getParent());
+		LocalDate today = LocalDate.now();
+		if (!range.lastDay().isBefore(today)) {
+			// 旧数据已覆盖到最新：整文件复制（头部早于 startDate 的数据无害，加载时按起始日过滤）。
+			// 先落 .tmp 再原子改名：复制中途源文件被删/写失败不得留下半截的目标 CSV（文件存在即完整）
+			Path tmp = csvFile(taskId, unifiedSymbol + TMP_SUFFIX);
+			int total = copyCsvData(source, tmp);
+			moveIntoPlace(tmp, target);
+			log.info("RL 任务 {} 合约 {} 复用任务 {} 数据（完整覆盖）：{} 根 M1 bar -> {}",
+					taskName, unifiedSymbol, sourceTaskId, total, target);
+			return total;
+		}
+		Path tmp = csvFile(taskId, unifiedSymbol + TMP_SUFFIX);
+		int total;
+		try (BufferedWriter writer = Files.newBufferedWriter(tmp);
+				BufferedReader reader = Files.newBufferedReader(source)) {
+			writer.write(CSV_HEADER);
+			writer.newLine();
+			total = 0;
+			long lastTs = Long.MIN_VALUE;
+			reader.readLine();	// 源文件表头
+			String line;
+			while ((line = reader.readLine()) != null) {
+				if (line.isBlank()) {
+					continue;
+				}
+				String[] f = line.split(",", -1);
+				if (LocalDate.parse(f[0]).isBefore(startDate)) {
+					continue;
+				}
+				long ts = Long.parseLong(f[3]);
+				if (ts > lastTs) {
+					writer.write(line);
+					writer.newLine();
+					lastTs = ts;
+					total++;
+				}
+			}
+			// 旧数据末日早于今天：从末日所在周续拉补全尾部，时间戳去重滤掉重叠部分
+			total += streamPagesToCsv(ic, range.lastDay(), today, lastTs, writer);
+		}
+		moveIntoPlace(tmp, target);
+		log.info("RL 任务 {} 合约 {} 复用任务 {} 数据并补全尾部[{}, {}]：{} 根 M1 bar -> {}",
+				taskName, unifiedSymbol, sourceTaskId, range.lastDay(), today, total, target);
+		return total;
+	}
+
+	/** 整文件复制 CSV（含表头），返回数据行数 */
+	private static int copyCsvData(Path source, Path target) throws IOException {
+		int count = 0;
+		try (BufferedReader reader = Files.newBufferedReader(source);
+				BufferedWriter writer = Files.newBufferedWriter(target)) {
+			String line;
+			while ((line = reader.readLine()) != null) {
+				writer.write(line);
+				writer.newLine();
+				if (!line.isBlank()) {
+					count++;
+				}
+			}
+		}
+		return Math.max(0, count - 1);	// 去掉表头
+	}
+
+	/** 原子改名落盘（不支持原子移动的文件系统退化为普通替换） */
+	private static void moveIntoPlace(Path tmp, Path target) throws IOException {
+		try {
+			Files.move(tmp, target, StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING);
+		} catch (AtomicMoveNotSupportedException e) {
+			Files.move(tmp, target, StandardCopyOption.REPLACE_EXISTING);
+		}
 	}
 
 	/** 读取 CSV 还原为时间升序的 Bar 列表（interval=M1、channelType=PLAYBACK） */

@@ -61,8 +61,12 @@ class RLTrainingDataManagerTest {
 
 	/** 生成 [from, to] 与 [startDate, dataEnd] 交集内的 M1 bar（3 根/天，降序返回模拟数据源） */
 	private List<Bar> barsForRange(LocalDate from, LocalDate to) {
+		return barsForRange(from, to, LocalDate.now().minusDays(30).plusDays(4));
+	}
+
+	/** 生成 [from, to] 与 [startDate, dataEnd] 交集内的 M1 bar（3 根/天，降序返回模拟数据源） */
+	private List<Bar> barsForRange(LocalDate from, LocalDate to, LocalDate dataEnd) {
 		LocalDate startDate = LocalDate.now().minusDays(30);
-		LocalDate dataEnd = startDate.plusDays(4);
 		List<Bar> bars = new ArrayList<>();
 		for (LocalDate day = from; !day.isAfter(to) && !day.isAfter(dataEnd); day = day.plusDays(1)) {
 			if (day.isBefore(startDate)) {
@@ -159,5 +163,116 @@ class RLTrainingDataManagerTest {
 	void loadThrowsWhenFileMissing() {
 		IllegalStateException e = assertThrows(IllegalStateException.class, () -> manager.load(TASK_ID, contract));
 		assertTrue(e.getMessage().contains("数据文件不存在"));
+	}
+
+	/* ---------- 跨任务数据复用 ---------- */
+
+	@Test
+	void probeRangeReadsFirstAndLastDataLine() throws IOException {
+		LocalDate startDate = LocalDate.now().minusDays(30);
+		stubOneWeekOfBars(startDate);
+		manager.fetchAndSave(ic, startDate, TASK_ID, "test-task");
+
+		RLTrainingDataManager.CsvRange range = manager.probeRange(TASK_ID, SYMBOL);
+
+		assertNotNull(range);
+		assertEquals(startDate, range.firstDay());
+		assertEquals(startDate.plusDays(4), range.lastDay());
+		List<Bar> bars = manager.load(TASK_ID, contract);
+		assertEquals(bars.get(bars.size() - 1).actionTimestamp(), range.lastTs(), "末行时间戳应取自最后一根 bar");
+	}
+
+	@Test
+	void probeRangeReturnsNullForMissingOrEmptyFile() throws IOException {
+		assertNull(manager.probeRange(TASK_ID, SYMBOL), "文件不存在应返回 null");
+
+		Path taskDir = dataRoot.resolve(TASK_ID);
+		Files.createDirectories(taskDir);
+		Files.writeString(taskDir.resolve(SYMBOL + ".csv"), "actionDay\n");
+		assertNull(manager.probeRange(TASK_ID, SYMBOL), "仅表头的空数据文件应返回 null");
+	}
+
+	@Test
+	void probeRangeReturnsNullForForeignHeader() throws IOException {
+		// 列结构与当前版本不一致的历史文件（跨版本演进）：不可复用
+		Path taskDir = dataRoot.resolve(TASK_ID);
+		Files.createDirectories(taskDir);
+		Files.writeString(taskDir.resolve(SYMBOL + ".csv"), "oldCol1,oldCol2\n2024-01-01,x\n");
+
+		assertNull(manager.probeRange(TASK_ID, SYMBOL));
+	}
+
+	@Test
+	void reuseFullyCoveredDataCopiesWithoutFetching() throws IOException {
+		LocalDate startDate = LocalDate.now().minusDays(10);
+		// 旧任务数据一直延续到今天：完整覆盖新任务范围
+		when(dataSource.getData(eq(contract), eq(Interval.M1), any(LocalDate.class), any(LocalDate.class)))
+				.thenAnswer(inv -> barsForRange(inv.getArgument(2), inv.getArgument(3), LocalDate.now()));
+		manager.fetchAndSave(ic, startDate, "task-old", "old-task");
+		RLTrainingDataManager.CsvRange range = manager.probeRange("task-old", SYMBOL);
+		assertNotNull(range);
+		assertFalse(range.lastDay().isBefore(LocalDate.now()));
+
+		// 复用阶段任何数据源访问都视为失败：完整覆盖必须零拉取
+		when(dataSource.getData(any(), any(), any(), any()))
+				.thenThrow(new IllegalStateException("完整覆盖时不应再访问数据源"));
+
+		int bars = manager.reuseFrom(TASK_ID, "new-task", ic, startDate, "task-old", range);
+
+		assertEquals(manager.load("task-old", contract).size(), bars, "完整覆盖应为整文件复制");
+		assertEquals(bars, manager.load(TASK_ID, contract).size());
+	}
+
+	@Test
+	void reuseExtendsTailWhenSourceDataEndsBeforeToday() throws IOException {
+		LocalDate startDate = LocalDate.now().minusDays(5);
+		LocalDate sourceEnd = LocalDate.now().minusDays(3);
+		// 旧任务数据止于 sourceEnd（末日早于今天）
+		when(dataSource.getData(eq(contract), eq(Interval.M1), any(LocalDate.class), any(LocalDate.class)))
+				.thenAnswer(inv -> barsForRange(inv.getArgument(2), inv.getArgument(3), sourceEnd));
+		manager.fetchAndSave(ic, startDate, "task-old", "old-task");
+		RLTrainingDataManager.CsvRange range = manager.probeRange("task-old", SYMBOL);
+		assertNotNull(range);
+		assertEquals(sourceEnd, range.lastDay());
+
+		// 复用时数据源已有更新到今天的数据
+		when(dataSource.getData(eq(contract), eq(Interval.M1), any(LocalDate.class), any(LocalDate.class)))
+				.thenAnswer(inv -> barsForRange(inv.getArgument(2), inv.getArgument(3), LocalDate.now()));
+
+		int bars = manager.reuseFrom(TASK_ID, "new-task", ic, startDate, "task-old", range);
+
+		List<Bar> loaded = manager.load(TASK_ID, contract);
+		assertEquals(loaded.size(), bars);
+		assertEquals(startDate, loaded.get(0).actionDay());
+		assertEquals(LocalDate.now(), loaded.get(loaded.size() - 1).actionDay(), "新数据范围更大时应补全到今天");
+		long distinctTs = loaded.stream().mapToLong(Bar::actionTimestamp).distinct().count();
+		assertEquals(loaded.size(), distinctTs, "拼接 + 补全后不应有重复 bar");
+		long expectedDays = java.time.temporal.ChronoUnit.DAYS.between(startDate, LocalDate.now()) + 1;
+		assertEquals(expectedDays * 3, loaded.size(), "[startDate, 今天] 每天 3 根 bar");
+	}
+
+	@Test
+	void reuseTrimsHeadBeforeNewStartDate() throws IOException {
+		LocalDate oldStart = LocalDate.now().minusDays(5);
+		LocalDate sourceEnd = LocalDate.now().minusDays(3);
+		when(dataSource.getData(eq(contract), eq(Interval.M1), any(LocalDate.class), any(LocalDate.class)))
+				.thenAnswer(inv -> barsForRange(inv.getArgument(2), inv.getArgument(3), sourceEnd));
+		manager.fetchAndSave(ic, oldStart, "task-old", "old-task");
+		RLTrainingDataManager.CsvRange range = manager.probeRange("task-old", SYMBOL);
+		assertNotNull(range);
+
+		// 新任务训练起始日更晚：旧数据头部应被裁剪
+		LocalDate newStart = oldStart.plusDays(2);
+		when(dataSource.getData(eq(contract), eq(Interval.M1), any(LocalDate.class), any(LocalDate.class)))
+				.thenAnswer(inv -> barsForRange(inv.getArgument(2), inv.getArgument(3), LocalDate.now()));
+
+		int bars = manager.reuseFrom(TASK_ID, "new-task", ic, newStart, "task-old", range);
+
+		List<Bar> loaded = manager.load(TASK_ID, contract);
+		assertEquals(loaded.size(), bars);
+		assertEquals(newStart, loaded.get(0).actionDay(), "早于新训练起始日的旧数据应被裁剪");
+		assertEquals(LocalDate.now(), loaded.get(loaded.size() - 1).actionDay());
+		long expectedDays = java.time.temporal.ChronoUnit.DAYS.between(newStart, LocalDate.now()) + 1;
+		assertEquals(expectedDays * 3, loaded.size());
 	}
 }

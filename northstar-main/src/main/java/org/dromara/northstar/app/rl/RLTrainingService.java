@@ -265,7 +265,8 @@ public class RLTrainingService implements CommandLineRunner {
 	}
 
 	/**
-	 * 异步加载训练数据：逐合约从数据源拉取并落地 CSV；已存在的合约文件直接跳过（断点续传）。
+	 * 异步加载训练数据：逐合约落地 CSV；已存在的合约文件直接跳过（断点续传）；
+	 * 否则优先复用同模型历史任务已落盘的数据（旧数据覆盖起点但末日偏旧时仅补全尾部）。
 	 * 全部就绪后任务进入 READY；任一合约失败回到 CREATED 并记录原因，可重试。
 	 */
 	public synchronized RLTrainingTaskVO loadData(String taskId) {
@@ -287,6 +288,8 @@ public class RLTrainingService implements CommandLineRunner {
 			// 数据直接从训练起始日开始加载：episode 开局预热由策略 isWarmupCompleted 自报，
 			// 不再预留独立预热数据窗口
 			LocalDate dataStart = LocalDate.parse(record.getTrainStartDate(), DateTimeConstant.D_FORMAT_FORMATTER);
+			// 同模型历史任务按创建时间倒序（就近优先），逐个对比匹配可复用的已落盘数据
+			List<RLTrainingTaskRecord> candidates = reusableDataCandidates(record);
 			for (String unifiedSymbol : record.getContracts()) {
 				if (loadCancelled(record)) {
 					return;
@@ -296,7 +299,11 @@ public class RLTrainingService implements CommandLineRunner {
 					log.info("RL 任务 {} 合约 {} 数据文件已存在，跳过加载", record.displayName(), unifiedSymbol);
 				} else {
 					IContract ic = mktCenter.getContract(ChannelType.PLAYBACK, unifiedSymbol);
-					int bars = dataManager.fetchAndSave(ic, dataStart, record.getTaskId(), record.displayName());
+					ReuseMatch reuse = findBestReuse(candidates, unifiedSymbol, dataStart);
+					int bars = reuse != null
+							? dataManager.reuseFrom(record.getTaskId(), record.displayName(), ic, dataStart,
+									reuse.taskId(), reuse.range())
+							: dataManager.fetchAndSave(ic, dataStart, record.getTaskId(), record.displayName());
 					record.setDataLoadedBars(record.getDataLoadedBars() + bars);
 				}
 				record.setDataLoadedContracts(record.getDataLoadedContracts() + 1);
@@ -315,6 +322,53 @@ public class RLTrainingService implements CommandLineRunner {
 		}
 		persistQuietly(record);
 		notify(record);
+	}
+
+	/**
+	 * 可复用数据候选：同模型的历史任务（排除自身），按创建时间倒序排列。
+	 * 数据是否真实可复用由 findBestReuse 按合约逐个探测 CSV 区间确认。
+	 */
+	private List<RLTrainingTaskRecord> reusableDataCandidates(RLTrainingTaskRecord record) {
+		List<RLTrainingTaskRecord> candidates = new ArrayList<>();
+		repo.findAll().forEach(doObj -> {
+			RLTrainingTaskRecord other = doObj.convertTo();
+			if (!other.getTaskId().equals(record.getTaskId()) && other.getModelId().equals(record.getModelId())) {
+				candidates.add(other);
+			}
+		});
+		candidates.sort(Comparator.comparingLong(RLTrainingTaskRecord::getCreatedAt).reversed());
+		return candidates;
+	}
+
+	/**
+	 * 逐个对比候选任务已落盘的合约数据，返回可复用程度最高（数据末日最新、需补全的尾部最短）的匹配。
+	 * 匹配条件：旧数据首日不晚于本任务训练起始日（旧数据范围覆盖本任务起点，缺尾可补全）。
+	 * 无匹配时返回 null，调用方回退为全量拉取。
+	 */
+	private ReuseMatch findBestReuse(List<RLTrainingTaskRecord> candidates, String unifiedSymbol, LocalDate startDate) {
+		ReuseMatch best = null;
+		for (RLTrainingTaskRecord candidate : candidates) {
+			try {
+				if (!dataManager.dataExists(candidate.getTaskId(), unifiedSymbol)) {
+					continue;
+				}
+				RLTrainingDataManager.CsvRange range = dataManager.probeRange(candidate.getTaskId(), unifiedSymbol);
+				if (range == null || range.firstDay().isAfter(startDate)) {
+					continue;
+				}
+				if (best == null || range.lastDay().isAfter(best.range().lastDay())) {
+					best = new ReuseMatch(candidate.getTaskId(), range);
+				}
+			} catch (Exception e) {
+				log.warn("RL 任务数据复用探测失败（任务 {} 合约 {}），跳过该候选: {}",
+						candidate.getTaskId(), unifiedSymbol, e.getMessage());
+			}
+		}
+		return best;
+	}
+
+	/** 数据复用匹配结果：源任务 ID 与其 CSV 数据区间 */
+	private record ReuseMatch(String taskId, RLTrainingDataManager.CsvRange range) {
 	}
 
 	/**

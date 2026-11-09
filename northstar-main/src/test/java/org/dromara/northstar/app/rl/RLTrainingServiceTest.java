@@ -5,6 +5,7 @@ import static org.mockito.Mockito.*;
 
 import java.nio.file.Path;
 import java.nio.file.Files;
+import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -306,6 +307,64 @@ class RLTrainingServiceTest {
 		verify(repo, timeout(3000).atLeastOnce()).save(argThat(doObj ->
 				doObj.convertTo().getStatus() == RLTrainingStatus.READY));
 		verifyNoInteractions(mktCenter);
+	}
+
+	@Test
+	void loadDataReusesHistoricalTaskDataWhenCovering() throws Exception {
+		// 旧任务（同模型历史版本）数据已落盘且覆盖本任务训练起点：应复用而非全量拉取
+		RLTrainingTaskVO oldVo = service.createTask(dto());
+		RLTrainingTaskRecord oldRecord = record(oldVo);
+		oldRecord.setStatus(RLTrainingStatus.READY);
+		persistedAs(oldRecord);
+		RLTrainingTaskVO newVo = service.createTask(dto());
+		persistedAs(record(newVo));
+		when(repo.findAll()).thenReturn(List.of(
+				RLTrainingTaskDO.convertFrom(record(newVo)), RLTrainingTaskDO.convertFrom(oldRecord)));
+
+		String symbol = dto().getContracts().get(0);
+		LocalDate dataStart = LocalDate.parse("2024-02-01");
+		when(dataManager.dataExists(newVo.getTaskId(), symbol)).thenReturn(false);
+		when(dataManager.dataExists(oldVo.getTaskId(), symbol)).thenReturn(true);
+		when(dataManager.probeRange(oldVo.getTaskId(), symbol))
+				.thenReturn(new RLTrainingDataManager.CsvRange(dataStart.minusDays(1), LocalDate.now(), 1L));
+		when(dataManager.reuseFrom(eq(newVo.getTaskId()), anyString(), any(), eq(dataStart), eq(oldVo.getTaskId()), any()))
+				.thenReturn(42);
+		when(mktCenter.getContract(eq(ChannelType.PLAYBACK), anyString())).thenReturn(mock(IContract.class));
+
+		service.loadData(newVo.getTaskId());
+
+		verify(dataManager, timeout(3000)).reuseFrom(eq(newVo.getTaskId()), anyString(), any(), eq(dataStart),
+				eq(oldVo.getTaskId()), any());
+		verify(dataManager, never()).fetchAndSave(any(), any(), eq(newVo.getTaskId()), anyString());
+		verify(repo, timeout(3000).atLeastOnce()).save(argThat(doObj ->
+				doObj.convertTo().getStatus() == RLTrainingStatus.READY));
+	}
+
+	@Test
+	void loadDataFallsBackToFetchWhenHistoricalDataNotCoveringStart() throws Exception {
+		// 旧任务数据首日不晚于起点的匹配不存在（首日更晚）：应回退为全量拉取
+		RLTrainingTaskVO oldVo = service.createTask(dto());
+		RLTrainingTaskRecord oldRecord = record(oldVo);
+		oldRecord.setStatus(RLTrainingStatus.READY);
+		persistedAs(oldRecord);
+		RLTrainingTaskVO newVo = service.createTask(dto());
+		persistedAs(record(newVo));
+		when(repo.findAll()).thenReturn(List.of(
+				RLTrainingTaskDO.convertFrom(record(newVo)), RLTrainingTaskDO.convertFrom(oldRecord)));
+
+		String symbol = dto().getContracts().get(0);
+		LocalDate dataStart = LocalDate.parse("2024-02-01");
+		when(dataManager.dataExists(newVo.getTaskId(), symbol)).thenReturn(false);
+		when(dataManager.dataExists(oldVo.getTaskId(), symbol)).thenReturn(true);
+		when(dataManager.probeRange(oldVo.getTaskId(), symbol))
+				.thenReturn(new RLTrainingDataManager.CsvRange(dataStart.plusDays(1), LocalDate.now(), 1L));
+		when(dataManager.fetchAndSave(any(), any(), eq(newVo.getTaskId()), anyString())).thenReturn(100);
+		when(mktCenter.getContract(eq(ChannelType.PLAYBACK), anyString())).thenReturn(mock(IContract.class));
+
+		service.loadData(newVo.getTaskId());
+
+		verify(dataManager, timeout(3000)).fetchAndSave(any(), any(), eq(newVo.getTaskId()), anyString());
+		verify(dataManager, never()).reuseFrom(any(), anyString(), any(), any(), any(), any());
 	}
 
 	@Test
