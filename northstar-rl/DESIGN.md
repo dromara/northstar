@@ -121,7 +121,7 @@ northstar-rl/models/{modelId}/
 }
 ```
 
-任何一个线上模组绑定的模型版本，都能反推出：从哪个版本继承权重、用了什么特征定义、在哪个数据区间训练、用什么随机种子与触发条件、凭什么被判定达标。注意：`accepted_by` 仅在任务完结时最后一次评估**满足 §5.6 达标标准**才写入（未达标的版本没有该字段）；版本级 `preprocessing` 为冻结后的预处理统计量（fork 时沿用父版本，见 §7.4）；`network` 由 Python 每轮训练后写入，Java 当作不透明数据读取并透传到 `GET /rl/models` 的 VO（模型尚无已训练版本时该字段缺省，VO 的 network 为 null）。
+任何一个线上模组绑定的模型版本，都能反推出：从哪个版本继承权重、用了什么特征定义、在哪个数据区间训练、用什么随机种子与触发条件、凭什么被判定达标。注意：`accepted_by` 仅在任务完结时最后一次评估**满足 §5.6 达标标准**才写入（未达标的版本没有该字段）；`final_metrics`、`best_metrics` 和可选 `test_evaluation` 不论是否达标都保存，供后续版本对比；training 同时记录源任务、策略语义版本与数据快照指纹。版本级 `preprocessing` 为冻结后的预处理统计量（fork 时沿用父版本，见 §7.4）；`network` 由 Python 每轮训练后写入，Java 当作不透明数据读取并透传到 `GET /rl/models` 的 VO（模型尚无已训练版本时该字段缺省，VO 的 network 为 null）。
 
 ## 4. 策略侧接口（RLStrategy）
 
@@ -335,10 +335,11 @@ s' = observe(); R = 区间累计收益 - 交易成本
 
 | 类别 | 指标 |
 |---|---|
-| 采样侧 | round、epsilon、平均奖励、累计回报、平均决策间隔（avg bars per decision，观测触发条件松紧） |
-| 训练侧 | loss（Python stdout 结构化输出，Java 解析） |
-| 评估侧（每 5 轮 + 最后一轮一次） | 验证集胜率、盈亏比、交易笔数、收益率 |
-| 全局 | 当前 lr、进度（currentRound/totalRounds） |
+| 采样侧 | round、epsilon、累计/平均奖励、平均每局奖励、每 bar 奖励、平均决策间隔、新增 transition、episode/零采样/零交易/预热未完成/终止/截断统计、动作及探索来源分布、奖励与特征分布 |
+| 训练侧 | loss 均值/标准差/最大值、实际入库样本、请求/实际梯度步数、经验池大小及动作/合约/终止样本分布、实际 gamma、Q/TD error/梯度范数、训练耗时 |
+| 评估侧（每 5 轮 + 最后一轮一次） | 全局及逐合约胜率、盈亏比、交易笔数、收益率、利润、手续费、最大回撤、盈亏分布、成交额、暴露时间、持有期、连续亏损；独立测试区间在最后一轮额外评估 |
+| 实验上下文 | 当前 lr、每轮完整生效参数、参数变更及生效轮次、实际数据快照、策略语义版本、优化目标与约束、父版本基线和可比性、同配置多任务稳健性 |
+| 反馈 | AI/人工建议内容、采纳决策、实际值、生效轮次和事后结果；仅记录，不自动调参 |
 
 推送通道：Runner 轮边界经 `EventEmitterHolder` 直接发 SSE（事件名 `RL_TRAINING`），不经 Disruptor 事件引擎。评估侧指标无数据（评估未触发或无成交）时为 `null`，前端留空显示。
 
@@ -353,7 +354,9 @@ s' = observe(); R = 区间累计收益 - 交易成本
 | `GET /rl/training/{taskId}` | 任务详情 + 每轮指标 |
 | `GET /rl/training/{taskId}/load-data` | 异步加载训练数据（落地 CSV，已存在则跳过；LOADING → READY） |
 | `GET /rl/training/{taskId}/start` | 启动训练（仅 READY 状态可启动，Runner 只读 CSV） |
-| `PUT /rl/training/{taskId}/params` | 动态调整超参数（下一轮生效；FINISHED 拒绝、FAILED 允许——修复问题后重试前可调；取值须为有限数值） |
+| `PUT /rl/training/{taskId}/params` | 动态调整超参数（下一轮生效并记录变更历史；FINISHED 拒绝、FAILED 允许；校验字段范围、整数及组合约束） |
+| `POST /rl/training/{taskId}/feedback` | 新增分析建议反馈，不自动应用参数 |
+| `PUT /rl/training/{taskId}/feedback/{feedbackId}` | 回填采纳决策、实际值、生效轮次与事后结果 |
 | `GET /rl/training/{taskId}/pause` `/resume` `/stop` | 任务控制 |
 | `GET /rl/training/{taskId}/retry` | 重试失败任务（清理失败轮经验分片后从 `currentRound` 断点续训，见 §6.4） |
 | `DELETE /rl/training/{taskId}` | 删除任务（RUNNING/PAUSED 需先停止；删除顺序与版本回收规则见 §6.4） |

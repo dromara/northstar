@@ -1,5 +1,8 @@
 package org.dromara.northstar.common.model.rl;
 
+import java.util.List;
+import java.util.Map;
+
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Data;
@@ -37,4 +40,58 @@ public class RLRoundMetrics {
 	private Double evalProfit;
 	/** 验证集实际手续费（平仓记录合计） */
 	private Double evalFee;
+	private String evalStatus;
+	private Double evalMaxDrawdown;
+	private String evalDrawdownStart;
+	private String evalDrawdownEnd;
+	private Double evalAvgWin;
+	private Double evalAvgLoss;
+	private Double evalGrossProfit;
+	private Double evalGrossLoss;
+	private Double evalTurnover;
+	private Double evalExposure;
+	private Double evalAvgHoldingBars;
+	private Integer evalMaxConsecutiveLosses;
+
+	private Integer newTransitions;
+	private Integer newSamples;
+	private Integer requestedGradSteps;
+	private Integer trainedSteps;
+	private Integer bufferSize;
+	private Double effectiveGamma;
+	private Integer episodeCount;
+	private Integer zeroSampleEpisodes;
+	private Integer warmupIncompleteEpisodes;
+	private Integer terminatedEpisodes;
+	private Integer truncatedEpisodes;
+	private Integer formalBars;
+	private Integer trainingTrades;
+	private Integer zeroTradeEpisodes;
+	private Double avgEpisodeReward;
+	private Double avgRewardPerBar;
+	private Double avgEpisodeReturn;
+	private Double rewardStdDev;
+	private Double rewardMin;
+	private Double rewardMax;
+	private Map<String, Integer> actionCounts;
+	private Map<String, Integer> explorationActionCounts;
+	private Map<String, Integer> exploitationActionCounts;
+	private List<RLFeatureMetrics> featureMetrics;
+
+	private Double lossStdDev;
+	private Double lossMax;
+	private Double qMean;
+	private Double targetQMean;
+	private Double tdErrorMean;
+	private Double gradNormMean;
+	private Double gradClippedRatio;
+	private Long trainingDurationMs;
+	private Long evaluationDurationMs;
+	private Map<String, Integer> bufferActionCounts;
+	private Map<String, Integer> bufferContractCounts;
+	private Double bufferTerminatedRatio;
+
+	private List<RLContractMetrics> contractMetrics;
+	private RLEvaluationMetrics testEvaluation;
+	private Map<String, Double> effectiveHyperParams;
 }

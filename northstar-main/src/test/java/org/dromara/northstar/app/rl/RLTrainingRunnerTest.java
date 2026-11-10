@@ -318,12 +318,18 @@ class RLTrainingRunnerTest {
 	}
 
 	@Test
-	void writeAcceptedBySkipsWhenNotAccepted() {
+	void writeAcceptedBySkipsAcceptanceButPersistsBaselineWhenNotAccepted() throws Exception {
 		record.getMetrics().add(evalMetrics(0.4, 3.0, 150));
+		RLVersionMetadata verMeta = new RLVersionMetadata();
+		when(modelStore.findVersion("m", 1)).thenReturn(Optional.of(verMeta));
+		when(modelStore.versionDir("m", 1)).thenReturn(tmp.resolve("v1"));
 
 		newRunner(List.of(env0), new Semaphore(1)).writeAcceptedBy();
 
-		verify(modelStore, never()).findVersion(anyString(), anyInt());
+		RLVersionMetadata saved = RLVersionMetadata.load(tmp.resolve("v1"));
+		assertNull(saved.getAcceptedBy());
+		assertNotNull(saved.getFinalMetrics());
+		assertEquals(0.4, saved.getFinalMetrics().getEvalWinRate());
 	}
 
 	@Test
@@ -337,14 +343,19 @@ class RLTrainingRunnerTest {
 
 	@Test
 	void writeAcceptedByUsesLastEvaluation() throws Exception {
-		// 中间轮评估达标但最后一次不达标：以最后一次评估为准，不写入
 		record.getMetrics().add(evalMetrics(0.6, 3.0, 150));
-		record.getMetrics().add(RLRoundMetrics.builder().round(2).build());	// 非评估轮
-		record.getMetrics().add(evalMetrics(0.6, 1.5, 150));				// 末次评估盈亏比不达标
+		record.getMetrics().add(RLRoundMetrics.builder().round(2).build());
+		record.getMetrics().add(evalMetrics(0.6, 1.5, 150));
+		RLVersionMetadata verMeta = new RLVersionMetadata();
+		when(modelStore.findVersion("m", 1)).thenReturn(Optional.of(verMeta));
+		when(modelStore.versionDir("m", 1)).thenReturn(tmp.resolve("v1"));
 
 		newRunner(List.of(env0), new Semaphore(1)).writeAcceptedBy();
 
-		verify(modelStore, never()).findVersion(anyString(), anyInt());
+		RLVersionMetadata saved = RLVersionMetadata.load(tmp.resolve("v1"));
+		assertNull(saved.getAcceptedBy());
+		assertEquals(1.5, saved.getFinalMetrics().getEvalProfitFactor());
+		assertEquals(3.0, saved.getBestMetrics().getEvalProfitFactor());
 	}
 
 	@Test
@@ -356,6 +367,13 @@ class RLTrainingRunnerTest {
 		assertEquals(2, record.getCurrentRound());
 		assertEquals(2, record.getMetrics().size());
 		assertEquals(0.5, record.getMetrics().get(0).getLoss());
+		RLRoundMetrics metrics = record.getMetrics().get(0);
+		assertEquals(10, metrics.getNewTransitions());
+		assertEquals(300, metrics.getTrainedSteps());
+		assertEquals(1000, metrics.getBufferSize());
+		assertEquals(2, metrics.getEpisodeCount());
+		assertEquals(2, metrics.getContractMetrics().size());
+		assertFalse(metrics.getEffectiveHyperParams().isEmpty());
 	}
 
 	/* ---------- 连续空轮 fail-fast ---------- */

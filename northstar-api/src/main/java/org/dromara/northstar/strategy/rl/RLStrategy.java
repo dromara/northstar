@@ -44,6 +44,13 @@ public interface RLStrategy extends TradeStrategy {
 	RLModelSpec rlSpec();
 
 	/**
+	 * 策略语义版本。奖励、观测、触发或下单逻辑变化时应递增，用于跨任务结果可比性检查。
+	 */
+	default String semanticVersion() {
+		return "unversioned";
+	}
+
+	/**
 	 * 自定义预处理函数：仅当 {@code rlSpec().preprocessing() == PreprocessType.CUSTOM} 时
 	 * 被框架调用（训练落盘前与推理进网络前各调用一次，两处必须是同一份无状态、确定性、保长的变换）。
 	 *

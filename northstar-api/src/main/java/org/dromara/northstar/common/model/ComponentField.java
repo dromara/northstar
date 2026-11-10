@@ -32,5 +32,9 @@ public class ComponentField {
 	private String placeholder;
 	
 	private boolean required;
+
+	private double min;
+
+	private double max;
 	
 }

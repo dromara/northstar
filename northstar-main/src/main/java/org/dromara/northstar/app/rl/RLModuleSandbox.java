@@ -141,6 +141,14 @@ public class RLModuleSandbox {
 		klineGen.updateBar(bar);
 	}
 
+	public String moduleName() {
+		return ctx.getModuleDescription().getName();
+	}
+
+	public boolean hasOpenPosition() {
+		return account.getModulePositions().stream().anyMatch(p -> p.position() > 0);
+	}
+
 	/** 模组权益 = 静态权益（初始资金 + 已实现盈亏 - 手续费）+ 持仓浮动盈亏 */
 	public double equity() {
 		return account.accountBalance() + account.getModulePositions().stream()

@@ -247,7 +247,7 @@ class TestAtomicWrite:
         assert leftovers == [], f"原子写不应残留临时文件: {leftovers}"
 
         buf = np.load(version_dir / "buffer.npz")
-        assert set(buf.files) == {"states", "actions", "rewards", "next_states", "dts", "terminated"}
+        assert set(buf.files) == {"states", "actions", "rewards", "next_states", "dts", "terminated", "contract_idxs"}
         assert len(buf["states"]) == 20
         assert json.loads((version_dir / "ingested.json").read_text(encoding="utf-8")) == ["replay-r0-c0.csv"]
         ver_meta = json.loads((version_dir / "metadata.json").read_text(encoding="utf-8"))

@@ -162,6 +162,7 @@ class RLTrainingFlowIT extends RestE2ESupport {
 				.contracts(List.of(SYMBOL))
 				.trainStartDate("2024-02-01")
 				.validationStartDate("2024-03-01")
+				.testStartDate("2024-03-15")
 				.totalRounds(rounds)
 				.episodesPerRound(2)
 				.initBalance(100000d)
@@ -273,11 +274,41 @@ class RLTrainingFlowIT extends RestE2ESupport {
 		assertThat(metrics.get(0).getDoubleValue("loss")).isEqualTo(0.123);	// 桩执行器的返回值
 		assertThat(metrics.get(0).getDoubleValue("epsilon")).isEqualTo(1.0);	// 首轮 epsilon=epsilonStart
 		assertThat(metrics.get(0).getDoubleValue("avgDecisionInterval")).isGreaterThan(0);
+		assertThat(metrics.get(0).getIntValue("newTransitions")).isGreaterThan(0);
+		assertThat(metrics.get(0).getIntValue("trainedSteps")).isEqualTo(300);
+		assertThat(metrics.get(0).getIntValue("bufferSize")).isEqualTo(100);
+		assertThat(metrics.get(0).getJSONObject("effectiveHyperParams").getDoubleValue("lr")).isEqualTo(0.002);
+		assertThat(metrics.get(0).getJSONArray("contractMetrics")).hasSize(1);
+		assertThat(metrics.get(1).getJSONObject("testEvaluation")).isNotNull();
+		assertThat(metrics.get(1).getJSONObject("testEvaluation").getString("status")).isNotBlank();
+		assertThat(detail.getJSONArray("dataSnapshots")).hasSize(1);
+		assertThat(detail.getJSONArray("dataSnapshots").getJSONObject(0).getLongValue("barCount")).isGreaterThan(0);
+		assertThat(detail.getJSONArray("dataSnapshots").getJSONObject(0).getString("contentHash")).isNotBlank();
+		assertThat(detail.getJSONArray("parameterChanges")).hasSize(1);
+		assertThat(detail.getJSONArray("parameterChanges").getJSONObject(0).getIntValue("effectiveRound")).isEqualTo(1);
 
 		// 版本目录契约：metadata + rounds 分片
 		Path versionDir = modelsRoot.resolve("dqn-demo/versions/v" + targetVersion);
 		assertThat(versionDir.resolve("metadata.json")).exists();
 		assertThat(Files.list(versionDir.resolve("rounds")).findAny()).isPresent();
+		JSONObject versionMeta = JSON.parseObject(Files.readString(versionDir.resolve("metadata.json")));
+		assertThat(versionMeta.getJSONObject("final_metrics")).isNotNull();
+		assertThat(versionMeta.getJSONObject("training").getString("source_task_id")).isEqualTo(taskId);
+		assertThat(versionMeta.getJSONObject("training").getString("data_snapshot_hash")).isNotBlank();
+
+		MvcResult feedbackResult = mvc.perform(authed(auth, post("/northstar/rl/training/" + taskId + "/feedback")
+						.contentType(org.springframework.http.MediaType.APPLICATION_JSON)
+						.content("{\"suggestion\":\"降低学习率\",\"parameter\":\"lr\",\"suggestedValue\":0.0001}")))
+				.andExpect(status().isOk()).andReturn();
+		JSONObject feedbackDetail = JSON.parseObject(feedbackResult.getResponse().getContentAsString());
+		JSONObject feedback = feedbackDetail.getJSONArray("analysisFeedback").getJSONObject(0);
+		mvc.perform(authed(auth, put("/northstar/rl/training/" + taskId + "/feedback/"
+						+ feedback.getString("feedbackId"))
+						.contentType(org.springframework.http.MediaType.APPLICATION_JSON)
+						.content("{\"decision\":\"ACCEPTED\",\"actualValue\":0.0001,\"effectiveRound\":2,\"outcome\":\"待观察\"}")))
+				.andExpect(status().isOk());
+		assertThat(detail(auth, taskId).getJSONArray("analysisFeedback").getJSONObject(0)
+				.getString("decision")).isEqualTo("ACCEPTED");
 
 		// 已终结的任务拒绝调参
 		MvcResult rejected = mvc.perform(authed(auth, put("/northstar/rl/training/" + taskId + "/params")

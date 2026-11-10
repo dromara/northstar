@@ -47,4 +47,10 @@ public class RLTrainingTaskDTO {
 	private Map<String, Double> hyperParams;
 	/** 显式降级路径：baseVersion > 0 时设为 false 表示不继承权重从零训练（血缘仍记录父版本） */
 	private Boolean inheritWeights;
+	private String testStartDate;
+	private String optimizationObjective;
+	private Double maxAcceptableDrawdown;
+	private Integer minEvalTrades;
+	private Double maxFeeToProfitRatio;
+	private String experimentNote;
 }

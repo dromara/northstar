@@ -3,11 +3,7 @@ import numpy as np
 
 
 class ReplayBuffer:
-    """存储转移样本 (s, a, r, s', dt, terminated)，按 numpy 数组分段存储以支持批量采样。
-
-    dt 为决策间隔 bar 数（事件驱动决策 / SMDP 语义）；
-    bar 级决策的旧数据等价于 dt=1。
-    """
+    """存储转移样本及来源合约，按 numpy 数组分段存储以支持批量采样。"""
 
     def __init__(self, capacity, state_dim):
         self.capacity = capacity
@@ -17,15 +13,21 @@ class ReplayBuffer:
         self.next_states = np.empty((0, state_dim), dtype=np.float32)
         self.dts = np.empty(0, dtype=np.float32)
         self.terminated = np.empty(0, dtype=np.float32)
+        self.contract_idxs = np.empty(0, dtype=np.int64)
 
-    def add(self, states, actions, rewards, next_states, dts, terminated):
+    def add(self, states, actions, rewards, next_states, dts, terminated, contract_idx=-1):
         """批量追加样本；超出容量时丢弃最旧的。"""
+        if np.isscalar(contract_idx):
+            contract_idxs = np.full(len(states), contract_idx, dtype=np.int64)
+        else:
+            contract_idxs = np.asarray(contract_idx, dtype=np.int64)
         self.states = np.concatenate([self.states, states])[-self.capacity:]
         self.actions = np.concatenate([self.actions, actions])[-self.capacity:]
         self.rewards = np.concatenate([self.rewards, rewards])[-self.capacity:]
         self.next_states = np.concatenate([self.next_states, next_states])[-self.capacity:]
         self.dts = np.concatenate([self.dts, dts])[-self.capacity:]
         self.terminated = np.concatenate([self.terminated, terminated])[-self.capacity:]
+        self.contract_idxs = np.concatenate([self.contract_idxs, contract_idxs])[-self.capacity:]
 
     def __len__(self):
         return len(self.states)
@@ -35,20 +37,26 @@ class ReplayBuffer:
         return (self.states[idx], self.actions[idx], self.rewards[idx],
                 self.next_states[idx], self.dts[idx], self.terminated[idx])
 
-    # ---------------- 跨轮持久化（增量读取配套） ----------------
+    def distribution_stats(self):
+        if len(self) == 0:
+            return {"actions": {}, "contracts": {}, "terminatedRatio": 0.0}
+        actions, action_counts = np.unique(self.actions, return_counts=True)
+        contracts, contract_counts = np.unique(self.contract_idxs, return_counts=True)
+        return {
+            "actions": {str(int(k)): int(v) for k, v in zip(actions, action_counts)},
+            "contracts": {str(int(k)): int(v) for k, v in zip(contracts, contract_counts)},
+            "terminatedRatio": float(np.mean(self.terminated)),
+        }
 
     def save(self, path):
-        """持久化到 .npz，Python 训练进程无状态，跨轮状态全在版本目录。
-
-        先写临时文件再 os.replace 原子替换，规避 Windows 文件锁与崩溃半截写；
-        临时文件名以 .npz 结尾，避免 np.savez_compressed 自动追加后缀。
-        """
+        """先写临时文件再原子替换；合约来源用于训练数据分布诊断。"""
         import os
         path = str(path)
         tmp = path + ".tmp.npz"
         np.savez_compressed(tmp, states=self.states, actions=self.actions,
                             rewards=self.rewards, next_states=self.next_states,
-                            dts=self.dts, terminated=self.terminated)
+                            dts=self.dts, terminated=self.terminated,
+                            contract_idxs=self.contract_idxs)
         os.replace(tmp, path)
 
     def load(self, path):
@@ -59,3 +67,5 @@ class ReplayBuffer:
         self.next_states = data["next_states"]
         self.dts = data["dts"] if "dts" in data else np.ones_like(self.rewards)
         self.terminated = data["terminated"]
+        self.contract_idxs = (data["contract_idxs"] if "contract_idxs" in data
+                              else np.full(len(self.states), -1, dtype=np.int64))

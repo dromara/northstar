@@ -3,8 +3,10 @@ package org.dromara.northstar.app.rl;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.Collection;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Random;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.Semaphore;
@@ -15,6 +17,8 @@ import java.util.function.Supplier;
 
 import org.dromara.northstar.common.model.ComponentField;
 import org.dromara.northstar.common.model.DealRecord;
+import org.dromara.northstar.common.model.rl.RLContractMetrics;
+import org.dromara.northstar.common.model.rl.RLEvaluationMetrics;
 import org.dromara.northstar.common.model.rl.RLRoundMetrics;
 import org.dromara.northstar.common.model.rl.RLTrainingStatus;
 import org.dromara.northstar.rl.experience.ExperienceStore;
@@ -207,104 +211,137 @@ public class RLTrainingRunner {
 	}
 
 	private void runRound(ExperienceStore store) throws Exception {
-		// 轮边界重读最新超参数（UI 修改下一轮生效）
 		RLTrainingTaskRecord latest = stateRefresher.get();
 		Map<String, Double> hyperParams = latest.getHyperParams();
 		record.setHyperParams(hyperParams);
 		DqnHyperParams hp = resolveHyperParams(hyperParams);
-
 		int round = record.getCurrentRound();
 		double epsilon = hp.epsilonAt(round);
 		double lr = hp.getLr();
-		long roundSeed = (record.getSeed() + round) & 0xFFFFFFFFL; // 限定 [0, 2^32-1]，与 Python 端播种范围一致
+		long roundSeed = (record.getSeed() + round) & 0xFFFFFFFFL;
 		Random rng = new Random(roundSeed);
 
-		// 1) 串行遍历环境采样（内存恒定）；episode 配额按余数分配：base 均分 + 前 remainder 个环境各 +1，
-		//    环境数多于局数时前 episodesPerRound 个环境各 1 局、其余配额为 0 直接跳过采样
 		double cumReward = 0;
 		int transitions = 0;
 		long totalDt = 0;
-		int envIdx = 0;
 		int totalFormalBars = 0;
 		int totalEpisodes = 0;
-		for (TradingEnvironment env : envs) {
-			int quota = episodeQuota(record.getEpisodesPerRound(), envs.size(), envIdx++);
-			if (quota == 0) {
-				continue;
-			}
-			TradingEnvironment.SampleStats stats = env.sample(rng, quota, epsilon, round, store);
+		List<TradingEnvironment.SampleStats> samples = new ArrayList<>();
+		List<Double> rewards = new ArrayList<>();
+		List<float[]> states = new ArrayList<>();
+		for (int i = 0; i < envs.size(); i++) {
+			TradingEnvironment env = envs.get(i);
+			int quota = episodeQuota(record.getEpisodesPerRound(), envs.size(), i);
+			TradingEnvironment.SampleStats stats = quota == 0
+					? new TradingEnvironment.SampleStats(0, 0, 0, 0, 0)
+					: env.sample(rng, quota, epsilon, round, store);
+			samples.add(stats);
 			cumReward += stats.cumulativeReward();
 			transitions += stats.transitions();
 			totalDt += stats.totalDt();
 			totalFormalBars += stats.formalBars();
 			totalEpisodes += stats.episodes();
+			rewards.addAll(stats.rewards());
+			states.addAll(stats.states());
 		}
 		store.flush();
 
-		// 2) Python 单轮训练：先关闭全部 Agent 句柄（规避 Windows 文件锁），训练完成后同步刷新
 		envs.forEach(TradingEnvironment::markAgentStale);
-		// γ 自动量纲的时间常数须对齐"实际单局长度"：起点随机、切片覆盖起点日起 maxEpisodeDays 个自然日，
-		// 单局长度随起点分布而变，按本轮采样均值经 --episode-bars 传给 Python（本轮无采样时按
-		// 全数据平均每自然日 bar 数 × 单局天数估算回退）
 		int episodeBars = totalEpisodes > 0
 				? Math.max(1, (int) Math.round((double) totalFormalBars / totalEpisodes))
 				: Math.max(1, (int) Math.round(envs.get(0).avgBarsPerDay() * record.getMaxEpisodeDays()));
-		RLTrainExecutor.RLTrainResult result = trainExecutor.trainRound(
-				modelStore.modelDir(modelId), targetVersion(), hp.gradSteps(transitions), lr, roundSeed,
-				episodeBars);
+		int requestedGradSteps = hp.gradSteps(transitions);
+		long trainingStarted = System.currentTimeMillis();
+		RLTrainExecutor.RLTrainResult result = trainExecutor.trainRound(modelStore.modelDir(modelId),
+				targetVersion(), requestedGradSteps, lr, roundSeed, episodeBars);
+		long trainingDuration = System.currentTimeMillis() - trainingStarted;
 		envs.forEach(TradingEnvironment::reloadAgent);
 
-		// 3) 验证时段评估（训练随机、评估固定）
-		Double evalWinRate = null, evalProfitFactor = null, evalReturn = null, evalProfit = null, evalFee = null;
-		Integer evalTrades = null;
+		List<TradingEnvironment.EvalOutcome> evaluationsByEnv = new ArrayList<>();
+		long evaluationStarted = System.currentTimeMillis();
 		if ((round + 1) % EVAL_INTERVAL == 0 || round + 1 == record.getTotalRounds()) {
-			List<DealRecord> pooledDeals = new ArrayList<>();
-			double totalInit = 0;
-			double totalEquity = 0;
 			for (TradingEnvironment env : envs) {
-				TradingEnvironment.EvalOutcome outcome = env.evaluate();
-				if (outcome != null) {
-					pooledDeals.addAll(outcome.deals());
-					totalInit += outcome.initBalance();
-					totalEquity += outcome.finalEquity();
-				}
-			}
-			if (!pooledDeals.isEmpty() || totalInit > 0) {
-				evalWinRate = winRate(pooledDeals);
-				evalProfitFactor = profitFactor(pooledDeals);
-				evalTrades = pooledDeals.size();
-				evalReturn = totalInit > 0 ? (totalEquity / totalInit - 1) * 100 : null;
-				evalProfit = totalInit > 0 ? totalEquity - totalInit : null;
-				evalFee = pooledDeals.stream().mapToDouble(DealRecord::getTransactionFee).sum();
+				evaluationsByEnv.add(env.evaluate());
 			}
 		}
+		List<TradingEnvironment.EvalOutcome> evaluations = evaluationsByEnv.stream().filter(Objects::nonNull).toList();
+		long evaluationDuration = System.currentTimeMillis() - evaluationStarted;
+		List<RLContractMetrics> contractMetrics = new ArrayList<>();
+		for (int i = 0; i < envs.size(); i++) {
+			TradingEnvironment.EvalOutcome outcome = evaluationsByEnv.isEmpty() ? null : evaluationsByEnv.get(i);
+			contractMetrics.add(RLMetricsFactory.contractMetrics(envs.get(i), samples.get(i), outcome));
+		}
+		RLEvaluationMetrics evaluation = evaluations.isEmpty() ? null : RLMetricsFactory.combinedEvaluation(evaluations);
+		RLEvaluationMetrics testEvaluation = null;
+		if (round + 1 == record.getTotalRounds() && record.getTestStartDate() != null
+				&& !record.getTestStartDate().isBlank()) {
+			List<TradingEnvironment.EvalOutcome> tests = envs.stream()
+					.map(env -> env.evaluateTest(record.getTestStartDate())).filter(Objects::nonNull).toList();
+			testEvaluation = RLMetricsFactory.combinedEvaluation(tests);
+		}
 
-		RLRoundMetrics metrics = RLRoundMetrics.builder()
+		Map<String, Integer> bufferContracts = new HashMap<>();
+		result.bufferContractCounts().forEach((key, value) -> {
+			try {
+				int index = Integer.parseInt(key);
+				bufferContracts.put(index >= 0 && index < envs.size() ? envs.get(index).unifiedSymbol() : key, value);
+			} catch (NumberFormatException e) {
+				bufferContracts.put(key, value);
+			}
+		});
+		RLRoundMetrics.RLRoundMetricsBuilder metricsBuilder = RLRoundMetrics.builder()
 				.round(round + 1)
 				.avgReward(transitions > 0 ? cumReward / transitions : 0)
 				.cumulativeReward(cumReward)
-				// 无有效梯度更新时 Python 端回传 NaN；JSON 无 NaN 字面量，落库后会变成 null，源头归一避免下游双重口径
-				.loss(Double.isNaN(result.loss()) ? null : result.loss())
-				.epsilon(epsilon)
-				.lr(lr)
+				.loss(finiteOrNull(result.loss()))
+				.epsilon(epsilon).lr(lr)
 				.avgDecisionInterval(transitions > 0 ? (double) totalDt / transitions : 0)
-				.evalWinRate(evalWinRate)
-				.evalProfitFactor(evalProfitFactor)
-				.evalTrades(evalTrades)
-				.evalReturn(evalReturn)
-				.evalProfit(evalProfit)
-				.evalFee(evalFee)
-				.build();
+				.newTransitions(transitions).newSamples(result.newSamples())
+				.requestedGradSteps(requestedGradSteps).trainedSteps(result.trainedSteps())
+				.bufferSize(result.bufferSize()).effectiveGamma(finiteOrNull(result.effectiveGamma()))
+				.episodeCount(totalEpisodes)
+				.zeroSampleEpisodes(samples.stream().mapToInt(TradingEnvironment.SampleStats::zeroSampleEpisodes).sum())
+				.warmupIncompleteEpisodes(samples.stream().mapToInt(TradingEnvironment.SampleStats::warmupIncompleteEpisodes).sum())
+				.terminatedEpisodes(samples.stream().mapToInt(TradingEnvironment.SampleStats::terminatedEpisodes).sum())
+				.truncatedEpisodes(samples.stream().mapToInt(TradingEnvironment.SampleStats::truncatedEpisodes).sum())
+				.formalBars(totalFormalBars)
+				.trainingTrades(samples.stream().mapToInt(TradingEnvironment.SampleStats::trainingTrades).sum())
+				.zeroTradeEpisodes(samples.stream().mapToInt(TradingEnvironment.SampleStats::zeroTradeEpisodes).sum())
+				.avgEpisodeReward(totalEpisodes == 0 ? null : cumReward / totalEpisodes)
+				.avgRewardPerBar(totalFormalBars == 0 ? null : cumReward / totalFormalBars)
+				.avgEpisodeReturn(totalEpisodes == 0 ? null : samples.stream()
+						.mapToDouble(TradingEnvironment.SampleStats::episodeReturn).sum() / totalEpisodes)
+				.rewardStdDev(RLMetricsFactory.rewardStdDev(rewards, transitions == 0 ? 0 : cumReward / transitions))
+				.rewardMin(rewards.stream().min(Double::compare).orElse(null))
+				.rewardMax(rewards.stream().max(Double::compare).orElse(null))
+				.actionCounts(samples.stream().collect(HashMap::new, (m, s) -> s.actionCounts()
+						.forEach((k, v) -> m.merge(k, v, Integer::sum)), HashMap::putAll))
+				.explorationActionCounts(samples.stream().collect(HashMap::new, (m, s) -> s.explorationActionCounts()
+						.forEach((k, v) -> m.merge(k, v, Integer::sum)), HashMap::putAll))
+				.exploitationActionCounts(samples.stream().collect(HashMap::new, (m, s) -> s.exploitationActionCounts()
+						.forEach((k, v) -> m.merge(k, v, Integer::sum)), HashMap::putAll))
+				.featureMetrics(RLMetricsFactory.featureMetrics(envs.get(0).featureNames(), states))
+				.lossStdDev(finiteOrNull(result.lossStdDev())).lossMax(finiteOrNull(result.lossMax()))
+				.qMean(finiteOrNull(result.qMean())).targetQMean(finiteOrNull(result.targetQMean()))
+				.tdErrorMean(finiteOrNull(result.tdErrorMean())).gradNormMean(finiteOrNull(result.gradNormMean()))
+				.gradClippedRatio(finiteOrNull(result.gradClippedRatio()))
+				.trainingDurationMs(trainingDuration).evaluationDurationMs(evaluations.isEmpty() ? null : evaluationDuration)
+				.bufferActionCounts(RLMetricsFactory.actionNames(result.bufferActionCounts()))
+				.bufferContractCounts(bufferContracts)
+				.bufferTerminatedRatio(finiteOrNull(result.bufferTerminatedRatio()))
+				.contractMetrics(contractMetrics).testEvaluation(testEvaluation)
+				.effectiveHyperParams(Map.copyOf(hyperParams));
+		RLMetricsFactory.applyEvaluation(metricsBuilder, evaluation);
+		RLRoundMetrics metrics = metricsBuilder.build();
 		record.getMetrics().add(metrics);
 		record.setCurrentRound(round + 1);
-		log.info("RL 任务 {} 第 {} 轮完成：avgReward={} loss={} 评估={}",
-				record.displayName(), round + 1, metrics.getAvgReward(), metrics.getLoss(),
-				evalWinRate == null ? "跳过" : "胜率%.2f%%".formatted(evalWinRate * 100));
-		// 轮末持久化前对齐库中最新状态：吸收轮中调参（避免整记录覆写造成丢失更新），
-		// 人工停止（FINISHED 已落库）后不得把状态回写为 RUNNING；任务已被删除则本轮结算后安静退出
+		log.info("RL 任务 {} 第 {} 轮完成：avgReward={} loss={} 评估={}", record.displayName(), round + 1,
+				metrics.getAvgReward(), metrics.getLoss(), evaluation == null ? "跳过" : "胜率%.2f%%".formatted(evaluation.getWinRate() * 100));
 		try {
 			RLTrainingTaskRecord latestState = stateRefresher.get();
 			record.setHyperParams(latestState.getHyperParams());
+			record.setParameterChanges(latestState.getParameterChanges());
+			record.setAnalysisFeedback(latestState.getAnalysisFeedback());
 			if (latestState.getStatus() == RLTrainingStatus.FINISHED) {
 				record.setStatus(RLTrainingStatus.FINISHED);
 			}
@@ -313,15 +350,12 @@ public class RLTrainingRunner {
 			stopRequested = true;
 			log.info("RL 任务 {} 已被删除，第 {} 轮结算后退出", record.displayName(), round + 1);
 		}
-
-		// 连续空轮统计：trainedSteps=0 表示本轮无有效梯度更新（经验池样本不足或零采样），出现任一有效训练轮即清零
 		if (result.trainedSteps() == 0) {
 			consecutiveIdleRounds++;
 			log.warn("RL 任务 {} 第 {} 轮无有效梯度更新（连续 {} 轮）", record.displayName(), round + 1, consecutiveIdleRounds);
 		} else {
 			consecutiveIdleRounds = 0;
 		}
-		// 连续空轮达到上限判定为训练空转，快速失败；stopRequested 说明任务已被删除或人工停止，不覆写其状态
 		if (!stopRequested && consecutiveIdleRounds >= MAX_IDLE_ROUNDS) {
 			record.setStatus(RLTrainingStatus.FAILED);
 			record.setFailReason("连续 %d 轮无有效梯度更新，疑似策略未产生交易或奖励配置有误".formatted(MAX_IDLE_ROUNDS));
@@ -329,6 +363,10 @@ public class RLTrainingRunner {
 			log.error("RL 任务 {} 训练空转：{}", record.displayName(), record.getFailReason());
 			persistAndNotify();
 		}
+	}
+
+	private static Double finiteOrNull(double value) {
+		return Double.isFinite(value) ? value : null;
 	}
 
 	/**
@@ -339,31 +377,30 @@ public class RLTrainingRunner {
 		return episodesPerRound / envCount + (envIndex < episodesPerRound % envCount ? 1 : 0);
 	}
 
-	/**
-	 * 训练达标判定写入版本 metadata（§5.6 达标标准：胜率>50% 且 盈亏比>2 且 交易笔数>=100）。
-	 * 仅在最后一次评估三项同时达标时写入 acceptedBy；不达标或无评估指标则不写，版本保持"未达标"状态。
-	 * 盈亏比为 null 表示"无亏损"（见 profitFactor 语义注释）：分母为 0 数学上即 +∞，视为盈亏比达标。
-	 */
+	/** 保存完整版本基线；acceptedBy 仍只在最后评估达标时写入。 */
 	void writeAcceptedBy() {
-		record.getMetrics().stream()
-				.filter(m -> m.getEvalWinRate() != null)
-				.reduce((_, b) -> b)
+		record.getMetrics().stream().filter(m -> m.getEvalWinRate() != null).reduce((_, b) -> b)
 				.ifPresentOrElse(m -> {
-					if (!meetsAcceptanceCriteria(m)) {
-						log.info("RL 任务 {} 未达标（胜率={} 盈亏比={} 交易笔数={}），版本 v{} 不写入达标标记",
-								record.displayName(), m.getEvalWinRate(), m.getEvalProfitFactor(),
-								m.getEvalTrades(), record.getTargetVersion());
-						return;
-					}
 					try {
 						RLVersionMetadata verMeta = modelStore.findVersion(modelId, record.getTargetVersion()).orElseThrow();
-						verMeta.setAcceptedBy(new RLVersionMetadata.AcceptedBy(
-								m.getEvalWinRate(), acceptedByProfitFactor(m), m.getEvalTrades()));
+						verMeta.setFinalMetrics(m);
+						verMeta.setBestMetrics(record.getMetrics().stream().filter(x -> x.getEvalWinRate() != null)
+								.max((a, b) -> Double.compare(valueOrMin(a.getEvalReturn()), valueOrMin(b.getEvalReturn())))
+								.orElse(m));
+						verMeta.setTestEvaluation(m.getTestEvaluation());
+						if (meetsAcceptanceCriteria(m)) {
+							verMeta.setAcceptedBy(new RLVersionMetadata.AcceptedBy(
+									m.getEvalWinRate(), acceptedByProfitFactor(m), m.getEvalTrades()));
+						}
 						verMeta.save(modelStore.versionDir(modelId, record.getTargetVersion()));
 					} catch (Exception e) {
 						log.warn("写入版本评估指标失败: {}", e.getMessage());
 					}
 				}, () -> log.info("RL 任务 {} 无评估指标，版本 v{} 不写入达标标记", record.displayName(), record.getTargetVersion()));
+	}
+
+	private static double valueOrMin(Double value) {
+		return value == null ? -Double.MAX_VALUE : value;
 	}
 
 	/**

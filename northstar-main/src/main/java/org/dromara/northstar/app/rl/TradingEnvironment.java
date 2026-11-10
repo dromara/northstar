@@ -1,14 +1,18 @@
 package org.dromara.northstar.app.rl;
 
 import java.time.LocalDate;
+import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Random;
 
 import org.dromara.northstar.common.model.DealRecord;
 import org.dromara.northstar.common.model.core.Bar;
 import org.dromara.northstar.common.model.core.Contract;
-import org.dromara.northstar.gateway.IContract;
+import org.dromara.northstar.common.model.rl.RLEvaluationMetrics;
 import org.dromara.northstar.common.IDataSource;
+import org.dromara.northstar.gateway.IContract;
 import org.dromara.northstar.rl.agent.RLAgent;
 import org.dromara.northstar.rl.env.AdvanceResult;
 import org.dromara.northstar.rl.env.MarketReplay;
@@ -22,55 +26,54 @@ import org.dromara.northstar.strategy.rl.RLStrategy;
 import org.dromara.northstar.strategy.rl.TradeAction;
 
 import lombok.extern.slf4j.Slf4j;
+import xyz.redtorch.pb.CoreField.TradeField;
 
-/**
- * 交易环境：一个"单合约世界"，gym 语义（reset/step/done）天然属于单环境。
- *
- * 每个环境组合一对 MarketReplay × RLModuleSandbox，并绑定一个 RLAgent 实例
- * （DJL Predictor 非线程安全，串行采样下任意时刻只有一个环境活跃）。
- *
- * 事件驱动决策（SMDP）：决策不按固定 bar 频率触发，由策略的 shouldObserve() 定义
- * "何时需要重新观测"；transition 只记录在决策点，配 maxHoldingBars 超时强触发兜底。
- */
+/** 单合约训练环境，负责采样、评估以及分析所需的分布统计。 */
 @Slf4j
 public class TradingEnvironment {
 
-	/**
-	 * @param initBalance		每局初始资金
-	 * @param maxHoldingBars	决策点超时强触发（防死行情里永不触发导致数据饿死）
-	 * @param ruinThreshold		权益击穿阈值（相对初始资金的最大回撤比例，击穿为 terminated 真失败）
-	 * @param maxEpisodeDays	单局最长天数（采样预算；从 episode 起点所在交易日算起，覆盖该日起 maxEpisodeDays 个自然日内的 bar）
-	 * @param defaultVolume		默认开仓数量（沙箱模组默认下单量，正数，允许小数）
-	 */
 	public record RLEnvConfig(double initBalance, int maxHoldingBars, double ruinThreshold,
 			int maxEpisodeDays, double defaultVolume) {
 	}
 
-	/** 单轮采样统计（formalBars = 正式段回放 bar 数，用于 γ 自动量纲的时间常数） */
-	public record SampleStats(double cumulativeReward, int transitions, long totalDt, int episodes, int formalBars) {
+	public record SampleStats(double cumulativeReward, int transitions, long totalDt, int episodes, int formalBars,
+			int zeroSampleEpisodes, int warmupIncompleteEpisodes, int terminatedEpisodes, int truncatedEpisodes,
+			int trainingTrades, int zeroTradeEpisodes, double episodeReturn,
+			Map<String, Integer> actionCounts, Map<String, Integer> explorationActionCounts,
+			Map<String, Integer> exploitationActionCounts, List<Double> rewards, List<float[]> states,
+			RLEvaluationMetrics evaluation) {
+
+		public SampleStats(double cumulativeReward, int transitions, long totalDt, int episodes, int formalBars) {
+			this(cumulativeReward, transitions, totalDt, episodes, formalBars, 0, 0, 0, 0, 0, 0, 0,
+					Map.of(), Map.of(), Map.of(), List.of(), List.of(), null);
+		}
 	}
 
-	/** 验证时段评估产出（贪心策略） */
-	public record EvalOutcome(List<DealRecord> deals, double initBalance, double finalEquity) {
+	public record EvalOutcome(List<DealRecord> deals, double initBalance, double finalEquity,
+			RLEvaluationMetrics evaluation) {
+		public EvalOutcome(List<DealRecord> deals, double initBalance, double finalEquity) {
+			this(deals, initBalance, finalEquity, null);
+		}
+	}
+
+	private record ActionChoice(TradeAction action, boolean exploration) {
 	}
 
 	private final Contract contract;
 	private final MarketReplay replay;
-	private final List<Bar> bars;	// 时间升序全量数据（episode 按天切片的依据）
+	private final List<Bar> bars;
 	private final int trainStartIdx;
 	private final int validationStartIdx;
 	private final RLStrategy strategyTemplate;
 	private final RLAgent agent;
-	/** CUSTOM 预处理器：落盘 transition 前把原始观测变换到网络输入空间；null = identity/standardize（由 Python/推理侧处理） */
 	private final RLStatePreprocessor preprocessor;
 	private final int contractIdx;
 	private final String moduleNamePrefix;
 	private final IDataSource dataSource;
 	private final RLEnvConfig config;
 
-	public TradingEnvironment(IContract ic, List<Bar> ascendingBars,
-			int trainStartIdx, int validationStartIdx, RLStrategy strategyTemplate, RLAgent agent, int contractIdx,
-			String moduleNamePrefix, RLEnvConfig config) {
+	public TradingEnvironment(IContract ic, List<Bar> ascendingBars, int trainStartIdx, int validationStartIdx,
+			RLStrategy strategyTemplate, RLAgent agent, int contractIdx, String moduleNamePrefix, RLEnvConfig config) {
 		this.contract = ic.contract();
 		this.replay = new MarketReplay(ascendingBars);
 		this.bars = ascendingBars;
@@ -79,44 +82,55 @@ public class TradingEnvironment {
 		this.strategyTemplate = strategyTemplate;
 		this.agent = agent;
 		this.preprocessor = strategyTemplate.rlSpec().preprocessing() == PreprocessType.CUSTOM
-				? strategyTemplate.rlPreprocessor()
-				: null;
+				? strategyTemplate.rlPreprocessor() : null;
 		this.contractIdx = contractIdx;
 		this.moduleNamePrefix = moduleNamePrefix;
 		this.dataSource = ic.dataSource();
 		this.config = config;
 	}
 
-	/**
-	 * 采样一局或多局：起点在训练时段内随机，切片覆盖起点所在交易日起 maxEpisodeDays 个自然日内的 bar
-	 * （至训练段末尾截止；maxEpisodeDays 仅作单局上限保护，防配置失误时单局无限拉长），transition 汇入任务级 ExperienceStore。
-	 *
-	 * @param rng		随机源（seed 显式传入，同一 seed 可完全复现采样序列）
-	 * @param episodes	本环境的局数配额
-	 * @param epsilon	探索率（ε-greedy 在动作枚举层面由环境拦截，策略零 RL 簿记负担）
-	 * @param round		当前轮次（分片命名用）
-	 */
 	public SampleStats sample(Random rng, int episodes, double epsilon, int round, ExperienceStore store) {
 		double cumReward = 0;
 		int transitions = 0;
 		long totalDt = 0;
 		int formalBars = 0;
+		int zeroSampleEpisodes = 0;
+		int warmupIncompleteEpisodes = 0;
+		int terminatedEpisodes = 0;
+		int truncatedEpisodes = 0;
+		int trainingTrades = 0;
+		int zeroTradeEpisodes = 0;
+		double episodeReturn = 0;
+		Map<String, Integer> actions = new HashMap<>();
+		Map<String, Integer> exploration = new HashMap<>();
+		Map<String, Integer> exploitation = new HashMap<>();
+		List<Double> rewards = new ArrayList<>();
+		List<float[]> states = new ArrayList<>();
 		for (int ep = 0; ep < episodes; ep++) {
 			int startIdx = trainStartIdx + rng.nextInt(Math.max(1, validationStartIdx - trainStartIdx - 1));
-			int length = episodeLength(startIdx);
-			SampleStats stats = runEpisode(startIdx, length, epsilon, round, store, rng, false);
+			SampleStats stats = runEpisode(startIdx, episodeLength(startIdx), epsilon, round, store, rng, false);
 			cumReward += stats.cumulativeReward();
 			transitions += stats.transitions();
 			totalDt += stats.totalDt();
 			formalBars += stats.formalBars();
+			zeroSampleEpisodes += stats.zeroSampleEpisodes();
+			warmupIncompleteEpisodes += stats.warmupIncompleteEpisodes();
+			terminatedEpisodes += stats.terminatedEpisodes();
+			truncatedEpisodes += stats.truncatedEpisodes();
+			trainingTrades += stats.trainingTrades();
+			zeroTradeEpisodes += stats.zeroTradeEpisodes();
+			episodeReturn += stats.episodeReturn();
+			merge(actions, stats.actionCounts());
+			merge(exploration, stats.explorationActionCounts());
+			merge(exploitation, stats.exploitationActionCounts());
+			rewards.addAll(stats.rewards());
+			states.addAll(stats.states());
 		}
-		return new SampleStats(cumReward, transitions, totalDt, episodes, formalBars);
+		return new SampleStats(cumReward, transitions, totalDt, episodes, formalBars, zeroSampleEpisodes,
+				warmupIncompleteEpisodes, terminatedEpisodes, truncatedEpisodes, trainingTrades, zeroTradeEpisodes,
+				episodeReturn, actions, exploration, exploitation, rewards, states, null);
 	}
 
-	/**
-	 * 单局切片长度（bar 数）：起点所在交易日起 maxEpisodeDays 个自然日内的 bar，
-	 * 至训练段末尾（验证起点）截止；数据不足一天时至少 1 根。
-	 */
 	private int episodeLength(int startIdx) {
 		LocalDate deadline = bars.get(startIdx).actionDay().plusDays(config.maxEpisodeDays());
 		int end = startIdx;
@@ -126,27 +140,41 @@ public class TradingEnvironment {
 		return Math.max(1, end - startIdx);
 	}
 
-	/** 全数据平均每自然日 bar 数（γ 自动量纲零采样回退估算用） */
 	public double avgBarsPerDay() {
 		long days = bars.stream().map(Bar::actionDay).distinct().count();
 		return days == 0 ? 0 : (double) bars.size() / days;
 	}
 
-	/**
-	 * 验证评估：在同一验证时段跑贪心策略（训练随机、评估固定，轮间指标才严格可比）。
-	 * 模型未就绪（冷启动首轮）时返回 null。
-	 */
 	public EvalOutcome evaluate() {
+		return evaluateAt(validationStartIdx);
+	}
+
+	public EvalOutcome evaluateTest(String testStartDate) {
+		LocalDate date = LocalDate.parse(testStartDate);
+		int lo = 0;
+		int hi = bars.size();
+		while (lo < hi) {
+			int mid = (lo + hi) >>> 1;
+			if (bars.get(mid).actionDay().isBefore(date)) {
+				lo = mid + 1;
+			} else {
+				hi = mid;
+			}
+		}
+		return lo >= bars.size() ? null : evaluateAt(lo);
+	}
+
+	private EvalOutcome evaluateAt(int startIdx) {
 		if (!agent.isReady()) {
 			return null;
 		}
-		String moduleName = moduleNamePrefix + "-eval";
+		String moduleName = moduleNamePrefix + "-eval-" + startIdx;
 		RLModuleSandbox sandbox = RLModuleSandbox.create(moduleName, strategyTemplate, contract,
 				config.initBalance(), config.defaultVolume(), dataSource);
-		replay.locate(validationStartIdx, replay.size() - validationStartIdx);
-		runLoop(sandbox, validationStartIdx, moduleName, 0.0, 0, null, new Random(0), true);
-		return new EvalOutcome(sandbox.accountRepo().findDealRecords(moduleName),
-				config.initBalance(), sandbox.equity());
+		replay.locate(startIdx, replay.size() - startIdx);
+		SampleStats stats = runLoop(sandbox, startIdx, moduleName, 0.0, 0, null, new Random(0), true);
+		return new EvalOutcome(sandbox.accountRepo().findDealRecords(moduleName), config.initBalance,
+				sandbox.equity(), stats.evaluation());
 	}
 
 	private SampleStats runEpisode(int startIdx, int length, double epsilon, int round,
@@ -158,49 +186,34 @@ public class TradingEnvironment {
 		return runLoop(sandbox, startIdx, moduleName, epsilon, round, store, rng, greedy);
 	}
 
-	/**
-	 * 环境主循环（step 语义 = "执行动作，推进到下一个决策点"）：
-	 * <pre>
-	 * s = observe(); a = agent(s)（训练时 ε-greedy）; onAction(a) 下单
-	 * loop: 推进一根 bar（指标照常更新）→ 累积浮盈 → if shouldObserve() 或 强制触发点: break
-	 * s' = observe(); R = 区间累计收益 - 交易成本; 记录 transition (s, a, R, s', dt, terminated)
-	 * </pre>
-	 *
-	 * 指标预热不由固定 bar 数划段：episode 开局模组保持停用，行情照常驱动指标递推，
-	 * 每根 bar 后由策略的预热完成判定（isWarmupCompleted）自报——预热完成才启用模组开始采样。
-	 */
 	private SampleStats runLoop(RLModuleSandbox sandbox, int episodeStartIdx, String moduleName,
 			double epsilon, int round, ExperienceStore store, Random rng, boolean greedy) {
 		RLStrategy strategy = sandbox.strategy();
+		EpisodeAccumulator acc = new EpisodeAccumulator(greedy);
 		sandbox.setEnabled(false);
 		LocalDate episodeStartDay = bars.get(episodeStartIdx).actionDay();
-
 		float[] s = null;
 		TradeAction a = null;
 		double prevEquity = 0;
 		int decisionCursor = -1;
-		double cumReward = 0;
-		int transitions = 0;
-		long totalDt = 0;
-		int formalBars = 0;
-
 		AdvanceResult r;
 		while ((r = replay.advanceBar()) != AdvanceResult.EXHAUSTED) {
 			sandbox.feed(replay.currentBar());
+			acc.recordEquity(sandbox, replay.currentBar());
 			if (!sandbox.context().isEnabled()) {
-				// 预热完成判定把关：未完成前只喂数据（不产生观测、不允许下单、不记录经验）
 				if (!strategy.isWarmupCompleted(contract)) {
 					continue;
 				}
-				sandbox.setEnabled(true);	// 预热完成：正式启用模组，本 bar 起开始采样
+				sandbox.setEnabled(true);
 				log.info("RL episode 预热完成：模组[{}] 实际开始日={} 预热完成日={}（开局喂数{}根bar）",
-						moduleName, episodeStartDay, replay.currentBar().actionDay(),
-						replay.cursor() - episodeStartIdx + 1);
+						moduleName, episodeStartDay, replay.currentBar().actionDay(), replay.cursor() - episodeStartIdx + 1);
 			}
-			formalBars++;	// 启用后回放计数（γ 时间常数量纲用）
-			if (s == null) {	// 启用后首个 bar：建立初始观测与动作
+			acc.formalBars++;
+			if (s == null) {
 				s = strategy.observe(contract);
-				a = chooseAction(s, epsilon, rng, greedy);
+				ActionChoice choice = chooseAction(s, epsilon, rng, greedy);
+				a = choice.action();
+				acc.recordAction(choice);
 				strategy.onAction(a, contract);
 				prevEquity = sandbox.equity();
 				decisionCursor = replay.cursor();
@@ -215,25 +228,25 @@ public class TradingEnvironment {
 						sandbox.drainIntervalTrades(), dt, ruin ? EpisodeEnd.TERMINATED : EpisodeEnd.NONE);
 				double reward = strategy.reward(rewardCtx);
 				if (store != null) {
-					store.append(round, contractIdx, new Transition(
-							toNetworkSpace(s), a.ordinal(), (float) reward, toNetworkSpace(ns), dt, ruin));
+					store.append(round, contractIdx, new Transition(toNetworkSpace(s), a.ordinal(), (float) reward,
+							toNetworkSpace(ns), dt, ruin));
 				}
-				cumReward += reward;
-				transitions++;
-				totalDt += dt;
+				acc.recordTransition(s, reward, dt);
 				if (ruin) {
-					sandbox.forceClose();	// 风控触发：权益击穿为 terminated，回合提前结束
-					return new SampleStats(cumReward, transitions, totalDt, 1, formalBars);
+					sandbox.forceClose();
+					return acc.build(sandbox, config, contract, false, true, false);
 				}
 				s = ns;
-				a = chooseAction(s, epsilon, rng, greedy);
+				ActionChoice choice = chooseAction(s, epsilon, rng, greedy);
+				a = choice.action();
+				acc.recordAction(choice);
 				strategy.onAction(a, contract);
 				prevEquity = currEquity;
 				decisionCursor = replay.cursor();
 			}
 		}
-		// 回合边界：数据耗尽强制平仓并记录最后一条 transition（truncated 语义）
-		if (!sandbox.context().isEnabled()) {
+		boolean warmupIncomplete = !sandbox.context().isEnabled();
+		if (warmupIncomplete) {
 			log.warn("RL episode 预热未完成：模组[{}] 实际开始日={}，策略 isWarmupCompleted 恒为 false，本局零采样",
 					moduleName, episodeStartDay);
 		}
@@ -245,32 +258,34 @@ public class TradingEnvironment {
 			double reward = strategy.reward(new RLRewardContext(prevEquity, currEquity,
 					sandbox.drainIntervalTrades(), dt, EpisodeEnd.TRUNCATED));
 			if (store != null) {
-				store.append(round, contractIdx, new Transition(
-						toNetworkSpace(s), a.ordinal(), (float) reward, toNetworkSpace(ns), dt, false));
+				store.append(round, contractIdx, new Transition(toNetworkSpace(s), a.ordinal(), (float) reward,
+						toNetworkSpace(ns), dt, false));
 			}
-			cumReward += reward;
-			transitions++;
-			totalDt += dt;
+			acc.recordTransition(s, reward, dt);
 		}
-		return new SampleStats(cumReward, transitions, totalDt, 1, formalBars);
+		return acc.build(sandbox, config, contract, warmupIncomplete, false, !warmupIncomplete);
 	}
 
-	/** 模型状态维度（用于经验数据契约校验） */
 	public int stateDim() {
 		return strategyTemplate.rlSpec().stateDim();
 	}
 
-	/** 训练前关闭 Agent 句柄（规避 Windows 文件锁：训练产物先写临时文件再原子切换） */
+	public List<String> featureNames() {
+		return strategyTemplate.rlSpec().features().stream().map(f -> f.name()).toList();
+	}
+
+	public String unifiedSymbol() {
+		return contract.unifiedSymbol();
+	}
+
 	public void markAgentStale() {
 		agent.markStale();
 	}
 
-	/** 每轮训练完成后同步刷新权重（各 Agent 实例是同一份 model.pt 的只读副本） */
 	public void reloadAgent() {
 		agent.reload();
 	}
 
-	/** 关闭 Agent（任务结束时调用） */
 	public void closeQuietly() {
 		try {
 			agent.close();
@@ -279,22 +294,135 @@ public class TradingEnvironment {
 		}
 	}
 
-	/**
-	 * 落盘前的状态空间转换：CUSTOM 时由策略预处理器变换到网络输入空间（Python 对 custom 直通）；
-	 * identity/standardize 原样落盘（分别由 Python 冻结统计量 / 推理侧 Translator 处理）。
-	 * 原始观测本身保持不变，继续作为主循环与推理侧的输入。
-	 */
 	private float[] toNetworkSpace(float[] raw) {
-		return preprocessor != null ? preprocessor.apply(raw) : raw;
+		return preprocessor == null ? raw : preprocessor.apply(raw);
 	}
 
-	private TradeAction chooseAction(float[] state, double epsilon, Random rng, boolean greedy) {		TradeAction[] actions = TradeAction.values();
+	private ActionChoice chooseAction(float[] state, double epsilon, Random rng, boolean greedy) {
+		TradeAction[] actions = TradeAction.values();
 		if (greedy && agent.isReady()) {
-			return agent.act(state);
+			return new ActionChoice(agent.act(state), false);
 		}
 		if (!agent.isReady() || rng.nextDouble() < epsilon) {
-			return actions[rng.nextInt(actions.length)];	// 探索（含冷启动纯随机）
+			return new ActionChoice(actions[rng.nextInt(actions.length)], true);
 		}
-		return agent.act(state);	// 利用
+		return new ActionChoice(agent.act(state), false);
+	}
+
+	private static void merge(Map<String, Integer> target, Map<String, Integer> source) {
+		source.forEach((k, v) -> target.merge(k, v, Integer::sum));
+	}
+
+	private static class EpisodeAccumulator {
+		private final boolean evaluation;
+		private double cumulativeReward;
+		private int transitions;
+		private long totalDt;
+		private int formalBars;
+		private double peakEquity = Double.NEGATIVE_INFINITY;
+		private double maxDrawdown;
+		private String peakTime;
+		private String drawdownStart;
+		private String drawdownEnd;
+		private int exposedBars;
+		private final Map<String, Integer> actions = new HashMap<>();
+		private final Map<String, Integer> exploration = new HashMap<>();
+		private final Map<String, Integer> exploitation = new HashMap<>();
+		private final List<Double> rewards = new ArrayList<>();
+		private final List<float[]> states = new ArrayList<>();
+
+		private EpisodeAccumulator(boolean evaluation) {
+			this.evaluation = evaluation;
+		}
+
+		private void recordAction(ActionChoice choice) {
+			String name = choice.action().name();
+			actions.merge(name, 1, Integer::sum);
+			(choice.exploration() ? exploration : exploitation).merge(name, 1, Integer::sum);
+		}
+
+		private void recordTransition(float[] state, double reward, int dt) {
+			cumulativeReward += reward;
+			transitions++;
+			totalDt += dt;
+			rewards.add(reward);
+			states.add(state.clone());
+		}
+
+		private void recordEquity(RLModuleSandbox sandbox, Bar bar) {
+			if (!evaluation) {
+				return;
+			}
+			double equity = sandbox.equity();
+			String time = bar.actionDay() + "T" + bar.actionTime();
+			if (equity > peakEquity) {
+				peakEquity = equity;
+				peakTime = time;
+			}
+			if (peakEquity > 0) {
+				double drawdown = Math.max(0, (peakEquity - equity) / peakEquity * 100);
+				if (drawdown > maxDrawdown) {
+					maxDrawdown = drawdown;
+					drawdownStart = peakTime;
+					drawdownEnd = time;
+				}
+			}
+			if (sandbox.hasOpenPosition()) {
+				exposedBars++;
+			}
+		}
+
+		private SampleStats build(RLModuleSandbox sandbox, RLEnvConfig config, Contract contract,
+				boolean warmupIncomplete, boolean terminated, boolean truncated) {
+			int dealsCount = sandbox.accountRepo().findDealRecords(sandbox.moduleName()).size();
+			double episodeReturn = (sandbox.equity() / config.initBalance() - 1) * 100;
+			RLEvaluationMetrics eval = evaluation ? evaluation(sandbox, config, contract, dealsCount) : null;
+			return new SampleStats(cumulativeReward, transitions, totalDt, 1, formalBars,
+					transitions == 0 ? 1 : 0, warmupIncomplete ? 1 : 0, terminated ? 1 : 0, truncated ? 1 : 0,
+					dealsCount, dealsCount == 0 ? 1 : 0, episodeReturn, actions, exploration, exploitation,
+					rewards, states, eval);
+		}
+
+		private RLEvaluationMetrics evaluation(RLModuleSandbox sandbox, RLEnvConfig config, Contract contract,
+				int dealsCount) {
+			List<DealRecord> deals = sandbox.accountRepo().findDealRecords(sandbox.moduleName());
+			double grossProfit = deals.stream().mapToDouble(DealRecord::getDealProfit).filter(v -> v > 0).sum();
+			double grossLoss = deals.stream().mapToDouble(DealRecord::getDealProfit).filter(v -> v <= 0).sum();
+			double avgWin = deals.stream().mapToDouble(DealRecord::getDealProfit).filter(v -> v > 0).average().orElse(0);
+			double avgLoss = deals.stream().mapToDouble(DealRecord::getDealProfit).filter(v -> v <= 0).average().orElse(0);
+			double turnover = 0;
+			double holdingBars = 0;
+			int consecutiveLosses = 0;
+			int maxConsecutiveLosses = 0;
+			for (DealRecord deal : deals) {
+				consecutiveLosses = deal.getDealProfit() <= 0 ? consecutiveLosses + 1 : 0;
+				maxConsecutiveLosses = Math.max(maxConsecutiveLosses, consecutiveLosses);
+				try {
+					TradeField open = deal.convertOpenTrade();
+					TradeField close = deal.convertCloseTrade();
+					turnover += open.getPrice() * open.getVolume() * contract.multiplier();
+					holdingBars += Math.max(0, close.getTradeTimestamp() - open.getTradeTimestamp()) / 60000d;
+				} catch (RuntimeException ignored) {
+					// 历史或手工构造的成交记录缺少原始字段时，仅跳过持有期和成交额统计。
+				}
+			}
+			return RLEvaluationMetrics.builder()
+					.status(dealsCount == 0 ? "NO_TRADES" : grossLoss == 0 ? "NO_LOSSES" : "COMPLETED")
+					.trades(dealsCount)
+					.winRate(dealsCount == 0 ? 0 : (double) deals.stream().filter(d -> d.getDealProfit() > 0).count() / dealsCount)
+					.profitFactor(grossLoss == 0 ? null : avgWin / Math.abs(avgLoss))
+					.returnPct((sandbox.equity() / config.initBalance() - 1) * 100)
+					.profit(sandbox.equity() - config.initBalance())
+					.fee(deals.stream().mapToDouble(DealRecord::getTransactionFee).sum())
+					.maxDrawdownPct(maxDrawdown)
+					.drawdownStart(drawdownStart)
+					.drawdownEnd(drawdownEnd)
+					.avgWin(avgWin).avgLoss(avgLoss).grossProfit(grossProfit).grossLoss(grossLoss)
+					.turnover(turnover)
+					.exposurePct(formalBars == 0 ? 0 : exposedBars * 100d / formalBars)
+					.avgHoldingBars(dealsCount == 0 ? null : holdingBars / dealsCount)
+					.maxConsecutiveLosses(maxConsecutiveLosses)
+					.build();
+		}
 	}
 }

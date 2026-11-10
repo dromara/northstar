@@ -1,6 +1,7 @@
 package org.dromara.northstar.rl.training;
 
 import java.nio.file.Path;
+import java.util.Map;
 
 /**
  * 单轮离线训练执行器：唯一的跨语言边界。
@@ -29,6 +30,16 @@ public interface RLTrainExecutor {
 	 * @param trainedSteps	实际执行的梯度步数
 	 * @param bufferSize	训练后经验池大小
 	 */
-	record RLTrainResult(double loss, int trainedSteps, int bufferSize) {
+	record RLTrainResult(double loss, int trainedSteps, int bufferSize, int newSamples,
+			double effectiveGamma, double lossStdDev, double lossMax, double qMean, double targetQMean,
+			double tdErrorMean, double gradNormMean, double gradClippedRatio,
+			Map<String, Integer> bufferActionCounts, Map<String, Integer> bufferContractCounts,
+			double bufferTerminatedRatio) {
+
+		public RLTrainResult(double loss, int trainedSteps, int bufferSize) {
+			this(loss, trainedSteps, bufferSize, 0, Double.NaN, Double.NaN, Double.NaN,
+					Double.NaN, Double.NaN, Double.NaN, Double.NaN, Double.NaN,
+					Map.of(), Map.of(), Double.NaN);
+		}
 	}
 }

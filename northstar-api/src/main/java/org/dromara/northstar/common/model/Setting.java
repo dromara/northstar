@@ -68,4 +68,8 @@ public @interface Setting {
 	 * @return
 	 */
 	boolean required() default true;
+
+	double min() default -Double.MAX_VALUE;
+
+	double max() default Double.MAX_VALUE;
 }

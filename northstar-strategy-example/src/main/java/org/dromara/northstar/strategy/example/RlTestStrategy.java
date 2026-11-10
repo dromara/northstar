@@ -85,6 +85,11 @@ public class RlTestStrategy extends AbstractStrategy implements RLStrategy {
 	}
 
 	@Override
+	public String semanticVersion() {
+		return "1";
+	}
+
+	@Override
 	public RLModelSpec rlSpec() {
 		return new RLModelSpec(List.of(
 				new RLFeatureSpec("ret1", NormalizerType.RATIO, "单bar收益率"),

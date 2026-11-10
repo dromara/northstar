@@ -13,6 +13,7 @@ import java.util.Map;
 import java.util.function.Function;
 
 import org.dromara.northstar.common.constant.ChannelType;
+import org.dromara.northstar.common.model.rl.RLAnalysisFeedback;
 import org.dromara.northstar.common.model.rl.RLTrainingStatus;
 import org.dromara.northstar.common.model.rl.RLTrainingTaskDTO;
 import org.dromara.northstar.common.model.rl.RLTrainingTaskDetailVO;
@@ -597,6 +598,12 @@ class RLTrainingServiceTest {
 		RLTrainingTaskVO updated = service.updateParams(taskId, Map.of("gamma", 0.95));
 		assertEquals(0.95, updated.getHyperParams().get("gamma"));
 		assertEquals(0.001, updated.getHyperParams().get("lr"), "既有值保留");
+		var captor = org.mockito.ArgumentCaptor.forClass(RLTrainingTaskDO.class);
+		verify(repo, atLeastOnce()).save(captor.capture());
+		RLTrainingTaskRecord saved = captor.getValue().convertTo();
+		assertEquals(1, saved.getParameterChanges().size());
+		assertEquals(1, saved.getParameterChanges().get(0).getEffectiveRound());
+		assertEquals(0.95, saved.getParameterChanges().get(0).getNewValues().get("gamma"));
 
 		assertThrows(IllegalArgumentException.class,
 				() -> service.updateParams(taskId, Map.of("badKey", 1.0)));
@@ -632,6 +639,29 @@ class RLTrainingServiceTest {
 
 		assertThrows(IllegalArgumentException.class,
 				() -> service.updateParams(vo.getTaskId(), Map.of("lr", Double.NaN)), "NaN 为非法取值");
+	}
+
+	@Test
+	void updateParamsRejectsOutOfRangeValue() {
+		RLTrainingTaskVO vo = service.createTask(dto());
+		persistedAs(record(vo));
+		assertThrows(IllegalArgumentException.class,
+				() -> service.updateParams(vo.getTaskId(), Map.of("lr", 2.0)));
+	}
+
+	@Test
+	void addFeedbackPersistsSuggestionLifecycle() {
+		RLTrainingTaskVO vo = service.createTask(dto());
+		persistedAs(record(vo));
+		service.addFeedback(vo.getTaskId(), RLAnalysisFeedback.builder()
+				.suggestion("降低学习率并观察五轮").parameter("lr").suggestedValue(0.0001).build());
+
+		var captor = org.mockito.ArgumentCaptor.forClass(RLTrainingTaskDO.class);
+		verify(repo, atLeastOnce()).save(captor.capture());
+		RLAnalysisFeedback saved = captor.getValue().convertTo().getAnalysisFeedback().get(0);
+		assertNotNull(saved.getFeedbackId());
+		assertEquals("PENDING", saved.getDecision());
+		assertEquals("lr", saved.getParameter());
 	}
 
 	/* ---------- 暂停后继续（runner 重建分支） ---------- */

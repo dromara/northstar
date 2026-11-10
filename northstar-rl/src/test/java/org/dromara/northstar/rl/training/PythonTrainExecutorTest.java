@@ -40,6 +40,21 @@ class PythonTrainExecutorTest {
     }
 
     @Test
+    void parsesExtendedTrainingMetrics() {
+        PythonTrainExecutor.StdoutResult acc = new PythonTrainExecutor.StdoutResult();
+        PythonTrainExecutor.parseLine("TRAIN_METRICS={\"newSamples\":32,\"effectiveGamma\":0.99,"
+                + "\"qMean\":1.5,\"bufferActionCounts\":{\"1\":20},\"bufferContractCounts\":{\"0\":32},"
+                + "\"bufferTerminatedRatio\":0.25}", acc);
+
+        assertEquals(32, acc.details.newSamples);
+        assertEquals(0.99, acc.details.effectiveGamma);
+        assertEquals(1.5, acc.details.qMean);
+        assertEquals(20, acc.details.bufferActionCounts.get("1"));
+        assertEquals(32, acc.details.bufferContractCounts.get("0"));
+        assertEquals(0.25, acc.details.bufferTerminatedRatio);
+    }
+
+    @Test
     void ignoresUnrelatedTokensAndMalformedFragments() {
         PythonTrainExecutor.StdoutResult acc = new PythonTrainExecutor.StdoutResult();
         PythonTrainExecutor.parseLine("INFO start training", acc);

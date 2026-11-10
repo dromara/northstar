@@ -47,8 +47,8 @@ class DqnTrainer:
 
     # ---------------- 经验数据 ----------------
 
-    def add_experiences(self, states, actions, rewards, next_states, dts, terminated):
-        """追加一批转移样本（numpy 数组，states/next_states 形状 [N, state_dim]）。"""
+    def add_experiences(self, states, actions, rewards, next_states, dts, terminated, contract_idx=-1):
+        """追加一批转移样本及其来源合约。"""
         self.buffer.add(
             np.asarray(states, dtype=np.float32),
             np.asarray(actions, dtype=np.int64),
@@ -56,6 +56,7 @@ class DqnTrainer:
             np.asarray(next_states, dtype=np.float32),
             np.asarray(dts, dtype=np.float32),
             np.asarray(terminated, dtype=np.float32),
+            contract_idx=contract_idx,
         )
 
     @property
@@ -70,13 +71,26 @@ class DqnTrainer:
     # ---------------- 训练 ----------------
 
     def train_steps(self, n):
-        """执行 n 次梯度更新；样本不足时不训练。返回 (实际步数, 平均 loss)。"""
+        """执行 n 次梯度更新并保留本轮优化健康度统计。"""
+        self.last_metrics = {}
         if not self.ready:
             return 0, float("nan")
         losses = []
+        details = []
         for _ in range(n):
-            losses.append(self._optimize())
+            loss, detail = self._optimize()
+            losses.append(loss)
+            details.append(detail)
             self.total_steps += 1
+        self.last_metrics = {
+            "lossStdDev": float(np.std(losses)),
+            "lossMax": float(np.max(losses)),
+            "qMean": float(np.mean([d[0] for d in details])),
+            "targetQMean": float(np.mean([d[1] for d in details])),
+            "tdErrorMean": float(np.mean([d[2] for d in details])),
+            "gradNormMean": float(np.mean([d[3] for d in details])),
+            "gradClippedRatio": float(np.mean([d[3] > 100.0 for d in details])),
+        }
         return n, float(np.mean(losses))
 
     def _optimize(self):
@@ -108,14 +122,16 @@ class DqnTrainer:
         loss = torch.nn.functional.smooth_l1_loss(q_values, targets)
         self.optimizer.zero_grad()
         loss.backward()
-        torch.nn.utils.clip_grad_norm_(self.policy_net.parameters(), 100.0)
+        grad_norm = torch.nn.utils.clip_grad_norm_(self.policy_net.parameters(), 100.0)
         self.optimizer.step()
 
         # target network 软更新 (Polyak averaging)
         with torch.no_grad():
             for tp, pp in zip(self.target_net.parameters(), self.policy_net.parameters()):
                 tp.mul_(1.0 - self.tau).add_(self.tau * pp)
-        return float(loss.item())
+        detail = (float(q_values.mean().item()), float(targets.mean().item()),
+                  float((targets - q_values).abs().mean().item()), float(grad_norm.item()))
+        return float(loss.item()), detail
 
     # ---------------- 权重与导出 ----------------
 

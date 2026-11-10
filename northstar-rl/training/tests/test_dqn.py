@@ -47,6 +47,22 @@ class TestReplayBuffer:
         assert np.array_equal(buf2.dts, buf.dts)
         assert np.array_equal(buf2.states, buf.states)
 
+    def test_distribution_stats_and_contract_round_trip(self, tmp_path):
+        buf = ReplayBuffer(100, 2)
+        buf.add(np.zeros((3, 2)), np.array([0, 1, 1]), np.arange(3), np.zeros((3, 2)),
+                np.ones(3), np.array([0, 0, 1]), contract_idx=2)
+        buf.add(np.zeros((1, 2)), np.array([0]), np.array([0]), np.zeros((1, 2)),
+                np.ones(1), np.array([0]), contract_idx=3)
+        stats = buf.distribution_stats()
+        assert stats["actions"] == {"0": 2, "1": 2}
+        assert stats["contracts"] == {"2": 3, "3": 1}
+        assert stats["terminatedRatio"] == 0.25
+        f = tmp_path / "buffer.npz"
+        buf.save(f)
+        restored = ReplayBuffer(100, 2)
+        restored.load(f)
+        assert np.array_equal(restored.contract_idxs, buf.contract_idxs)
+
     def test_capacity_evicts_oldest(self):
         buf = ReplayBuffer(10, 2)
         buf.add(np.zeros((8, 2)), np.zeros(8), np.zeros(8), np.zeros((8, 2)), np.ones(8), np.zeros(8))

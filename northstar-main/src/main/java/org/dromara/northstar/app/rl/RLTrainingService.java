@@ -5,11 +5,15 @@ import java.io.UncheckedIOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
 import java.time.Duration;
 import java.time.LocalDate;
+import java.util.AbstractMap;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -24,8 +28,14 @@ import com.alibaba.fastjson2.JSON;
 
 import org.dromara.northstar.common.constant.ChannelType;
 import org.dromara.northstar.common.constant.DateTimeConstant;
+import org.dromara.northstar.common.constant.FieldType;
+import org.dromara.northstar.common.model.ComponentField;
 import org.dromara.northstar.common.model.core.Bar;
+import org.dromara.northstar.common.model.rl.RLAnalysisFeedback;
+import org.dromara.northstar.common.model.rl.RLDataSnapshot;
 import org.dromara.northstar.common.model.rl.RLModelVO;
+import org.dromara.northstar.common.model.rl.RLParameterChange;
+import org.dromara.northstar.common.model.rl.RLRobustnessMetrics;
 import org.dromara.northstar.common.model.rl.RLRoundMetrics;
 import org.dromara.northstar.common.model.rl.RLStrategyVO;
 import org.dromara.northstar.common.model.rl.RLTrainingStatus;
@@ -44,6 +54,7 @@ import org.dromara.northstar.rl.training.RLAlgorithms;
 import org.dromara.northstar.rl.training.RLTrainExecutor;
 import org.dromara.northstar.strategy.StrategicComponent;
 import org.dromara.northstar.strategy.rl.PreprocessType;
+import org.dromara.northstar.strategy.rl.RLAlgo;
 import org.dromara.northstar.strategy.rl.RLStrategy;
 import org.dromara.northstar.support.utils.EventEmitterHolder;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -179,6 +190,20 @@ public class RLTrainingService implements CommandLineRunner {
 		LocalDate validationStart = LocalDate.parse(dto.getValidationStartDate(), DateTimeConstant.D_FORMAT_FORMATTER);
 		Assert.isTrue(trainStart.isBefore(validationStart),
 				"训练/验证起始日必须严格递增");
+		if (dto.getTestStartDate() != null && !dto.getTestStartDate().isBlank()) {
+			LocalDate testStart = LocalDate.parse(dto.getTestStartDate(), DateTimeConstant.D_FORMAT_FORMATTER);
+			Assert.isTrue(validationStart.isBefore(testStart), "验证/独立测试起始日必须严格递增");
+		}
+		if (dto.getMaxAcceptableDrawdown() != null) {
+			Assert.isTrue(dto.getMaxAcceptableDrawdown() > 0 && dto.getMaxAcceptableDrawdown() <= 100,
+					"最大可接受回撤必须在 (0, 100] 之间");
+		}
+		if (dto.getMinEvalTrades() != null) {
+			Assert.isTrue(dto.getMinEvalTrades() > 0, "最低评估交易数必须为正数");
+		}
+		if (dto.getMaxFeeToProfitRatio() != null) {
+			Assert.isTrue(dto.getMaxFeeToProfitRatio() >= 0, "手续费占利润上限不能为负数");
+		}
 
 		RLStrategy strategy = findRLStrategy(dto.getStrategyClass());
 		if (!dto.getModelId().equals(strategy.modelName())) {
@@ -202,6 +227,8 @@ public class RLTrainingService implements CommandLineRunner {
 				hyperParams.put(k, v);
 			});
 		}
+		validateHyperParams(model.getAlgo(), hyperParams);
+		String taskId = UUID.randomUUID().toString();
 
 		// fork 新版本（双重校验 + 权重继承 / 显式降级）
 		// 采样种子限定在 [0, 2^32-1]：Python 端 numpy 播种只允许该范围，超出会直接报错
@@ -212,6 +239,8 @@ public class RLTrainingService implements CommandLineRunner {
 		training.setValidationStartDate(dto.getValidationStartDate());
 		training.setContracts(dto.getContracts());
 		training.setSeed(seed);
+		training.setSourceTaskId(taskId);
+		training.setStrategySemanticVersion(strategy.semanticVersion());
 		// 触发条件摘要：影响转移语义但不进 specHash，记入版本 metadata 供复盘
 		training.setTriggerSummary(String.format("策略=%s, 决策点超时强触发=%dbar, 权益击穿阈值=%s, 单局最长=%d天",
 				dto.getStrategyClass(), dto.getMaxHoldingBars(), dto.getRuinThreshold(), dto.getMaxEpisodeDays()));
@@ -220,7 +249,7 @@ public class RLTrainingService implements CommandLineRunner {
 				strategy, dto.getBaseVersion(), inheritWeights, hyperParams, training);
 
 		RLTrainingTaskRecord record = RLTrainingTaskRecord.builder()
-				.taskId(UUID.randomUUID().toString())
+				.taskId(taskId)
 				.strategyClass(dto.getStrategyClass())
 				.strategyName(strategy.name())
 				.modelId(dto.getModelId())
@@ -244,6 +273,16 @@ public class RLTrainingService implements CommandLineRunner {
 				.createdAt(System.currentTimeMillis())
 				.seed(seed)
 				.metrics(new ArrayList<>())
+				.testStartDate(dto.getTestStartDate())
+				.optimizationObjective(Objects.toString(dto.getOptimizationObjective(), "RETURN"))
+				.maxAcceptableDrawdown(dto.getMaxAcceptableDrawdown())
+				.minEvalTrades(dto.getMinEvalTrades())
+				.maxFeeToProfitRatio(dto.getMaxFeeToProfitRatio())
+				.experimentNote(dto.getExperimentNote())
+				.strategySemanticVersion(strategy.semanticVersion())
+				.dataSnapshots(new ArrayList<>())
+				.parameterChanges(new ArrayList<>())
+				.analysisFeedback(new ArrayList<>())
 				.build();
 		try {
 			// 创建只做参数校验与版本 fork，不加载数据、不启动训练；落库失败回收 fork 的版本
@@ -426,10 +465,18 @@ public class RLTrainingService implements CommandLineRunner {
 
 	public RLTrainingTaskDetailVO detail(String taskId) {
 		RLTrainingTaskRecord record = findRecord(taskId);
+		List<String> comparisonNotes = parentComparisonNotes(record);
 		return RLTrainingTaskDetailVO.builder()
 				.task(toVO(record))
 				.metrics(record.getMetrics())
 				.evalInterval(RLTrainingRunner.EVAL_INTERVAL)
+				.dataSnapshots(record.getDataSnapshots() == null ? List.of() : record.getDataSnapshots())
+				.parameterChanges(record.getParameterChanges() == null ? List.of() : record.getParameterChanges())
+				.analysisFeedback(record.getAnalysisFeedback() == null ? List.of() : record.getAnalysisFeedback())
+				.parentMetrics(parentMetrics(record))
+				.parentComparable(record.getBaseVersion() > 0 && comparisonNotes.isEmpty())
+				.parentComparisonNotes(comparisonNotes)
+				.robustness(robustness(record))
 				.build();
 	}
 
@@ -450,9 +497,59 @@ public class RLTrainingService implements CommandLineRunner {
 			}
 			merged.put(k, v);
 		});
+		validateHyperParams(model.getAlgo(), merged);
+		Map<String, Double> oldValues = new HashMap<>();
+		Map<String, Double> newValues = new HashMap<>();
+		params.forEach((key, value) -> {
+			if (!Objects.equals(record.getHyperParams().get(key), value)) {
+				oldValues.put(key, record.getHyperParams().get(key));
+				newValues.put(key, value);
+			}
+		});
+		if (!newValues.isEmpty()) {
+			if (record.getParameterChanges() == null) {
+				record.setParameterChanges(new ArrayList<>());
+			}
+			record.getParameterChanges().add(RLParameterChange.builder()
+					.effectiveRound(record.getCurrentRound() + 1).changedAt(System.currentTimeMillis())
+					.source("MANUAL").oldValues(oldValues).newValues(newValues).build());
+		}
 		record.setHyperParams(merged);
 		repo.save(RLTrainingTaskDO.convertFrom(record));
 		return toVO(record);
+	}
+
+	public synchronized RLTrainingTaskDetailVO addFeedback(String taskId, RLAnalysisFeedback feedback) {
+		Assert.hasText(feedback.getSuggestion(), "建议内容不能为空");
+		RLTrainingTaskRecord record = findRecord(taskId);
+		if (record.getAnalysisFeedback() == null) {
+			record.setAnalysisFeedback(new ArrayList<>());
+		}
+		feedback.setFeedbackId(UUID.randomUUID().toString());
+		feedback.setDecision("PENDING");
+		feedback.setCreatedAt(System.currentTimeMillis());
+		record.getAnalysisFeedback().add(feedback);
+		repo.save(RLTrainingTaskDO.convertFrom(record));
+		return detail(taskId);
+	}
+
+	public synchronized RLTrainingTaskDetailVO updateFeedback(String taskId, String feedbackId,
+			RLAnalysisFeedback feedback) {
+		RLTrainingTaskRecord record = findRecord(taskId);
+		RLAnalysisFeedback existing = record.getAnalysisFeedback() == null ? null : record.getAnalysisFeedback().stream()
+				.filter(f -> feedbackId.equals(f.getFeedbackId())).findFirst().orElse(null);
+		Assert.notNull(existing, "反馈记录不存在");
+		if (feedback.getDecision() != null) {
+			Assert.isTrue(Set.of("PENDING", "ACCEPTED", "REJECTED", "MODIFIED").contains(feedback.getDecision()),
+					"反馈决策非法");
+			existing.setDecision(feedback.getDecision());
+		}
+		existing.setActualValue(feedback.getActualValue());
+		existing.setEffectiveRound(feedback.getEffectiveRound());
+		existing.setOutcome(feedback.getOutcome());
+		existing.setEvaluatedAt(System.currentTimeMillis());
+		repo.save(RLTrainingTaskDO.convertFrom(record));
+		return detail(taskId);
 	}
 
 	public RLTrainingTaskVO pause(String taskId) {
@@ -673,10 +770,12 @@ public class RLTrainingService implements CommandLineRunner {
 		LocalDate validationStart = LocalDate.parse(record.getValidationStartDate(), DateTimeConstant.D_FORMAT_FORMATTER);
 
 		List<TradingEnvironment> envs = new ArrayList<>();
+		List<RLDataSnapshot> snapshots = new ArrayList<>();
 		int idx = 0;
 		for (String unifiedSymbol : record.getContracts()) {
 			IContract ic = mktCenter.getContract(ChannelType.PLAYBACK, unifiedSymbol);
 			List<Bar> bars = dataManager.load(record.getTaskId(), ic.contract());
+			snapshots.add(dataSnapshot(ic, bars));
 			int trainStartIdx = lowerBound(bars, trainStart);
 			int validationStartIdx = lowerBound(bars, validationStart);
 			if (validationStartIdx <= trainStartIdx || validationStartIdx >= bars.size()) {
@@ -694,8 +793,177 @@ public class RLTrainingService implements CommandLineRunner {
 							record.getMaxHoldingBars(), record.getRuinThreshold(), record.getMaxEpisodeDays(),
 							record.getDefaultVolume() > 0 ? record.getDefaultVolume() : 1)));
 		}
+		record.setDataSnapshots(snapshots);
+		RLVersionMetadata version = modelStore.findVersion(record.getModelId(), record.getTargetVersion()).orElseThrow();
+		version.getTraining().setDataSnapshotHash(snapshotHash(snapshots));
+		version.save(modelStore.versionDir(record.getModelId(), record.getTargetVersion()));
 		return new RLTrainingRunner(record, envs, modelStore, trainExecutor, trainLock,
 				() -> findRecord(record.getTaskId()), this::persistQuietly, this::notify);
+	}
+
+	private RLDataSnapshot dataSnapshot(IContract ic, List<Bar> bars) {
+		Set<Long> timestamps = new HashSet<>();
+		long duplicates = 0;
+		long invalid = 0;
+		MessageDigest digest = newDigest();
+		for (Bar bar : bars) {
+			if (!timestamps.add(bar.actionTimestamp())) {
+				duplicates++;
+			}
+			if (bar.actionDay() == null || bar.actionTime() == null
+					|| !Double.isFinite(bar.openPrice()) || !Double.isFinite(bar.highPrice())
+					|| !Double.isFinite(bar.lowPrice()) || !Double.isFinite(bar.closePrice())
+					|| !Double.isFinite(bar.volume()) || !Double.isFinite(bar.turnover())) {
+				invalid++;
+			}
+			digest.update(Long.toString(bar.actionTimestamp()).getBytes(java.nio.charset.StandardCharsets.UTF_8));
+			for (double value : List.of(bar.openPrice(), bar.highPrice(), bar.lowPrice(), bar.closePrice(),
+					bar.volume(), bar.turnover())) {
+				digest.update(Double.toString(value).getBytes(java.nio.charset.StandardCharsets.UTF_8));
+			}
+		}
+		return RLDataSnapshot.builder()
+				.contract(ic.contract().unifiedSymbol())
+				.interval(bars.isEmpty() || bars.get(0).interval() == null ? "M1" : bars.get(0).interval().name())
+				.source(ic.dataSource() == null ? "unknown" : ic.dataSource().getClass().getSimpleName())
+				.firstDay(bars.isEmpty() ? null : bars.get(0).actionDay().toString())
+				.lastDay(bars.isEmpty() ? null : bars.get(bars.size() - 1).actionDay().toString())
+				.barCount(bars.size()).duplicateTimestamps(duplicates).invalidBars(invalid)
+				.contentHash(java.util.HexFormat.of().formatHex(digest.digest())).build();
+	}
+
+	private static String snapshotHash(List<RLDataSnapshot> snapshots) {
+		MessageDigest digest = newDigest();
+		if (snapshots != null) {
+			snapshots.stream().sorted(Comparator.comparing(RLDataSnapshot::getContract))
+					.forEach(s -> digest.update((s.getContract() + ":" + s.getContentHash())
+							.getBytes(java.nio.charset.StandardCharsets.UTF_8)));
+		}
+		return java.util.HexFormat.of().formatHex(digest.digest());
+	}
+
+	private static MessageDigest newDigest() {
+		try {
+			return MessageDigest.getInstance("SHA-256");
+		} catch (NoSuchAlgorithmException e) {
+			throw new IllegalStateException(e);
+		}
+	}
+
+	private static void validateHyperParams(RLAlgo algo, Map<String, Double> params) {
+		for (ComponentField field : RLAlgorithms.hyperParamsOf(algo).getMetaInfo()) {
+			Double value = params.get(field.getName());
+			if (value == null || !Double.isFinite(value)) {
+				throw new IllegalArgumentException("超参数 " + field.getName() + " 取值非法（须为有限数值）: " + value);
+			}
+			if (value < field.getMin() || value > field.getMax()) {
+				throw new IllegalArgumentException("超参数 %s 超出合法范围 [%s, %s]: %s"
+						.formatted(field.getName(), field.getMin(), field.getMax(), value));
+			}
+			if (field.getType() == FieldType.INTEGER && value != Math.rint(value)) {
+				throw new IllegalArgumentException("超参数 " + field.getName() + " 必须为整数");
+			}
+		}
+		if (params.get("epsilonStart") < params.get("epsilonEnd")) {
+			throw new IllegalArgumentException("起始探索率不能低于最低探索率");
+		}
+		if (params.get("minBuffer") > params.get("bufferCapacity")) {
+			throw new IllegalArgumentException("最小训练样本不能超过经验池容量");
+		}
+		if (params.get("batchSize") > params.get("bufferCapacity")) {
+			throw new IllegalArgumentException("批次大小不能超过经验池容量");
+		}
+	}
+
+	private RLRoundMetrics parentMetrics(RLTrainingTaskRecord record) {
+		if (record.getBaseVersion() <= 0) {
+			return null;
+		}
+		return modelStore.findVersion(record.getModelId(), record.getBaseVersion())
+				.map(RLVersionMetadata::getFinalMetrics).orElse(null);
+	}
+
+	private List<String> parentComparisonNotes(RLTrainingTaskRecord record) {
+		if (record.getBaseVersion() <= 0) {
+			return List.of();
+		}
+		var parent = modelStore.findVersion(record.getModelId(), record.getBaseVersion()).orElse(null);
+		var current = modelStore.findVersion(record.getModelId(), record.getTargetVersion()).orElse(null);
+		if (parent == null || current == null) {
+			return List.of("父版本或当前版本 metadata 不存在");
+		}
+		List<String> notes = new ArrayList<>();
+		if (!Objects.equals(parent.getTraining().getTrainStartDate(), record.getTrainStartDate())
+				|| !Objects.equals(parent.getTraining().getValidationStartDate(), record.getValidationStartDate())) {
+			notes.add("训练或验证时段不同");
+		}
+		if (!Objects.equals(parent.getTraining().getContracts(), record.getContracts())) {
+			notes.add("合约集合不同");
+		}
+		if (!Objects.equals(parent.getTraining().getStrategySemanticVersion(), record.getStrategySemanticVersion())) {
+			notes.add("策略语义版本不同");
+		}
+		String parentHash = parent.getTraining().getDataSnapshotHash();
+		String currentHash = current.getTraining().getDataSnapshotHash();
+		if (parentHash == null || currentHash == null) {
+			notes.add("缺少父版本或当前版本的数据快照指纹");
+		} else if (!parentHash.equals(currentHash)) {
+			notes.add("实际行情数据快照不同");
+		}
+		return notes;
+	}
+
+	private RLRobustnessMetrics robustness(RLTrainingTaskRecord current) {
+		String currentHash = snapshotHash(current.getDataSnapshots());
+		List<RLTrainingTaskRecord> peers = allRecords().stream()
+				.filter(r -> r.getModelId().equals(current.getModelId()))
+				.filter(r -> Objects.equals(r.getOptimizationObjective(), current.getOptimizationObjective()))
+				.filter(r -> Objects.equals(r.getHyperParams(), current.getHyperParams()))
+				.filter(r -> Objects.equals(r.getTrainStartDate(), current.getTrainStartDate()))
+				.filter(r -> Objects.equals(r.getValidationStartDate(), current.getValidationStartDate()))
+				.filter(r -> Objects.equals(r.getContracts(), current.getContracts()))
+				.filter(r -> Objects.equals(r.getTotalRounds(), current.getTotalRounds()))
+				.filter(r -> snapshotHash(r.getDataSnapshots()).equals(currentHash))
+				.map(r -> new AbstractMap.SimpleEntry<>(r, lastEvaluation(r)))
+				.filter(e -> e.getValue() != null)
+				.map(e -> {
+					RLTrainingTaskRecord r = e.getKey();
+					r.setMetrics(List.of(e.getValue()));
+					return r;
+				}).toList();
+		List<Double> returns = peers.stream().map(r -> r.getMetrics().get(0).getEvalReturn())
+				.filter(Objects::nonNull).toList();
+		double mean = returns.stream().mapToDouble(Double::doubleValue).average().orElse(0);
+		return RLRobustnessMetrics.builder()
+				.sampleSize(returns.size())
+				.taskIds(peers.stream().map(RLTrainingTaskRecord::getTaskId).toList())
+				.returnMean(returns.isEmpty() ? null : mean)
+				.returnStdDev(returns.isEmpty() ? null : Math.sqrt(returns.stream()
+						.mapToDouble(v -> (v - mean) * (v - mean)).average().orElse(0)))
+				.returnMin(returns.stream().min(Double::compare).orElse(null))
+				.returnMax(returns.stream().max(Double::compare).orElse(null))
+				.maxDrawdownMean(peers.stream().map(r -> r.getMetrics().get(0).getEvalMaxDrawdown())
+						.filter(Objects::nonNull).mapToDouble(Double::doubleValue).average().orElse(0))
+				.independentTestCount((int) peers.stream()
+						.filter(r -> r.getMetrics().get(0).getTestEvaluation() != null).count())
+				.note(returns.size() < 2 ? "至少需要两个同配置、不同随机种子的完成任务才能评估稳健性"
+						: "同配置多任务结果已汇总；样本越少，结论置信度越低")
+				.build();
+	}
+
+	private static RLRoundMetrics lastEvaluation(RLTrainingTaskRecord record) {
+		return record.getMetrics() == null ? null : record.getMetrics().stream()
+				.filter(m -> m.getEvalWinRate() != null).reduce((_, b) -> b).orElse(null);
+	}
+
+	private List<RLTrainingTaskRecord> allRecords() {
+		Iterable<RLTrainingTaskDO> rows = repo.findAll();
+		if (rows == null) {
+			return List.of();
+		}
+		List<RLTrainingTaskRecord> result = new ArrayList<>();
+		rows.forEach(row -> result.add(row.convertTo()));
+		return result;
 	}
 
 	private static int lowerBound(List<Bar> bars, LocalDate date) {
@@ -790,6 +1058,13 @@ public class RLTrainingService implements CommandLineRunner {
 				.latestLoss(latest == null || latest.getLoss() == null || Double.isNaN(latest.getLoss())
 						? null : latest.getLoss())
 				.failReason(r.getFailReason())
+				.testStartDate(r.getTestStartDate())
+				.optimizationObjective(r.getOptimizationObjective())
+				.maxAcceptableDrawdown(r.getMaxAcceptableDrawdown())
+				.minEvalTrades(r.getMinEvalTrades())
+				.maxFeeToProfitRatio(r.getMaxFeeToProfitRatio())
+				.experimentNote(r.getExperimentNote())
+				.strategySemanticVersion(r.getStrategySemanticVersion())
 				.build();
 	}
 

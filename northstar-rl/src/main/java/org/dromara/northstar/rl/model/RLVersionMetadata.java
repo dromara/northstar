@@ -12,6 +12,9 @@ import java.nio.file.StandardCopyOption;
 import java.util.List;
 import java.util.Map;
 
+import org.dromara.northstar.common.model.rl.RLEvaluationMetrics;
+import org.dromara.northstar.common.model.rl.RLRoundMetrics;
+
 import ai.djl.util.JsonUtils;
 
 /**
@@ -51,6 +54,12 @@ public class RLVersionMetadata {
 	/** 达标判定结果（验证时段回测指标），由评估器写入 */
 	@SerializedName("accepted_by")
 	private AcceptedBy acceptedBy;
+	@SerializedName("final_metrics")
+	private RLRoundMetrics finalMetrics;
+	@SerializedName("best_metrics")
+	private RLRoundMetrics bestMetrics;
+	@SerializedName("test_evaluation")
+	private RLEvaluationMetrics testEvaluation;
 
 	public static class TrainingInfo {
 		@SerializedName("rounds")
@@ -69,6 +78,12 @@ public class RLVersionMetadata {
 		/** 决策点触发条件摘要（触发条件属策略语义，不进 specHash，但需记录保证可复盘） */
 		@SerializedName("trigger_summary")
 		private String triggerSummary;
+		@SerializedName("source_task_id")
+		private String sourceTaskId;
+		@SerializedName("strategy_semantic_version")
+		private String strategySemanticVersion;
+		@SerializedName("data_snapshot_hash")
+		private String dataSnapshotHash;
 
 		public int getRounds() {
 			return rounds;
@@ -124,6 +139,30 @@ public class RLVersionMetadata {
 
 		public void setTriggerSummary(String triggerSummary) {
 			this.triggerSummary = triggerSummary;
+		}
+
+		public String getSourceTaskId() {
+			return sourceTaskId;
+		}
+
+		public void setSourceTaskId(String sourceTaskId) {
+			this.sourceTaskId = sourceTaskId;
+		}
+
+		public String getStrategySemanticVersion() {
+			return strategySemanticVersion;
+		}
+
+		public void setStrategySemanticVersion(String strategySemanticVersion) {
+			this.strategySemanticVersion = strategySemanticVersion;
+		}
+
+		public String getDataSnapshotHash() {
+			return dataSnapshotHash;
+		}
+
+		public void setDataSnapshotHash(String dataSnapshotHash) {
+			this.dataSnapshotHash = dataSnapshotHash;
 		}
 	}
 
@@ -248,5 +287,29 @@ public class RLVersionMetadata {
 
 	public void setAcceptedBy(AcceptedBy acceptedBy) {
 		this.acceptedBy = acceptedBy;
+	}
+
+	public RLRoundMetrics getFinalMetrics() {
+		return finalMetrics;
+	}
+
+	public void setFinalMetrics(RLRoundMetrics finalMetrics) {
+		this.finalMetrics = finalMetrics;
+	}
+
+	public RLRoundMetrics getBestMetrics() {
+		return bestMetrics;
+	}
+
+	public void setBestMetrics(RLRoundMetrics bestMetrics) {
+		this.bestMetrics = bestMetrics;
+	}
+
+	public RLEvaluationMetrics getTestEvaluation() {
+		return testEvaluation;
+	}
+
+	public void setTestEvaluation(RLEvaluationMetrics testEvaluation) {
+		this.testEvaluation = testEvaluation;
 	}
 }

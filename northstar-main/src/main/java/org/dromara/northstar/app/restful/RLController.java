@@ -4,6 +4,7 @@ import java.util.List;
 import java.util.Map;
 
 import org.dromara.northstar.app.rl.RLTrainingService;
+import org.dromara.northstar.common.model.rl.RLAnalysisFeedback;
 import org.dromara.northstar.common.model.rl.RLModelVO;
 import org.dromara.northstar.common.model.rl.RLStrategyVO;
 import org.dromara.northstar.common.model.rl.RLTrainingTaskDTO;
@@ -94,6 +95,18 @@ public class RLController {
 	@GetMapping("training/{taskId}/stop")
 	public RLTrainingTaskVO stop(@PathVariable String taskId) {
 		return service.stop(taskId);
+	}
+
+	@PostMapping("training/{taskId}/feedback")
+	public RLTrainingTaskDetailVO addFeedback(@PathVariable String taskId,
+			@RequestBody RLAnalysisFeedback feedback) {
+		return service.addFeedback(taskId, feedback);
+	}
+
+	@PutMapping("training/{taskId}/feedback/{feedbackId}")
+	public RLTrainingTaskDetailVO updateFeedback(@PathVariable String taskId, @PathVariable String feedbackId,
+			@RequestBody RLAnalysisFeedback feedback) {
+		return service.updateFeedback(taskId, feedbackId, feedback);
 	}
 
 	/** 删除任务（运行中/已暂停需先停止；加载中任务协作式取消；未开始训练的任务会同时回收版本与数据文件） */

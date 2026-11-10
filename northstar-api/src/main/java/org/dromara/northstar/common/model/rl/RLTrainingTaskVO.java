@@ -59,4 +59,11 @@ public class RLTrainingTaskVO {
 	private Double latestLoss;
 	/** 失败原因（status=FAILED 时有值） */
 	private String failReason;
+	private String testStartDate;
+	private String optimizationObjective;
+	private Double maxAcceptableDrawdown;
+	private Integer minEvalTrades;
+	private Double maxFeeToProfitRatio;
+	private String experimentNote;
+	private String strategySemanticVersion;
 }

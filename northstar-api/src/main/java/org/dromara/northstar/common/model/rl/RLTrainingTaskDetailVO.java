@@ -20,4 +20,11 @@ public class RLTrainingTaskDetailVO {
 	private List<RLRoundMetrics> metrics;
 	/** 验证集评估间隔（每 N 轮评估一次，含末轮） */
 	private Integer evalInterval;
+	private List<RLDataSnapshot> dataSnapshots;
+	private List<RLParameterChange> parameterChanges;
+	private List<RLAnalysisFeedback> analysisFeedback;
+	private RLRoundMetrics parentMetrics;
+	private Boolean parentComparable;
+	private List<String> parentComparisonNotes;
+	private RLRobustnessMetrics robustness;
 }

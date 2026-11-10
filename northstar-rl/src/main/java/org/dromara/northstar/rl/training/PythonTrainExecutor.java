@@ -6,8 +6,10 @@ import java.io.InputStreamReader;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.Map;
 import java.util.concurrent.TimeUnit;
 
+import ai.djl.util.JsonUtils;
 import lombok.extern.slf4j.Slf4j;
 
 /**
@@ -84,14 +86,43 @@ public class PythonTrainExecutor implements RLTrainExecutor {
 		if (exit != 0) {
 			throw new IllegalStateException("Python 训练失败，退出码 " + exit + "，stderr: " + stderrBuf);
 		}
-		return new RLTrainResult(acc.loss, acc.trainedSteps, acc.bufferSize);
+		TrainDetails d = acc.details;
+		return new RLTrainResult(acc.loss, acc.trainedSteps, acc.bufferSize,
+				value(d.newSamples, 0), value(d.effectiveGamma), value(d.lossStdDev), value(d.lossMax),
+				value(d.qMean), value(d.targetQMean), value(d.tdErrorMean), value(d.gradNormMean),
+				value(d.gradClippedRatio), d.bufferActionCounts == null ? Map.of() : d.bufferActionCounts,
+				d.bufferContractCounts == null ? Map.of() : d.bufferContractCounts, value(d.bufferTerminatedRatio));
 	}
 
-	/** stdout 结构化输出（LOSS/TRAINED_STEPS/BUFFER_SIZE）的累积解析结果 */
+	private static double value(Double value) {
+		return value == null ? Double.NaN : value;
+	}
+
+	private static int value(Integer value, int defaultValue) {
+		return value == null ? defaultValue : value;
+	}
+
+	static class TrainDetails {
+		Integer newSamples;
+		Double effectiveGamma;
+		Double lossStdDev;
+		Double lossMax;
+		Double qMean;
+		Double targetQMean;
+		Double tdErrorMean;
+		Double gradNormMean;
+		Double gradClippedRatio;
+		Map<String, Integer> bufferActionCounts;
+		Map<String, Integer> bufferContractCounts;
+		Double bufferTerminatedRatio;
+	}
+
+	/** stdout 结构化输出的累积解析结果 */
 	static class StdoutResult {
 		double loss = Double.NaN;
 		int trainedSteps;
 		int bufferSize;
+		TrainDetails details = new TrainDetails();
 	}
 
 	/**
@@ -108,6 +139,7 @@ public class PythonTrainExecutor implements RLTrainExecutor {
 				case "LOSS" -> acc.loss = "nan".equalsIgnoreCase(kv[1]) ? Double.NaN : Double.parseDouble(kv[1]);
 				case "TRAINED_STEPS" -> acc.trainedSteps = Integer.parseInt(kv[1]);
 				case "BUFFER_SIZE" -> acc.bufferSize = Integer.parseInt(kv[1]);
+				case "TRAIN_METRICS" -> acc.details = JsonUtils.GSON.fromJson(kv[1], TrainDetails.class);
 				default -> { }
 			}
 		}

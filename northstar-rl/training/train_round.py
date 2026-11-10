@@ -93,8 +93,9 @@ def train_dqn(model_meta, version_dir, ver_meta, grad_steps, lr_override, seed, 
     new_samples = 0
     for shard in new_shards:
         batch = load_shard(shard, state_dim)
+        contract_idx = int(shard.stem.rsplit("-c", 1)[1])
         if batch is not None:
-            new_batches.append(batch)
+            new_batches.append((batch, contract_idx))
             new_samples += len(batch[0])
         ingested.add(shard.name)
 
@@ -104,7 +105,7 @@ def train_dqn(model_meta, version_dir, ver_meta, grad_steps, lr_override, seed, 
     pp = ver_meta.setdefault("preprocessing", {"type": "identity"})
     standardizing = pp.get("type") == "standardize"
     if standardizing and not pp.get("mean"):
-        all_states = [b[0] for b in new_batches]
+        all_states = [batch[0] for batch, _ in new_batches]
         if len(trainer.buffer) > 0:
             all_states.insert(0, trainer.buffer.states)
         if all_states:
@@ -121,10 +122,10 @@ def train_dqn(model_meta, version_dir, ver_meta, grad_steps, lr_override, seed, 
     if standardizing and pp.get("mean"):
         mean = np.asarray(pp["mean"], dtype=np.float32)
         std = np.asarray(pp["std"], dtype=np.float32)
-        new_batches = [((b[0] - mean) / std, b[1], b[2], (b[3] - mean) / std, b[4], b[5])
-                       for b in new_batches]
-    for batch in new_batches:
-        trainer.add_experiences(*batch)
+        new_batches = [(((b[0] - mean) / std, b[1], b[2], (b[3] - mean) / std, b[4], b[5]), contract_idx)
+                       for b, contract_idx in new_batches]
+    for batch, contract_idx in new_batches:
+        trainer.add_experiences(*batch, contract_idx=contract_idx)
 
     # 离线训练 -> 保存状态 -> 导出推理模型
     # （checkpoint.pt/model.pt/buffer.npz/ingested.json/metadata.json 均先写临时文件再原子替换，
@@ -143,6 +144,16 @@ def train_dqn(model_meta, version_dir, ver_meta, grad_steps, lr_override, seed, 
 
     print(f"NEW_SAMPLES={new_samples} TRAINED_STEPS={steps} "
           f"BUFFER_SIZE={trainer.buffer_size} LOSS={avg_loss:.6f} GAMMA={trainer.gamma:.8f}")
+    distribution = trainer.buffer.distribution_stats()
+    details = {
+        "newSamples": new_samples,
+        "effectiveGamma": trainer.gamma,
+        "bufferActionCounts": distribution["actions"],
+        "bufferContractCounts": distribution["contracts"],
+        "bufferTerminatedRatio": distribution["terminatedRatio"],
+        **trainer.last_metrics,
+    }
+    print("TRAIN_METRICS=" + json.dumps(details, separators=(",", ":")))
 
 
 def main():
