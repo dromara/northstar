@@ -1,0 +1,1 @@
+function o(n){if(!Number.isFinite(n))return 0;const t=n.toString();if(t.includes("e")){const[e="0",r="0"]=t.split("e"),s=(e.split(".")[1]||"").length;return Math.max(0,s-parseInt(r,10))}const i=t.indexOf(".");return i<0?0:t.length-i-1}function c(n,t){return n==="INTEGER"?0:Math.min(10,Math.max(4,o(t??0)))}export{c as h};
