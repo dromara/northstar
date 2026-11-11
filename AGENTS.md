@@ -89,7 +89,7 @@ northstar/
 | `northstar-monitor-next/vite.config.ts` | 开发服务器、`/northstar` 代理与构建输出 |
 | `northstar-monitor-next/pnpm-workspace.yaml` | pnpm 10+ 的构建许可、提升安装和依赖规则 |
 | `northstar-monitor-next/AGENTS.md` | 更详细的前端目录、组件、状态、样式和 E2E 约定；其中版本号等事实以当前源码清单为准 |
-| `northstar-rl/README.md`、`northstar-rl/DESIGN.md` | RL 模型目录、版本血缘、训练/推理契约 |
+| `northstar-rl/README.md`、`northstar-rl/DESIGN.md`、`northstar-rl/AI_ANALYSIS.md` | RL 模型目录、版本血缘、训练/推理契约，以及 AI 分析报告与指标问答的分离式设计 |
 | `northstar-rl/training/requirements.txt` | Python 训练与测试依赖：torch、gymnasium、numpy、pytest |
 | `northstar-copilot/README.md` | 大模型平台配置、工具调用与测试示例 |
 | `northstar-doc/package.json` | VitePress 开发、构建、预览脚本 |

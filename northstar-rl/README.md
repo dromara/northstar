@@ -1,6 +1,6 @@
 # northstar-rl：强化学习模块（DJL/PyTorch 推理 + Python 离线训练）
 
-Northstar Pro 的强化学习模块。完整设计见 [DESIGN.md](DESIGN.md)（模型定义、训练架构、可观测性、版本血缘、前端交互）。
+Northstar Pro 的强化学习模块。完整设计见 [DESIGN.md](DESIGN.md)（模型定义、训练架构、可观测性、版本血缘、前端交互）；训练结果 AI 分析与独立指标问答见 [AI_ANALYSIS.md](AI_ANALYSIS.md)。
 采用**采样-训练分离**架构：Java 负责推理/采样/流程编排，Python 负责纯训练（无状态单轮子进程），
 两侧通过**模型目录**（metadata.json + checkpoint.pt + model.pt + rounds/ 经验分片）解耦。
 
