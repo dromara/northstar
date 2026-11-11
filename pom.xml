@@ -63,6 +63,11 @@
       </dependency>
       <dependency>
         <groupId>org.dromara.northstar.pro</groupId>
+        <artifactId>northstar-copilot</artifactId>
+        <version>${northstar-version}</version>
+      </dependency>
+      <dependency>
+        <groupId>org.dromara.northstar.pro</groupId>
         <artifactId>northstar-strategy-example</artifactId>
         <version>${northstar-version}</version>
       </dependency>

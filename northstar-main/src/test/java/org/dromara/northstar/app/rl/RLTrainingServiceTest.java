@@ -13,7 +13,9 @@ import java.util.Map;
 import java.util.function.Function;
 
 import org.dromara.northstar.common.constant.ChannelType;
+import org.dromara.northstar.common.model.rl.RLAIAnalysisReport;
 import org.dromara.northstar.common.model.rl.RLAnalysisFeedback;
+import org.dromara.northstar.common.model.rl.RLAnalysisMessage;
 import org.dromara.northstar.common.model.rl.RLTrainingStatus;
 import org.dromara.northstar.common.model.rl.RLTrainingTaskDTO;
 import org.dromara.northstar.common.model.rl.RLTrainingTaskDetailVO;
@@ -211,6 +213,27 @@ class RLTrainingServiceTest {
 		RLTrainingTaskDetailVO detail = service.detail(vo.getTaskId());
 		assertEquals(RLTrainingRunner.EVAL_INTERVAL, detail.getEvalInterval(), "详情应暴露验证集评估间隔");
 		assertTrue(detail.getMetrics().isEmpty(), "新建任务无训练指标");
+	}
+
+	@Test
+	void detailMarksHistoricalReportStaleAndReturnsMessages() {
+		RLTrainingTaskVO vo = service.createTask(dto());
+		RLTrainingTaskRecord stored = record(vo);
+		stored.setMetrics(new ArrayList<>(List.of(
+				org.dromara.northstar.common.model.rl.RLRoundMetrics.builder().round(1).build(),
+				org.dromara.northstar.common.model.rl.RLRoundMetrics.builder().round(2).build())));
+		RLAIAnalysisReport report = RLAIAnalysisReport.builder().analysisId("analysis-1").basedOnRound(1).build();
+		stored.setAiAnalysis(report);
+		stored.setAnalysisHistory(new ArrayList<>(List.of(report)));
+		stored.setAnalysisMessages(new ArrayList<>(List.of(RLAnalysisMessage.builder()
+				.messageId("message-1").role("USER").content("question").build())));
+		persistedAs(stored);
+
+		RLTrainingTaskDetailVO detail = service.detail(vo.getTaskId());
+
+		assertTrue(detail.getAiAnalysis().getStale());
+		assertTrue(detail.getAnalysisHistory().get(0).getStale());
+		assertEquals("message-1", detail.getAnalysisMessages().get(0).getMessageId());
 	}
 
 	@Test

@@ -1,5 +1,7 @@
 package org.dromara.northstar.copilot.llm;
 
+import java.time.Duration;
+
 import org.springframework.ai.chat.client.ChatClient;
 import org.springframework.ai.chat.model.ChatModel;
 import org.springframework.ai.openai.OpenAiChatModel;
@@ -78,6 +80,23 @@ public final class LlmChatClientFactory {
 	 * @return ChatModel
 	 */
 	public static ChatModel createChatModel(LlmProvider provider, String apiKey, String model, Double temperature) {
+		return createChatModel(provider, apiKey, model, temperature, null, null);
+	}
+
+	/**
+	 * 创建可显式限制超时与自动重试次数的底层模型。
+	 */
+	public static ChatModel createChatModel(LlmProvider provider, String apiKey, String model, Double temperature,
+			Duration timeout, Integer maxRetries) {
+		return createChatModel(provider, apiKey, model, temperature, timeout, maxRetries, null);
+	}
+
+	/**
+	 * 创建可显式限制超时、自动重试次数与推理强度（reasoning_effort，深度思考模型）的底层模型。
+	 * @param reasoningEffort 推理强度（low/medium/high 等）；传 null 表示不下发该参数，由平台默认行为决定
+	 */
+	public static ChatModel createChatModel(LlmProvider provider, String apiKey, String model, Double temperature,
+			Duration timeout, Integer maxRetries, String reasoningEffort) {
 		Assert.notNull(provider, "provider 不能为空");
 		Assert.hasText(apiKey, () -> "未配置 API Key，请设置环境变量 " + provider.getApiKeyEnv());
 		Assert.hasText(model, "model 不能为空");
@@ -87,6 +106,15 @@ public final class LlmChatClientFactory {
 				.model(model);
 		if (temperature != null) {
 			builder.temperature(temperature);
+		}
+		if (timeout != null) {
+			builder.timeout(timeout);
+		}
+		if (maxRetries != null) {
+			builder.maxRetries(maxRetries);
+		}
+		if (reasoningEffort != null && !reasoningEffort.isBlank()) {
+			builder.reasoningEffort(reasoningEffort);
 		}
 		return OpenAiChatModel.builder()
 				.options(builder.build())

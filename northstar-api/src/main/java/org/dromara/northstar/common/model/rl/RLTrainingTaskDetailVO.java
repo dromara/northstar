@@ -27,4 +27,7 @@ public class RLTrainingTaskDetailVO {
 	private Boolean parentComparable;
 	private List<String> parentComparisonNotes;
 	private RLRobustnessMetrics robustness;
+	private RLAIAnalysisReport aiAnalysis;
+	private List<RLAIAnalysisReport> analysisHistory;
+	private List<RLAnalysisMessage> analysisMessages;
 }

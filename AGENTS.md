@@ -42,7 +42,7 @@ northstar/
 
 根 `pom.xml` 聚合七个 Maven 模块：`northstar-api`、两个网关模块、`northstar-strategy-example`、`northstar-rl`、`northstar-copilot`、`northstar-main`。前端和文档站点不参与 Maven 聚合。
 
-`northstar-main` 依赖 API、RL、SIM、PLAYBACK 和策略示例模块；它没有声明对 `northstar-copilot` 的依赖，因此 Copilot 虽参与聚合构建，仍是独立类库，不要默认其类已打入主应用。
+`northstar-main` 依赖 API、RL、SIM、PLAYBACK、策略示例和 Copilot 模块；RL 训练的 AI 报告与指标问答复用 Copilot 的多平台大模型接入。
 
 ### 后端根包
 

@@ -22,6 +22,10 @@
 		</dependency>
 		<dependency>
 			<groupId>org.dromara.northstar.pro</groupId>
+			<artifactId>northstar-copilot</artifactId>
+		</dependency>
+		<dependency>
+			<groupId>org.dromara.northstar.pro</groupId>
 			<artifactId>northstar-gateway-playback</artifactId>
 		</dependency>
 		<dependency>

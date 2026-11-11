@@ -3,8 +3,14 @@ package org.dromara.northstar.app.restful;
 import java.util.List;
 import java.util.Map;
 
+import org.dromara.northstar.app.rl.RLAnalysisService;
 import org.dromara.northstar.app.rl.RLTrainingService;
+import org.dromara.northstar.common.model.rl.RLAIAnalysisReport;
+import org.dromara.northstar.common.model.rl.RLAnalysisCapabilityVO;
+import org.dromara.northstar.common.model.rl.RLAnalysisChatRequest;
 import org.dromara.northstar.common.model.rl.RLAnalysisFeedback;
+import org.dromara.northstar.common.model.rl.RLAnalysisModelCatalogVO;
+import org.dromara.northstar.common.model.rl.RLAnalysisRequest;
 import org.dromara.northstar.common.model.rl.RLModelVO;
 import org.dromara.northstar.common.model.rl.RLStrategyVO;
 import org.dromara.northstar.common.model.rl.RLTrainingTaskDTO;
@@ -29,6 +35,28 @@ public class RLController {
 
 	@Autowired
 	private RLTrainingService service;
+	@Autowired
+	private RLAnalysisService analysisService;
+
+	@GetMapping("analysis/capability")
+	public RLAnalysisCapabilityVO analysisCapability() {
+		return analysisService.capability();
+	}
+
+	@GetMapping("analysis/providers/{provider}/models")
+	public RLAnalysisModelCatalogVO analysisModels(@PathVariable String provider) {
+		return analysisService.models(provider);
+	}
+
+	@PostMapping("training/{taskId}/analysis")
+	public RLAIAnalysisReport generateAnalysis(@PathVariable String taskId, @RequestBody RLAnalysisRequest request) {
+		return analysisService.generate(taskId, request);
+	}
+
+	@PostMapping("training/{taskId}/analysis/chat")
+	public RLTrainingTaskDetailVO analysisChat(@PathVariable String taskId, @RequestBody RLAnalysisChatRequest request) {
+		return analysisService.chat(taskId, request);
+	}
 
 	/** RL 策略列表（仅 RLStrategy 实现类） */
 	@GetMapping("strategies")
@@ -113,5 +141,6 @@ public class RLController {
 	@DeleteMapping("training/{taskId}")
 	public void deleteTask(@PathVariable String taskId) {
 		service.deleteTask(taskId);
+		analysisService.cleanupTask(taskId);
 	}
 }

@@ -24,8 +24,6 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.Semaphore;
 import java.util.stream.Stream;
 
-import com.alibaba.fastjson2.JSON;
-
 import org.dromara.northstar.common.constant.ChannelType;
 import org.dromara.northstar.common.constant.DateTimeConstant;
 import org.dromara.northstar.common.constant.FieldType;
@@ -64,6 +62,8 @@ import org.springframework.stereotype.Service;
 import org.springframework.util.Assert;
 import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
 
+import com.alibaba.fastjson2.JSON;
+
 import lombok.extern.slf4j.Slf4j;
 
 /**
@@ -99,6 +99,7 @@ public class RLTrainingService implements CommandLineRunner {
 	/** 多任务串行队列（v1 不做并发训练资源仲裁） */
 	private final Semaphore trainLock = new Semaphore(1);
 	private final Map<String, RLTrainingRunner> runnerMap = new ConcurrentHashMap<>();
+	private final Map<String, Object> taskPersistenceLocks = new ConcurrentHashMap<>();
 	/** 数据加载取消标记：删除 LOADING 任务时置位，异步加载循环在合约边界消费并自清残留文件 */
 	private final Set<String> loadCancelRequests = ConcurrentHashMap.newKeySet();
 
@@ -283,10 +284,12 @@ public class RLTrainingService implements CommandLineRunner {
 				.dataSnapshots(new ArrayList<>())
 				.parameterChanges(new ArrayList<>())
 				.analysisFeedback(new ArrayList<>())
+					.analysisHistory(new ArrayList<>())
+					.analysisMessages(new ArrayList<>())
 				.build();
 		try {
 			// 创建只做参数校验与版本 fork，不加载数据、不启动训练；落库失败回收 fork 的版本
-			repo.save(RLTrainingTaskDO.convertFrom(record));
+			persist(record);
 			return toVO(record);
 		} catch (Exception e) {
 			// 创建失败：回收刚 fork 的版本目录并回退 latest_version，不留半提交状态；
@@ -316,7 +319,7 @@ public class RLTrainingService implements CommandLineRunner {
 		record.setDataLoadedContracts(0);
 		record.setDataLoadedBars(0);
 		record.setDataCurrentContract(null);
-		repo.save(RLTrainingTaskDO.convertFrom(record));
+		persist(record);
 		notify(record);
 		CompletableFuture.runAsync(() -> doLoadData(record));
 		return toVO(record);
@@ -439,7 +442,7 @@ public class RLTrainingService implements CommandLineRunner {
 			RLTrainingRunner runner = buildRunner(record);
 			runnerMap.put(record.getTaskId(), runner);
 			record.setStatus(RLTrainingStatus.RUNNING);
-			repo.save(RLTrainingTaskDO.convertFrom(record));
+			persist(record);
 			notify(record);
 			runner.startAsync();
 			return toVO(record);
@@ -466,6 +469,14 @@ public class RLTrainingService implements CommandLineRunner {
 	public RLTrainingTaskDetailVO detail(String taskId) {
 		RLTrainingTaskRecord record = findRecord(taskId);
 		List<String> comparisonNotes = parentComparisonNotes(record);
+		int latestRound = record.getMetrics() == null || record.getMetrics().isEmpty() ? 0
+				: record.getMetrics().get(record.getMetrics().size() - 1).getRound();
+		if (record.getAiAnalysis() != null) {
+			record.getAiAnalysis().setStale(latestRound > record.getAiAnalysis().getBasedOnRound());
+		}
+		if (record.getAnalysisHistory() != null) {
+			record.getAnalysisHistory().forEach(report -> report.setStale(latestRound > report.getBasedOnRound()));
+		}
 		return RLTrainingTaskDetailVO.builder()
 				.task(toVO(record))
 				.metrics(record.getMetrics())
@@ -477,6 +488,9 @@ public class RLTrainingService implements CommandLineRunner {
 				.parentComparable(record.getBaseVersion() > 0 && comparisonNotes.isEmpty())
 				.parentComparisonNotes(comparisonNotes)
 				.robustness(robustness(record))
+				.aiAnalysis(record.getAiAnalysis())
+				.analysisHistory(record.getAnalysisHistory() == null ? List.of() : record.getAnalysisHistory())
+				.analysisMessages(record.getAnalysisMessages() == null ? List.of() : record.getAnalysisMessages())
 				.build();
 	}
 
@@ -515,8 +529,16 @@ public class RLTrainingService implements CommandLineRunner {
 					.source("MANUAL").oldValues(oldValues).newValues(newValues).build());
 		}
 		record.setHyperParams(merged);
-		repo.save(RLTrainingTaskDO.convertFrom(record));
+		persist(record);
 		return toVO(record);
+	}
+
+	public void updateAnalysisState(String taskId, java.util.function.Consumer<RLTrainingTaskRecord> updater) {
+		synchronized (taskPersistenceLocks.computeIfAbsent(taskId, _ -> new Object())) {
+			RLTrainingTaskRecord latest = findRecord(taskId);
+			updater.accept(latest);
+			repo.save(RLTrainingTaskDO.convertFrom(latest));
+		}
 	}
 
 	public synchronized RLTrainingTaskDetailVO addFeedback(String taskId, RLAnalysisFeedback feedback) {
@@ -529,7 +551,7 @@ public class RLTrainingService implements CommandLineRunner {
 		feedback.setDecision("PENDING");
 		feedback.setCreatedAt(System.currentTimeMillis());
 		record.getAnalysisFeedback().add(feedback);
-		repo.save(RLTrainingTaskDO.convertFrom(record));
+		persist(record);
 		return detail(taskId);
 	}
 
@@ -548,7 +570,7 @@ public class RLTrainingService implements CommandLineRunner {
 		existing.setEffectiveRound(feedback.getEffectiveRound());
 		existing.setOutcome(feedback.getOutcome());
 		existing.setEvaluatedAt(System.currentTimeMillis());
-		repo.save(RLTrainingTaskDO.convertFrom(record));
+		persist(record);
 		return detail(taskId);
 	}
 
@@ -560,7 +582,7 @@ public class RLTrainingService implements CommandLineRunner {
 			runner.pause();
 		}
 		record.setStatus(RLTrainingStatus.PAUSED);
-		repo.save(RLTrainingTaskDO.convertFrom(record));
+		persist(record);
 		notify(record);
 		return toVO(record);
 	}
@@ -581,7 +603,7 @@ public class RLTrainingService implements CommandLineRunner {
 		});
 		record.setStatus(RLTrainingStatus.RUNNING);
 		runner.resume();
-		repo.save(RLTrainingTaskDO.convertFrom(record));
+		persist(record);
 		notify(record);
 		return toVO(record);
 	}
@@ -603,7 +625,7 @@ public class RLTrainingService implements CommandLineRunner {
 			runnerMap.put(record.getTaskId(), runner);
 			record.setStatus(RLTrainingStatus.RUNNING);
 			record.setFailReason(null);
-			repo.save(RLTrainingTaskDO.convertFrom(record));
+			persist(record);
 			notify(record);
 			runner.startAsync();
 			return toVO(record);
@@ -690,7 +712,11 @@ public class RLTrainingService implements CommandLineRunner {
 				|| record.getStatus() == RLTrainingStatus.READY) {
 			recycleForkedVersion(record.getModelId(), record.getTargetVersion());
 		}
-		repo.deleteById(taskId);
+		Object lock = taskLock(taskId);
+		synchronized (lock) {
+			repo.deleteById(taskId);
+		}
+		taskPersistenceLocks.remove(taskId, lock);
 	}
 
 	public RLTrainingTaskVO stop(String taskId) {
@@ -703,7 +729,7 @@ public class RLTrainingService implements CommandLineRunner {
 		}
 		// 立即反馈停止结果：执行循环在轮边界退出后保持 FINISHED，不再变更状态
 		record.setStatus(RLTrainingStatus.FINISHED);
-		repo.save(RLTrainingTaskDO.convertFrom(record));
+		persist(record);
 		notify(record);
 		return toVO(record);
 	}
@@ -743,11 +769,11 @@ public class RLTrainingService implements CommandLineRunner {
 			RLTrainingTaskRecord record = doObj.convertTo();
 			if (record.getStatus() == RLTrainingStatus.RUNNING) {
 				record.setStatus(RLTrainingStatus.PAUSED);
-				repo.save(RLTrainingTaskDO.convertFrom(record));
+				persist(record);
 			} else if (record.getStatus() == RLTrainingStatus.LOADING) {
 				record.setStatus(RLTrainingStatus.CREATED);
 				record.setFailReason("服务重启导致数据加载中断，请重新加载数据");
-				repo.save(RLTrainingTaskDO.convertFrom(record));
+				persist(record);
 			}
 		});
 	}
@@ -1000,13 +1026,41 @@ public class RLTrainingService implements CommandLineRunner {
 				.convertTo();
 	}
 
+	/** 任务记录读-改-写的任务级锁：整记录 JSON 覆盖式持久化，并发写必须互斥，否则后写覆盖先写 */
+	private Object taskLock(String taskId) {
+		return taskPersistenceLocks.computeIfAbsent(taskId, _ -> new Object());
+	}
+
+	/**
+	 * 显式状态变更的同步持久化入口：与 AI 分析状态的读-改-写（updateAnalysisState）互斥。
+	 * 调用方持有的 record 可能滞后于库中最新状态（异步加载/训练循环持有旧引用），
+	 * 保存前合并仅由 updateAnalysisState 写出的 AI 分析字段，避免覆盖并发产生的 AI 数据。
+	 */
+	private void persist(RLTrainingTaskRecord record) {
+		synchronized (taskLock(record.getTaskId())) {
+			repo.findById(record.getTaskId())
+					.ifPresent(latestDO -> mergeAnalysisState(record, latestDO.convertTo()));
+			repo.save(RLTrainingTaskDO.convertFrom(record));
+		}
+	}
+
+	private static void mergeAnalysisState(RLTrainingTaskRecord record, RLTrainingTaskRecord latest) {
+		record.setAiAnalysis(latest.getAiAnalysis());
+		record.setAnalysisHistory(latest.getAnalysisHistory());
+		record.setAnalysisMessages(latest.getAnalysisMessages());
+	}
+
 	private void persistQuietly(RLTrainingTaskRecord record) {
 		try {
-			// 任务已删除时拒绝落库：异步线程（加载/训练循环）的滞后 save 会把已删记录重新插入（复活）
-			if (!repo.existsById(record.getTaskId())) {
-				return;
+			synchronized (taskLock(record.getTaskId())) {
+				// 任务已删除时拒绝落库：异步线程（加载/训练循环）的滞后 save 会把已删记录重新插入（复活）
+				if (!repo.existsById(record.getTaskId())) {
+					return;
+				}
+				repo.findById(record.getTaskId())
+						.ifPresent(latestDO -> mergeAnalysisState(record, latestDO.convertTo()));
+				repo.save(RLTrainingTaskDO.convertFrom(record));
 			}
-			repo.save(RLTrainingTaskDO.convertFrom(record));
 		} catch (Exception e) {
 			log.warn("RL 任务状态持久化失败: {}", e.getMessage());
 		}

@@ -28,6 +28,10 @@ import org.dromara.northstar.common.model.core.Contract;
 import org.dromara.northstar.common.model.core.ContractDefinition;
 import org.dromara.northstar.common.model.core.TimeSlot;
 import org.dromara.northstar.common.model.core.TradeTimeDefinition;
+import org.dromara.northstar.app.rl.RLAnalysisGateway;
+import org.dromara.northstar.common.model.rl.RLAnalysisCapabilityVO;
+import org.dromara.northstar.common.model.rl.RLAnalysisProviderVO;
+import org.dromara.northstar.common.model.rl.RLTokenUsage;
 import org.dromara.northstar.common.model.rl.RLTrainingTaskDTO;
 import org.dromara.northstar.gateway.mktdata.NorthstarDataSource;
 import org.dromara.northstar.gateway.playback.PlaybackContract;
@@ -60,6 +64,9 @@ class RLTrainingFlowIT extends RestE2ESupport {
 
 	@MockitoBean
 	private RLTrainExecutor trainExecutor;
+
+	@MockitoBean
+	private RLAnalysisGateway analysisGateway;
 
 	private static Path modelsRoot;
 	private static Path dataRoot;
@@ -111,6 +118,18 @@ class RLTrainingFlowIT extends RestE2ESupport {
 				});
 		when(trainExecutor.trainRound(any(Path.class), anyInt(), anyInt(), any(), anyLong(), anyInt()))
 				.thenReturn(new RLTrainExecutor.RLTrainResult(0.123, 300, 100));
+		when(analysisGateway.capability()).thenReturn(RLAnalysisCapabilityVO.builder().defaultProvider("KIMI")
+				.providers(List.of(RLAnalysisProviderVO.builder().provider("KIMI").displayName("Kimi")
+						.defaultModel("offline-model").configuredModel("offline-model").build())).build());
+		when(analysisGateway.complete(any(), any(), any(), any(), any(), any())).thenAnswer(inv -> {
+			String systemPrompt = inv.getArgument(2);
+			String answer = systemPrompt.contains("只返回一个 JSON") ? """
+					{"summary":"离线分析报告","findings":[],"suggestions":[],
+					"experimentPlan":"保持参数并重复验证","limitations":["离线模型替身"]}
+					""" : "离线问答回答";
+			return new RLAnalysisGateway.Completion(answer, RLTokenUsage.builder()
+					.promptTokens(50).completionTokens(25).totalTokens(75).build(), "离线思考过程");
+		});
 		// 显式注册回放合约（应用启动时数据源替身尚未打桩，PlaybackGatewayFactory 不会注册任何合约）
 		mktCenter.addInstrument(new PlaybackContract(contract, dataSource));
 		mktCenter.loadContractGroup(ChannelType.PLAYBACK);
@@ -327,6 +346,50 @@ class RLTrainingFlowIT extends RestE2ESupport {
 		JSONObject found = tasks.stream().filter(t -> taskId.equals(t.getString("taskId"))).findFirst().orElseThrow();
 		assertThat(found.getString("status")).isEqualTo("FINISHED");
 		assertThat(found.getDouble("latestAvgReward")).isNotNull();
+	}
+
+	@Test
+	void aiAnalysisLifecycleWithOfflineModel() throws Exception {
+		Auth auth = login();
+		String taskId = createTask(auth, taskDTO(1));
+		loadDataUntilReady(auth, taskId);
+		startTask(auth, taskId);
+		awaitCondition(() -> {
+			try {
+				return "FINISHED".equals(detail(auth, taskId).getJSONObject("task").getString("status"));
+			} catch (Exception e) {
+				return false;
+			}
+		}, "AI 测试任务应完成");
+
+		MvcResult capabilityResult = mvc.perform(authed(auth, get("/northstar/rl/analysis/capability")))
+				.andExpect(status().isOk()).andReturn();
+		assertThat(capabilityResult.getResponse().getContentAsString()).contains("KIMI").doesNotContain("API_KEY");
+		mvc.perform(authed(auth, post("/northstar/rl/training/" + taskId + "/analysis")
+						.contentType(org.springframework.http.MediaType.APPLICATION_JSON)
+						.content("{\"round\":1,\"provider\":\"KIMI\",\"model\":\"offline-model\"}")))
+				.andExpect(status().isOk());
+		JSONObject reportDetail = detail(auth, taskId);
+		assertThat(reportDetail.getJSONObject("aiAnalysis").getString("analysisId")).isNotBlank();
+		assertThat(reportDetail.getJSONArray("analysisHistory")).hasSize(1);
+
+		mvc.perform(authed(auth, post("/northstar/rl/training/" + taskId + "/analysis/chat")
+						.contentType(org.springframework.http.MediaType.APPLICATION_JSON)
+						.content("{\"message\":\"如何理解 loss？\",\"provider\":\"KIMI\",\"model\":\"offline-model\",\"round\":1,\"reasoningEffort\":\"medium\"}")))
+				.andExpect(status().isOk());
+		JSONObject chatDetail = detail(auth, taskId);
+		assertThat(chatDetail.getJSONArray("analysisMessages")).hasSize(2);
+		assertThat(chatDetail.getJSONArray("analysisMessages").getJSONObject(1).getString("content"))
+				.isEqualTo("离线问答回答");
+		assertThat(chatDetail.getJSONArray("analysisMessages").getJSONObject(1).getIntValue("basedOnRound"))
+				.isEqualTo(1);
+		assertThat(chatDetail.getJSONArray("analysisMessages").getJSONObject(1).getJSONObject("usage")
+				.getIntValue("totalTokens")).isEqualTo(75);
+		assertThat(chatDetail.getJSONArray("analysisMessages").getJSONObject(1).getString("reasoningContent"))
+				.isEqualTo("离线思考过程");
+		assertThat(reportDetail.getJSONObject("aiAnalysis").getJSONObject("usage").getIntValue("totalTokens"))
+				.isEqualTo(75);
+		assertThat(reportDetail.getJSONObject("aiAnalysis").getString("reasoningContent")).isEqualTo("离线思考过程");
 	}
 
 	@Test

@@ -3,7 +3,9 @@ package org.dromara.northstar.app.rl;
 import java.util.List;
 import java.util.Map;
 
+import org.dromara.northstar.common.model.rl.RLAIAnalysisReport;
 import org.dromara.northstar.common.model.rl.RLAnalysisFeedback;
+import org.dromara.northstar.common.model.rl.RLAnalysisMessage;
 import org.dromara.northstar.common.model.rl.RLDataSnapshot;
 import org.dromara.northstar.common.model.rl.RLParameterChange;
 import org.dromara.northstar.common.model.rl.RLRoundMetrics;
@@ -72,6 +74,9 @@ public class RLTrainingTaskRecord {
 	private List<RLDataSnapshot> dataSnapshots;
 	private List<RLParameterChange> parameterChanges;
 	private List<RLAnalysisFeedback> analysisFeedback;
+	private RLAIAnalysisReport aiAnalysis;
+	private List<RLAIAnalysisReport> analysisHistory;
+	private List<RLAnalysisMessage> analysisMessages;
 
 	/** 日志展示名：模型名+基线→目标版本（如 "rl-trend v1→v2"），比随机 taskId 更可读，便于日志排查定位 */
 	public String displayName() {

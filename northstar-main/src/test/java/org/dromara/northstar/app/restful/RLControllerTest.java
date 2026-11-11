@@ -17,7 +17,14 @@ import java.util.List;
 import java.util.Map;
 
 import org.dromara.northstar.NorthstarApplication;
+import org.dromara.northstar.app.rl.RLAnalysisService;
 import org.dromara.northstar.app.rl.RLTrainingService;
+import org.dromara.northstar.common.model.rl.RLAIAnalysisReport;
+import org.dromara.northstar.common.model.rl.RLAnalysisCapabilityVO;
+import org.dromara.northstar.common.model.rl.RLAnalysisChatRequest;
+import org.dromara.northstar.common.model.rl.RLAnalysisModelCatalogVO;
+import org.dromara.northstar.common.model.rl.RLAnalysisProviderVO;
+import org.dromara.northstar.common.model.rl.RLAnalysisRequest;
 import org.dromara.northstar.common.model.rl.RLModelVO;
 import org.dromara.northstar.common.model.rl.RLRoundMetrics;
 import org.dromara.northstar.common.model.rl.RLStrategyVO;
@@ -46,6 +53,8 @@ class RLControllerTest {
 
 	@MockitoBean
 	private RLTrainingService service;
+	@MockitoBean
+	private RLAnalysisService analysisService;
 
 	private final RLTrainingTaskVO taskVO = RLTrainingTaskVO.builder()
 			.taskId("task-1")
@@ -172,6 +181,30 @@ class RLControllerTest {
 		mockMvc.perform(get("/northstar/rl/training/task-1/start")).andExpect(status().isOk());
 		verify(service).loadData("task-1");
 		verify(service).start("task-1");
+	}
+
+	@Test
+	void analysisEndpointsAreSeparated() throws Exception {
+		when(analysisService.capability()).thenReturn(RLAnalysisCapabilityVO.builder().defaultProvider("KIMI")
+				.providers(List.of(RLAnalysisProviderVO.builder().provider("KIMI").configuredModel("kimi-test").build()))
+				.build());
+		when(analysisService.models("KIMI")).thenReturn(RLAnalysisModelCatalogVO.builder()
+				.provider("KIMI").models(List.of("kimi-test")).configuredModel("kimi-test").build());
+		when(analysisService.generate(eq("task-1"), any(RLAnalysisRequest.class)))
+				.thenReturn(RLAIAnalysisReport.builder().analysisId("analysis-1").basedOnRound(3).build());
+		when(analysisService.chat(eq("task-1"), any(RLAnalysisChatRequest.class)))
+				.thenReturn(RLTrainingTaskDetailVO.builder().task(taskVO).build());
+
+		mockMvc.perform(get("/northstar/rl/analysis/capability")).andExpect(status().isOk())
+				.andExpect(jsonPath("$.providers[0].provider").value("KIMI"));
+		mockMvc.perform(get("/northstar/rl/analysis/providers/KIMI/models")).andExpect(status().isOk())
+				.andExpect(jsonPath("$.models[0]").value("kimi-test"));
+		mockMvc.perform(post("/northstar/rl/training/task-1/analysis").contentType(MediaType.APPLICATION_JSON)
+				.content("{\"round\":3,\"provider\":\"KIMI\",\"model\":\"kimi-test\"}"))
+				.andExpect(status().isOk()).andExpect(jsonPath("$.analysisId").value("analysis-1"));
+		mockMvc.perform(post("/northstar/rl/training/task-1/analysis/chat").contentType(MediaType.APPLICATION_JSON)
+				.content("{\"message\":\"loss?\",\"provider\":\"KIMI\",\"model\":\"kimi-test\",\"round\":3}"))
+				.andExpect(status().isOk()).andExpect(jsonPath("$.task.taskId").value("task-1"));
 	}
 
 	@Test
