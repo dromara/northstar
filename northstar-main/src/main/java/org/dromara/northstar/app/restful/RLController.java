@@ -1,5 +1,6 @@
 package org.dromara.northstar.app.restful;
 
+import java.time.Duration;
 import java.util.List;
 import java.util.Map;
 
@@ -13,10 +14,12 @@ import org.dromara.northstar.common.model.rl.RLAnalysisModelCatalogVO;
 import org.dromara.northstar.common.model.rl.RLAnalysisRequest;
 import org.dromara.northstar.common.model.rl.RLModelVO;
 import org.dromara.northstar.common.model.rl.RLStrategyVO;
+import org.dromara.northstar.common.model.rl.RLSuggestionFeedbackRequest;
 import org.dromara.northstar.common.model.rl.RLTrainingTaskDTO;
 import org.dromara.northstar.common.model.rl.RLTrainingTaskDetailVO;
 import org.dromara.northstar.common.model.rl.RLTrainingTaskVO;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.http.MediaType;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -25,6 +28,7 @@ import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
 
 /**
  * RL 强化学习训练接口（设计文档 §6.3）。
@@ -53,9 +57,24 @@ public class RLController {
 		return analysisService.generate(taskId, request);
 	}
 
+	/** 流式报告生成：SSE 实时推送正文/思考增量，done 事件携带最终报告 */
+	@PostMapping(value = "training/{taskId}/analysis/stream", produces = MediaType.TEXT_EVENT_STREAM_VALUE)
+	public SseEmitter generateAnalysisStream(@PathVariable String taskId, @RequestBody RLAnalysisRequest request) {
+		SseEmitter emitter = new SseEmitter(Duration.ofMinutes(10).toMillis());
+		analysisService.generateStreaming(taskId, request, emitter);
+		return emitter;
+	}
+
 	@PostMapping("training/{taskId}/analysis/chat")
 	public RLTrainingTaskDetailVO analysisChat(@PathVariable String taskId, @RequestBody RLAnalysisChatRequest request) {
 		return analysisService.chat(taskId, request);
+	}
+
+	/** 一键将报告中的某条调参建议通过 function calling 归纳生成分析反馈记录 */
+	@PostMapping("training/{taskId}/analysis/feedback")
+	public RLTrainingTaskDetailVO suggestionFeedback(@PathVariable String taskId,
+			@RequestBody RLSuggestionFeedbackRequest request) {
+		return analysisService.generateFeedbackFromSuggestion(taskId, request);
 	}
 
 	/** RL 策略列表（仅 RLStrategy 实现类） */

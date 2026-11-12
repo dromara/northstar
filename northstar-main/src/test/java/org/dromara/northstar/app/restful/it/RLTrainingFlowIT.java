@@ -9,6 +9,8 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.asyncDispatch;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.request;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import java.nio.file.Files;
@@ -32,6 +34,7 @@ import org.dromara.northstar.app.rl.RLAnalysisGateway;
 import org.dromara.northstar.common.model.rl.RLAnalysisCapabilityVO;
 import org.dromara.northstar.common.model.rl.RLAnalysisProviderVO;
 import org.dromara.northstar.common.model.rl.RLTokenUsage;
+import org.springframework.ai.tool.ToolCallback;
 import org.dromara.northstar.common.model.rl.RLTrainingTaskDTO;
 import org.dromara.northstar.gateway.mktdata.NorthstarDataSource;
 import org.dromara.northstar.gateway.playback.PlaybackContract;
@@ -124,11 +127,22 @@ class RLTrainingFlowIT extends RestE2ESupport {
 		when(analysisGateway.complete(any(), any(), any(), any(), any(), any())).thenAnswer(inv -> {
 			String systemPrompt = inv.getArgument(2);
 			String answer = systemPrompt.contains("只返回一个 JSON") ? """
-					{"summary":"离线分析报告","findings":[],"suggestions":[],
+					{"summary":"离线分析报告","findings":[],
+					"suggestions":[{"parameter":"lr","currentValue":0.002,"suggestedValue":0.001,
+					"reason":"降低更新波动","expectedMetric":"loss","risk":"收敛变慢","scope":"NEXT_TASK"}],
 					"experimentPlan":"保持参数并重复验证","limitations":["离线模型替身"]}
 					""" : "离线问答回答";
 			return new RLAnalysisGateway.Completion(answer, RLTokenUsage.builder()
 					.promptTokens(50).completionTokens(25).totalTokens(75).build(), "离线思考过程");
+		});
+		when(analysisGateway.completeWithTools(any(), any(), any(), any(), any(), any(), any())).thenAnswer(inv -> {
+			ToolCallback tool = inv.getArgument(6);
+			tool.call("""
+					{"suggestion":"降低学习率至 0.001 并观察 loss","parameter":"lr",
+					"suggestedValue":0.001,"effectiveRound":2}
+					""");
+			return new RLAnalysisGateway.Completion("已创建反馈记录", RLTokenUsage.builder()
+					.promptTokens(40).completionTokens(10).totalTokens(50).build(), null);
 		});
 		// 显式注册回放合约（应用启动时数据源替身尚未打桩，PlaybackGatewayFactory 不会注册任何合约）
 		mktCenter.addInstrument(new PlaybackContract(contract, dataSource));
@@ -390,6 +404,64 @@ class RLTrainingFlowIT extends RestE2ESupport {
 		assertThat(reportDetail.getJSONObject("aiAnalysis").getJSONObject("usage").getIntValue("totalTokens"))
 				.isEqualTo(75);
 		assertThat(reportDetail.getJSONObject("aiAnalysis").getString("reasoningContent")).isEqualTo("离线思考过程");
+
+		// 一键回填：AI 归纳报告中的建议并调用回填工具生成分析反馈记录
+		String analysisId = reportDetail.getJSONObject("aiAnalysis").getString("analysisId");
+		mvc.perform(authed(auth, post("/northstar/rl/training/" + taskId + "/analysis/feedback")
+						.contentType(org.springframework.http.MediaType.APPLICATION_JSON)
+						.content("{\"analysisId\":\"" + analysisId + "\",\"suggestionIndex\":0}")))
+				.andExpect(status().isOk());
+		JSONObject feedbackDetail = detail(auth, taskId);
+		assertThat(feedbackDetail.getJSONArray("analysisFeedback")).hasSize(1);
+		assertThat(feedbackDetail.getJSONArray("analysisFeedback").getJSONObject(0).getString("parameter"))
+				.isEqualTo("lr");
+		assertThat(feedbackDetail.getJSONArray("analysisFeedback").getJSONObject(0).getString("decision"))
+				.isEqualTo("PENDING");
+		assertThat(feedbackDetail.getJSONArray("analysisFeedback").getJSONObject(0).getIntValue("effectiveRound"))
+				.isEqualTo(2);
+
+		// 同一轮次禁止重复分析
+		mvc.perform(authed(auth, post("/northstar/rl/training/" + taskId + "/analysis")
+						.contentType(org.springframework.http.MediaType.APPLICATION_JSON)
+						.content("{\"round\":1,\"provider\":\"KIMI\",\"model\":\"offline-model\"}")))
+				.andExpect(status().isNotAcceptable());
+	}
+
+	@Test
+	void aiAnalysisStreamPushesProgress() throws Exception {
+		when(analysisGateway.completeStream(any(), any(), any(), any(), any(), any(), any())).thenAnswer(inv -> {
+			RLAnalysisGateway.StreamListener listener = inv.getArgument(6);
+			listener.onContent("{\"summary\":\"流式生成中");
+			listener.onReasoning("流式思考片段");
+			listener.onContent("...\"}");
+			return new RLAnalysisGateway.Completion("""
+					{"summary":"离线流式报告","findings":[],
+					"suggestions":[{"parameter":"lr","currentValue":0.002,"suggestedValue":0.001,
+					"reason":"降低更新波动","expectedMetric":"loss","risk":"收敛变慢","scope":"NEXT_TASK"}],
+					"experimentPlan":"保持参数并重复验证","limitations":["离线模型替身"]}
+					""", RLTokenUsage.builder().promptTokens(60).completionTokens(30).totalTokens(90).build(),
+					"流式思考片段");
+		});
+		Auth auth = login();
+		String taskId = createTask(auth, taskDTO(1));
+		loadDataUntilReady(auth, taskId);
+		startTask(auth, taskId);
+		awaitCondition(() -> {
+			try {
+				return "FINISHED".equals(detail(auth, taskId).getJSONObject("task").getString("status"));
+			} catch (Exception e) {
+				return false;
+			}
+		}, "流式测试任务应完成");
+
+		MvcResult started = mvc.perform(authed(auth, post("/northstar/rl/training/" + taskId + "/analysis/stream")
+						.contentType(org.springframework.http.MediaType.APPLICATION_JSON)
+						.content("{\"provider\":\"KIMI\",\"model\":\"offline-model\"}")))
+				.andExpect(request().asyncStarted()).andReturn();
+		MvcResult dispatched = mvc.perform(asyncDispatch(started)).andExpect(status().isOk()).andReturn();
+		String body = dispatched.getResponse().getContentAsString();
+		assertThat(body).contains("event:chunk").contains("event:reasoning").contains("event:done");
+		assertThat(detail(auth, taskId).getJSONObject("aiAnalysis").getString("analysisId")).isNotBlank();
 	}
 
 	@Test

@@ -6,6 +6,7 @@ import java.util.ArrayList;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
+import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Function;
 
 import com.alibaba.fastjson2.JSON;
@@ -22,6 +23,7 @@ import org.springframework.ai.chat.client.ChatClient;
 import org.springframework.ai.chat.messages.AssistantMessage;
 import org.springframework.ai.chat.metadata.Usage;
 import org.springframework.ai.chat.model.ChatResponse;
+import org.springframework.ai.tool.ToolCallback;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.client.JdkClientHttpRequestFactory;
@@ -92,15 +94,72 @@ public class RLAnalysisModelGateway implements RLAnalysisGateway {
 	@Override
 	public Completion complete(String providerName, String model, String systemPrompt, String userPrompt,
 			Duration readTimeout, String reasoningEffort) {
+		return callModel(providerName, model, systemPrompt, userPrompt, readTimeout, reasoningEffort, List.of());
+	}
+
+	@Override
+	public Completion completeWithTools(String providerName, String model, String systemPrompt, String userPrompt,
+			Duration readTimeout, String reasoningEffort, ToolCallback... toolCallbacks) {
+		Assert.notEmpty(toolCallbacks, "工具列表不能为空");
+		return callModel(providerName, model, systemPrompt, userPrompt, readTimeout, reasoningEffort,
+				List.of(toolCallbacks));
+	}
+
+	private Completion callModel(String providerName, String model, String systemPrompt, String userPrompt,
+			Duration readTimeout, String reasoningEffort, List<ToolCallback> toolCallbacks) {
+		ChatClient.ChatClientRequestSpec spec = requestSpec(providerName, model, systemPrompt, userPrompt,
+				readTimeout, reasoningEffort, toolCallbacks);
+		ChatResponse response = spec.call().chatResponse();
+		String content = response.getResult().getOutput().getText();
+		Assert.hasText(content, "大模型未返回有效内容");
+		return new Completion(content, usageOf(response), reasoningOf(response));
+	}
+
+	@Override
+	public Completion completeStream(String providerName, String model, String systemPrompt, String userPrompt,
+			Duration readTimeout, String reasoningEffort, StreamListener listener) {
+		ChatClient.ChatClientRequestSpec spec = requestSpec(providerName, model, systemPrompt, userPrompt,
+				readTimeout, reasoningEffort, List.of());
+		StringBuilder content = new StringBuilder();
+		StringBuilder reasoning = new StringBuilder();
+		AtomicReference<RLTokenUsage> lastUsage = new AtomicReference<>();
+		// 读超时按块间不活动计算：深度思考模型持续输出推理块时不触发，真正卡死仍会被超时终止
+		spec.stream().chatResponse().doOnNext(chunk -> {
+			RLTokenUsage usage = usageOf(chunk);
+			if (usage != null) {
+				lastUsage.set(usage);
+			}
+			if (chunk.getResult() == null || chunk.getResult().getOutput() == null) {
+				return;
+			}
+			String delta = chunk.getResult().getOutput().getText();
+			if (delta != null && !delta.isEmpty()) {
+				content.append(delta);
+				listener.onContent(delta);
+			}
+			String reasoningDelta = reasoningOf(chunk);
+			if (reasoningDelta != null && !reasoningDelta.isEmpty()) {
+				reasoning.append(reasoningDelta);
+				listener.onReasoning(reasoningDelta);
+			}
+		}).blockLast();
+		Assert.isTrue(!content.isEmpty(), "大模型未返回有效内容");
+		return new Completion(content.toString(), lastUsage.get(),
+				reasoning.isEmpty() ? null : reasoning.toString());
+	}
+
+	private ChatClient.ChatClientRequestSpec requestSpec(String providerName, String model, String systemPrompt,
+			String userPrompt, Duration readTimeout, String reasoningEffort, List<ToolCallback> toolCallbacks) {
 		LlmProvider provider = availableProvider(providerName);
 		Assert.hasText(model, "模型不能为空");
 		Assert.notNull(readTimeout, "超时时间不能为空");
 		ChatClient client = ChatClient.create(LlmChatClientFactory.createChatModel(
 				provider, apiKey(provider), model, null, readTimeout, 0, reasoningEffort));
-		ChatResponse response = client.prompt().system(systemPrompt).user(userPrompt).call().chatResponse();
-		String content = response.getResult().getOutput().getText();
-		Assert.hasText(content, "大模型未返回有效内容");
-		return new Completion(content, usageOf(response), reasoningOf(response));
+		ChatClient.ChatClientRequestSpec spec = client.prompt().system(systemPrompt).user(userPrompt);
+		if (!toolCallbacks.isEmpty()) {
+			spec = spec.toolCallbacks(toolCallbacks);
+		}
+		return spec;
 	}
 
 	/** 深度思考模型的思考过程：Spring AI 将平台返回的 reasoning_content 放入消息 metadata */
