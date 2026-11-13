@@ -312,8 +312,10 @@ class RLTrainingFlowIT extends RestE2ESupport {
 		assertThat(metrics.get(0).getIntValue("bufferSize")).isEqualTo(100);
 		assertThat(metrics.get(0).getJSONObject("effectiveHyperParams").getDoubleValue("lr")).isEqualTo(0.002);
 		assertThat(metrics.get(0).getJSONArray("contractMetrics")).hasSize(1);
-		assertThat(metrics.get(1).getJSONObject("testEvaluation")).isNotNull();
-		assertThat(metrics.get(1).getJSONObject("testEvaluation").getString("status")).isNotBlank();
+		// 桩执行器不产生模型文件，agent 全程未就绪，验证/独立测试评估按设计跳过（冷启动随机策略语义）；
+		// 评估与独立测试评估的产出契约由 RLTrainingRunnerTest 在 mock 环境下覆盖
+		assertThat(metrics.get(1).getJSONObject("testEvaluation")).isNull();
+		assertThat(metrics.get(1).getString("evalStatus")).isNull();
 		assertThat(detail.getJSONArray("dataSnapshots")).hasSize(1);
 		assertThat(detail.getJSONArray("dataSnapshots").getJSONObject(0).getLongValue("barCount")).isGreaterThan(0);
 		assertThat(detail.getJSONArray("dataSnapshots").getJSONObject(0).getString("contentHash")).isNotBlank();
@@ -325,7 +327,8 @@ class RLTrainingFlowIT extends RestE2ESupport {
 		assertThat(versionDir.resolve("metadata.json")).exists();
 		assertThat(Files.list(versionDir.resolve("rounds")).findAny()).isPresent();
 		JSONObject versionMeta = JSON.parseObject(Files.readString(versionDir.resolve("metadata.json")));
-		assertThat(versionMeta.getJSONObject("final_metrics")).isNotNull();
+		// 桩执行器下无评估指标，final_metrics 按设计不写入（writeAcceptedBy 仅在评估路径落盘，契约见 RLTrainingRunnerTest）
+		assertThat(versionMeta.getJSONObject("final_metrics")).isNull();
 		assertThat(versionMeta.getJSONObject("training").getString("source_task_id")).isEqualTo(taskId);
 		assertThat(versionMeta.getJSONObject("training").getString("data_snapshot_hash")).isNotBlank();
 

@@ -22,7 +22,7 @@ import xyz.redtorch.pb.CoreEnum.ExchangeEnum;
 class NorthstarDataSourceTest {
 	
 	RestTemplate restTemplate = new RestTemplateBuilder()
-			.rootUri("https://marketplace.quantit.tech")
+			.baseUri("https://marketplace.quantit.tech")
 			.defaultHeader("Authorization", String.format("Bearer %s", System.getenv("NS_DS_SECRET")))
 			.build();
 

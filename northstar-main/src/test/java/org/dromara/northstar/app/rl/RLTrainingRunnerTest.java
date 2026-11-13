@@ -25,6 +25,7 @@ import java.util.concurrent.Semaphore;
 import java.util.concurrent.atomic.AtomicInteger;
 
 import org.dromara.northstar.common.model.DealRecord;
+import org.dromara.northstar.common.model.rl.RLEvaluationMetrics;
 import org.dromara.northstar.common.model.rl.RLRoundMetrics;
 import org.dromara.northstar.common.model.rl.RLTrainingStatus;
 import org.dromara.northstar.rl.model.RLModelStore;
@@ -244,6 +245,37 @@ class RLTrainingRunnerTest {
 			assertEquals(1.0, m.getEvalReturn(), 1e-9, "验证时段收益率 1%");
 		}
 		verify(env0, times(2)).evaluate();
+	}
+
+	/* ---------- 独立测试评估（testStartDate） ---------- */
+
+	@Test
+	void testEvaluationRunsOnlyOnFinalRound() {
+		record.setTotalRounds(2);
+		record.setTestStartDate("2024-03-15");
+		when(env0.evaluateTest("2024-03-15"))
+				.thenReturn(new TradingEnvironment.EvalOutcome(List.of(), 100_000, 101_000));
+
+		runToEnd(newRunner(List.of(env0), new Semaphore(1)));
+
+		List<RLRoundMetrics> metrics = record.getMetrics();
+		assertEquals(2, metrics.size());
+		assertNull(metrics.get(0).getTestEvaluation(), "非末轮不做独立测试评估");
+		RLEvaluationMetrics testEval = metrics.get(1).getTestEvaluation();
+		assertNotNull(testEval, "末轮应产出独立测试评估");
+		assertEquals("NO_TRADES", testEval.getStatus());
+		assertEquals(1.0, testEval.getReturnPct(), 1e-9, "独立测试时段收益率 1%");
+		verify(env0, times(1)).evaluateTest("2024-03-15");
+	}
+
+	@Test
+	void testEvaluationSkippedWhenTestStartDateUnset() {
+		record.setTotalRounds(2);
+
+		runToEnd(newRunner(List.of(env0), new Semaphore(1)));
+
+		assertNull(record.getMetrics().get(1).getTestEvaluation(), "未配置独立测试起始日时不评估");
+		verify(env0, never()).evaluateTest(anyString());
 	}
 
 	/* ---------- winRate / profitFactor 纯函数 ---------- */

@@ -46,8 +46,8 @@ class MarketDataControllerTest {
 			.channelType(ChannelType.PLAYBACK)
 			.gatewayUsage(GatewayUsage.MARKET_DATA)
 			.subscribedContracts(List.of(ContractSimpleInfo.builder()
-					.id("BTCUSDT@BINANCE@SWAP@PLAYBACK")
-					.unifiedSymbol("BTCUSDT@BINANCE@SWAP")
+					.id("ao0000@SHFE@FUTURES@PLAYBACK")
+					.unifiedSymbol("ao0000@SHFE@FUTURES")
 					.channelType(ChannelType.PLAYBACK)
 					.build()))
 			.settings(PlaybackGatewaySettings.builder()
@@ -72,7 +72,7 @@ class MarketDataControllerTest {
 	void testRange() throws Exception {
 		long from = System.currentTimeMillis() - TimeUnit.DAYS.toMillis(1);
 		long to = System.currentTimeMillis();
-		String result = mvc.perform(MockMvcRequestBuilders.get("/northstar/marketdata/range/BTCUSDT@BINANCE@SWAP@PLAYBACK/15m?fromTime="+from+"&toTime="+to))
+		String result = mvc.perform(MockMvcRequestBuilders.get("/northstar/marketdata/range/ao0000@SHFE@FUTURES@PLAYBACK/15m?fromTime="+from+"&toTime="+to))
 		.andExpect(status().isOk())
 		.andReturn().getResponse().getContentAsString();
 		JsonMapper mapper = new JsonMapper();
@@ -82,11 +82,11 @@ class MarketDataControllerTest {
 	}
 	
 	@Test
-	void testRangeCrypto() throws Exception {
+	void testRange2() throws Exception {
 		LocalDateTime now = LocalDateTime.now();
 		LocalDateTime lastWeek = now.minusWeeks(2);
 		String timeRange = String.format("?fromTime=%d&toTime=%d", CommonUtils.localDateTimeToMills(lastWeek), CommonUtils.localDateTimeToMills(now));
-		String result = mvc.perform(MockMvcRequestBuilders.get("/northstar/marketdata/range/BTCUSDT@BINANCE@SWAP@PLAYBACK/1wk" + timeRange))
+		String result = mvc.perform(MockMvcRequestBuilders.get("/northstar/marketdata/range/ao0000@SHFE@FUTURES@PLAYBACK/1wk" + timeRange))
 		.andExpect(status().isOk())
 		.andReturn().getResponse().getContentAsString();
 		JsonMapper mapper = new JsonMapper();
@@ -96,11 +96,11 @@ class MarketDataControllerTest {
 	}
 
 	@Test
-	void testRangeDailyCrypto() throws Exception {
+	void testRangeDaily() throws Exception {
 		LocalDateTime now = LocalDateTime.now();
 		LocalDateTime lastWeek = now.minusWeeks(1);
 		String timeRange = String.format("?fromTime=%d&toTime=%d", CommonUtils.localDateTimeToMills(lastWeek), CommonUtils.localDateTimeToMills(now));
-		String result = mvc.perform(MockMvcRequestBuilders.get("/northstar/marketdata/range/BTCUSDT@BINANCE@SWAP@PLAYBACK/1d" + timeRange))
+		String result = mvc.perform(MockMvcRequestBuilders.get("/northstar/marketdata/range/ao0000@SHFE@FUTURES@PLAYBACK/1d" + timeRange))
 		.andExpect(status().isOk())
 		.andReturn().getResponse().getContentAsString();
 		JsonMapper mapper = new JsonMapper();
@@ -115,11 +115,11 @@ class MarketDataControllerTest {
 	}
 	
 	@Test
-	void testRangeMinutelyCrypto() throws Exception {
+	void testRangeMinutely() throws Exception {
 		LocalDateTime now = LocalDateTime.now();
 		LocalDateTime lastWeek = now.minusWeeks(1);
 		String timeRange = String.format("?fromTime=%d&toTime=%d", CommonUtils.localDateTimeToMills(lastWeek), CommonUtils.localDateTimeToMills(now));
-		String result = mvc.perform(MockMvcRequestBuilders.get("/northstar/marketdata/range/BTCUSDT@BINANCE@SWAP@PLAYBACK/1m" + timeRange))
+		String result = mvc.perform(MockMvcRequestBuilders.get("/northstar/marketdata/range/ao0000@SHFE@FUTURES@PLAYBACK/1m" + timeRange))
 		.andExpect(status().isOk())
 		.andReturn().getResponse().getContentAsString();
 		JsonMapper mapper = new JsonMapper();
@@ -134,11 +134,11 @@ class MarketDataControllerTest {
 	}
 	
 	@Test
-	void testRangeQuarterlyCrypto() throws Exception {
+	void testRangeQuarterly() throws Exception {
 		LocalDateTime now = LocalDateTime.now();
 		LocalDateTime lastWeek = now.minusWeeks(1);
 		String timeRange = String.format("?fromTime=%d&toTime=%d", CommonUtils.localDateTimeToMills(lastWeek), CommonUtils.localDateTimeToMills(now));
-		String result = mvc.perform(MockMvcRequestBuilders.get("/northstar/marketdata/range/BTCUSDT@BINANCE@SWAP@PLAYBACK/15m" + timeRange))
+		String result = mvc.perform(MockMvcRequestBuilders.get("/northstar/marketdata/range/ao0000@SHFE@FUTURES@PLAYBACK/15m" + timeRange))
 		.andExpect(status().isOk())
 		.andReturn().getResponse().getContentAsString();
 		JsonMapper mapper = new JsonMapper();

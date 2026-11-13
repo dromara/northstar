@@ -35,3 +35,4 @@ build/
 /data/
 /.flattened-pom.xml
 /northstar-dist/
+northstar-copilot/.flattened-pom.xml
