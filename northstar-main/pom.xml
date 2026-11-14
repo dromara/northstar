@@ -86,14 +86,6 @@
 			<artifactId>hutool-crypto</artifactId>
 		</dependency>
 		<dependency>
-		    <groupId>com.squareup.okhttp3</groupId>
-		    <artifactId>okhttp</artifactId>
-		</dependency>
-		<dependency>
-			<groupId>commons-codec</groupId>
-			<artifactId>commons-codec</artifactId>
-		</dependency>
-		<dependency>
 		    <groupId>com.auth0</groupId>
 		    <artifactId>java-jwt</artifactId>
 		</dependency>
@@ -180,6 +172,13 @@
     			<artifactId>spring-boot-maven-plugin</artifactId>
     			<configuration>
     				<outputDirectory>../northstar-dist</outputDirectory>
+    				<!-- lombok 仅编译期使用，不打入产物 -->
+    				<excludes>
+    					<exclude>
+    						<groupId>org.projectlombok</groupId>
+    						<artifactId>lombok</artifactId>
+    					</exclude>
+    				</excludes>
     			</configuration>
 			</plugin>
 			<plugin>

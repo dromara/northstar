@@ -19,5 +19,9 @@
 		<groupId>org.dromara.northstar.pro</groupId>
 		<artifactId>northstar-rl</artifactId>
 	</dependency>
+	<dependency>
+		<groupId>org.projectlombok</groupId>
+		<artifactId>lombok</artifactId>
+	</dependency>
   </dependencies>
 </project>

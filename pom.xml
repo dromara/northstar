@@ -23,12 +23,10 @@
     <revision>${northstar-version}</revision>
     <lombok-version>1.18.46</lombok-version>
     <commons-lang3-version>3.17.0</commons-lang3-version>
-    <commons-codec-version>1.16.0</commons-codec-version>
     <commons-io-version>2.15.1</commons-io-version>
     <commons-math-version>3.6.1</commons-math-version>
     <guava-version>33.0.0-jre</guava-version>
     <protobuf-version>4.28.3</protobuf-version>
-    <protobuf-java-format-version>1.4</protobuf-java-format-version>
     <disruptor-version>3.4.4</disruptor-version>
     <hutool-version>5.7.22</hutool-version>
     <jackson-version>2.22.3</jackson-version>
@@ -95,11 +93,8 @@
         <groupId>org.projectlombok</groupId>
         <artifactId>lombok</artifactId>
         <version>${lombok-version}</version>
-      </dependency>
-      <dependency>
-        <groupId>commons-codec</groupId>
-        <artifactId>commons-codec</artifactId>
-        <version>${commons-codec-version}</version>
+        <scope>provided</scope>
+        <optional>true</optional>
       </dependency>
       <dependency>
         <groupId>com.google.guava</groupId>
@@ -144,16 +139,6 @@
         <version>4.12.0</version>
       </dependency>
       <dependency>
-        <groupId>com.squareup.okhttp3</groupId>
-        <artifactId>okhttp-sse</artifactId>
-        <version>4.12.0</version>
-      </dependency>
-      <dependency>
-        <groupId>com.squareup.okhttp3</groupId>
-        <artifactId>logging-interceptor</artifactId>
-        <version>4.12.0</version>
-      </dependency>
-      <dependency>
         <groupId>com.squareup.retrofit2</groupId>
         <artifactId>retrofit</artifactId>
         <version>${retrofit2.version}</version>
@@ -194,16 +179,6 @@
         <groupId>com.google.protobuf</groupId>
         <artifactId>protobuf-java</artifactId>
         <version>${protobuf-version}</version>
-      </dependency>
-      <dependency>
-        <groupId>com.google.protobuf</groupId>
-        <artifactId>protobuf-java-util</artifactId>
-        <version>${protobuf-version}</version>
-      </dependency>
-      <dependency>
-        <groupId>com.googlecode.protobuf-java-format</groupId>
-        <artifactId>protobuf-java-format</artifactId>
-        <version>${protobuf-java-format-version}</version>
       </dependency>
       <dependency>
         <groupId>com.google.errorprone</groupId>
