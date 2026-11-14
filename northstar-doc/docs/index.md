@@ -4,7 +4,7 @@ layout: home
 hero:
   name: Northstar 盈富量化
   text: 使用文档
-  tagline: 一站式量化交易平台 —— 历史回放 · 模拟盘 · 程序化交易 · 多账户 · 操盘手训练
+  tagline: 一站式量化交易平台 —— 历史回放 · 模拟盘 · 程序化交易 · 多账户 · 操盘手训练 · 强化学习训练 · AI 智能分析
   actions:
     - theme: brand
       text: 快速上手
@@ -29,4 +29,10 @@ features:
   - title: 🎯 操盘手训练
     details: 历史回放 + 模拟盘手工交易组合成的复盘训练场，随时随地磨练盘感与交易纪律。
     link: /features/training
+  - title: 🧠 强化学习训练
+    details: 让神经网络在历史行情中自我试错、习得交易策略；任务化训练、版本化血缘、验证达标后人工上线。
+    link: /features/rl-training
+  - title: ✨ AI 智能分析
+    details: 接入多家大模型平台，一键生成带证据的训练分析报告，并可围绕指标与调参持续追问。
+    link: /features/ai-analysis
 ---

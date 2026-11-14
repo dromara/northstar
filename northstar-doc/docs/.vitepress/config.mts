@@ -3,7 +3,7 @@ import { defineConfig } from 'vitepress'
 export default defineConfig({
   lang: 'zh-CN',
   title: 'Northstar 使用文档',
-  description: 'Northstar 盈富量化交易平台使用文档：历史回放、模拟盘交易、程序化交易、多账户交易、操盘手训练',
+  description: 'Northstar 盈富量化交易平台使用文档：历史回放、模拟盘交易、程序化交易、多账户交易、操盘手训练、强化学习训练与 AI 智能分析',
   cleanUrls: true,
   lastUpdated: true,
 
@@ -23,7 +23,9 @@ export default defineConfig({
           { text: '模拟盘交易', link: '/features/sim-trading' },
           { text: '程序化交易', link: '/features/auto-trading' },
           { text: '多账户交易', link: '/features/multi-account' },
-          { text: '操盘手训练', link: '/features/training' }
+          { text: '操盘手训练', link: '/features/training' },
+          { text: '强化学习训练', link: '/features/rl-training' },
+          { text: 'AI 智能分析', link: '/features/ai-analysis' }
         ]
       },
       {
@@ -55,7 +57,9 @@ export default defineConfig({
           { text: '模拟盘交易', link: '/features/sim-trading' },
           { text: '程序化交易', link: '/features/auto-trading' },
           { text: '多账户交易', link: '/features/multi-account' },
-          { text: '操盘手训练', link: '/features/training' }
+          { text: '操盘手训练', link: '/features/training' },
+          { text: '强化学习训练', link: '/features/rl-training' },
+          { text: 'AI 智能分析', link: '/features/ai-analysis' }
         ]
       },
       {

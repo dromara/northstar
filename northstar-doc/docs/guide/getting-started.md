@@ -77,4 +77,5 @@
 2. **[历史回放](/features/playback)**：创建 PLAYBACK 回放网关 → 在"多图同列"观看历史行情重演；
 3. **[操盘手训练](/features/training)**：回放 + 模拟账户组合，进行手工复盘训练；
 4. **[程序化交易](/features/auto-trading)**：创建回测模组验证策略 → 模拟盘试运行 → 实盘；
-5. **[多账户交易](/features/multi-account)**：接入多个实盘账户，统一管理。
+5. **[多账户交易](/features/multi-account)**：接入多个实盘账户，统一管理；
+6. **[强化学习训练](/features/rl-training)**：让 AI 模型在历史行情中自学交易策略，配合 [AI 智能分析](/features/ai-analysis) 复盘指标与调参。
