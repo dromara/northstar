@@ -168,7 +168,16 @@ public class ModuleService implements CommandLineRunner {
 				.build();
 	}
 	
+	private static <T> List<T> nullSafe(List<T> list) {
+		return list == null ? List.of() : list;
+	}
+
 	private void validateSettings(ModuleDescription md) {
+		// 必填项校验：模组必须绑定账户与合约，缺失时返回业务异常而非空指针
+		if(md.getBindedAccounts() == null || md.getBindedAccounts().isEmpty()
+				|| md.getBindedContracts() == null || md.getBindedContracts().isEmpty()) {
+			throw new OperationException("error.missing_module_binding");
+		}
 		// 回测模组只能使用绑定了回放网关的账户
 		List<ContractSimpleInfo> playbackContracts = md.getBindedContracts().stream().filter(csi -> csi.getChannelType() == ChannelType.PLAYBACK).toList();
 		if(!playbackContracts.isEmpty() && md.getUsage() != ModuleUsage.PLAYBACK) {
@@ -191,10 +200,10 @@ public class ModuleService implements CommandLineRunner {
 		IModule module = moduleMgr.get(Identifier.of(md.getName()));
 		ModuleDescription md0 = module.getModuleContext().getModuleDescription();
 		if(!module.getModuleContext().getState().isEmpty()) {
-			Set<String> accountNames = md.getBindedAccounts().stream().collect(Collectors.toSet());
-			Set<String> accountNames0 = md0.getBindedAccounts().stream().collect(Collectors.toSet());
-			Set<String> bindedContracts = md.getBindedContracts().stream().map(ContractSimpleInfo::getUnifiedSymbol).collect(Collectors.toSet());
-			Set<String> bindedContracts0 = md0.getBindedContracts().stream().map(ContractSimpleInfo::getUnifiedSymbol).collect(Collectors.toSet());
+			Set<String> accountNames = nullSafe(md.getBindedAccounts()).stream().collect(Collectors.toSet());
+			Set<String> accountNames0 = nullSafe(md0.getBindedAccounts()).stream().collect(Collectors.toSet());
+			Set<String> bindedContracts = nullSafe(md.getBindedContracts()).stream().map(ContractSimpleInfo::getUnifiedSymbol).collect(Collectors.toSet());
+			Set<String> bindedContracts0 = nullSafe(md0.getBindedContracts()).stream().map(ContractSimpleInfo::getUnifiedSymbol).collect(Collectors.toSet());
 			if(!accountNames.equals(accountNames0) || !bindedContracts.equals(bindedContracts0)) {
 				throw new OperationException("error.update_forbidden_when_holding");
 			}

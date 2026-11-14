@@ -154,11 +154,17 @@ abstract class RestE2ESupport {
 				.build();
 	}
 
+	/** 序列化用 Jackson 而非 fastjson2：GatewayDescription.settings 是 Object 字段，
+	 *  fastjson2 对 Object 字段按首个值类型缓存写入器，单 JVM 内多测试类混跑时
+	 *  存在被其他序列化污染的顺序敏感问题（曾导致 settings 被序列化为 {}） */
+	private static final tools.jackson.databind.json.JsonMapper JSON_MAPPER = new tools.jackson.databind.json.JsonMapper();
+
 	/** 通过 REST 创建网关并断言成功 */
 	protected void createGateway(Auth auth, GatewayDescription gd) throws Exception {
+		String body = JSON_MAPPER.writeValueAsString(gd);
 		MvcResult result = mvc.perform(authed(auth, post("/northstar/gateway/create")
 					.contentType(MediaType.APPLICATION_JSON)
-					.content(JSON.toJSONString(gd))))
+					.content(body)))
 				.andReturn();
 		org.assertj.core.api.Assertions.assertThat(result.getResponse().getStatus())
 				.as("创建网关" + gd.getGatewayId() + "失败：" + result.getResponse().getContentAsString())

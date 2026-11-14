@@ -46,29 +46,36 @@ public class ResetController {
 		rlTrainingService.resetAll();
 		// 移除模组
 		moduleService.getModules().stream()
-			.forEach(m -> moduleService.removeModule(m.getDescription().getName()));
+			.forEach(m -> tryRun(() -> moduleService.removeModule(m.getDescription().getName()), "模组"));
 		// 全部断开
 		gwService.findAllGateway().stream()
-			.forEach(gw -> gwService.disconnect(gw.getDescription().getGatewayId()));
+			.forEach(gw -> tryRun(() -> gwService.disconnect(gw.getDescription().getGatewayId()), "网关"));
 		// 移除交易网关
 		gwService.findAllGateway().stream()
 			.filter(gw -> gw.getDescription().getGatewayUsage() == GatewayUsage.TRADE)
-			.forEach(gw -> 
-				gwService.removeGateway(gw.getDescription().getGatewayId())
-			);
+			.forEach(gw -> tryRun(() -> gwService.removeGateway(gw.getDescription().getGatewayId()), "交易网关"));
 		// 移除行情网关
 		gwService.findAllGateway().stream()
 			.filter(gw -> gw.getDescription().getGatewayUsage() == GatewayUsage.MARKET_DATA)
-			.forEach(gw -> 
-				gwService.removeGateway(gw.getDescription().getGatewayId())
-			);
+			.forEach(gw -> tryRun(() -> gwService.removeGateway(gw.getDescription().getGatewayId()), "行情网关"));
 		// 移除自定义指标
 		customIndicatorService.findAll().stream()
-			.forEach(ind -> customIndicatorService.delete(ind.getId()));
+			.forEach(ind -> tryRun(() -> customIndicatorService.delete(ind.getId()), "指标"));
 		
 		// 移除合约配置
-		contractConfigService.findAll("", true).stream().forEach(vo -> contractConfigService.resetToDefault(vo.getContractId()));
+		contractConfigService.findAll("", true).stream()
+			.forEach(vo -> tryRun(() -> contractConfigService.resetToDefault(vo.getContractId()), "合约配置"));
 		
 		broadcastHandler.resetCache();
+	}
+
+	// 重置是尽力而为的清理：内存态与库表可能因同 JVM 内其他 Spring 上下文的操作而脱节，
+	// 单项失败不应中断整体重置
+	private void tryRun(Runnable action, String category) {
+		try {
+			action.run();
+		} catch (Exception e) {
+			log.warn("重置{}时忽略异常：{}", category, e.getMessage());
+		}
 	}
 }

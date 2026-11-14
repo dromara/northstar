@@ -175,8 +175,7 @@ class ModuleLifecycleIT extends RestE2ESupport {
 
 	@Test
 	void 缺少必填项创建模组应被拦截() throws Exception {
-		// 不绑定账户与合约
-		// 注：当前实现对缺省字段返回 500（NPE 兜底），而非 4xx 参数校验，属于待改进项（见差距分析）
+		// 不绑定账户与合约，应返回 406 业务校验错误
 		ModuleDescription incomplete = ModuleDescription.builder()
 				.name("非法模组")
 				.type(ModuleType.SPECULATION)
@@ -192,7 +191,7 @@ class ModuleLifecycleIT extends RestE2ESupport {
 		mvc.perform(authed(auth, post("/northstar/module")
 					.contentType(MediaType.APPLICATION_JSON)
 					.content(JSON.toJSONString(incomplete))))
-				.andExpect(status().is5xxServerError());
+				.andExpect(status().isNotAcceptable());
 	}
 
 	@Test

@@ -5,7 +5,6 @@ import org.dromara.northstar.common.event.AbstractEventHandler;
 import org.dromara.northstar.common.event.GenericEventHandler;
 import org.dromara.northstar.common.event.NorthstarEvent;
 import org.dromara.northstar.common.event.NorthstarEventType;
-import org.dromara.northstar.common.exception.NoSuchGatewayException;
 import org.dromara.northstar.common.model.Identifier;
 import org.dromara.northstar.data.IGatewayRepository;
 import org.dromara.northstar.gateway.Gateway;
@@ -36,8 +35,10 @@ public class ConnectionHandler extends AbstractEventHandler implements GenericEv
 	public void doHandle(NorthstarEvent e) {
 		String gatewayId = (String) e.getData();
 		Identifier id = Identifier.of(gatewayId);
+		// 事件是异步处理的，网关可能在此之前已被移除，此时无需任何操作
 		if(!gatewayMgr.contains(id)) {
-			throw new NoSuchGatewayException(gatewayId);
+			log.debug("[{}]-就绪事件到达时网关已移除，忽略", gatewayId);
+			return;
 		}
 		log.info("[{}]-已可用", gatewayId);
 		Gateway gateway = gatewayMgr.get(id);

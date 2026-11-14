@@ -108,7 +108,10 @@ server:
     enabled: true
 spring:
   datasource:
-    url: jdbc:h2:mem:testdb
+    # 与 unittest 等 profile 使用独立的内存库：H2 mem 数据库按名字在 JVM 内共享，
+    # 单 JVM 混跑测试（如 IDE 全量执行）时，其他 profile 的测试上下文会删改同库数据，
+    # 导致 e2e 上下文内存态与库表脱节
+    url: jdbc:h2:mem:e2edb
   config:
     activate:
       on-profile: e2e

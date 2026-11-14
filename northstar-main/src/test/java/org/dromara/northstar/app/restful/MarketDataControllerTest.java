@@ -70,7 +70,8 @@ class MarketDataControllerTest {
 	
 	@Test
 	void testRange() throws Exception {
-		long from = System.currentTimeMillis() - TimeUnit.DAYS.toMillis(1);
+		// 窗口取最近一周：窗口过短时，收盘后或非交易日运行会落入无行情时段导致空结果
+		long from = System.currentTimeMillis() - TimeUnit.DAYS.toMillis(13);
 		long to = System.currentTimeMillis();
 		String result = mvc.perform(MockMvcRequestBuilders.get("/northstar/marketdata/range/ao0000@SHFE@FUTURES@PLAYBACK/15m?fromTime="+from+"&toTime="+to))
 		.andExpect(status().isOk())
