@@ -7,6 +7,8 @@ import java.util.concurrent.TimeUnit;
 
 import org.springframework.stereotype.Component;
 
+import com.google.common.net.InetAddresses;
+
 import jakarta.servlet.http.HttpServletRequest;
 import lombok.extern.slf4j.Slf4j;
 
@@ -22,7 +24,10 @@ public class MaliciousIPCollector {
 	
 	public void log(HttpServletRequest req) {
 		String ip = req.getRemoteAddr();
-		log.info("记录可疑IP：{}", ip);
+		log.info("记录可疑IP：{}，路径：{}", ip, req.getRequestURI());
+		if(isLoopback(ip)) {	// 本机回环地址不参与统计，避免本地调试或E2E测试被误封
+			return;
+		}
 		suspectIPMap.computeIfAbsent(ip, _ -> new ConcurrentLinkedQueue<>());
 		ConcurrentLinkedQueue<Long> cacheQ = suspectIPMap.get(ip);
 		cacheQ.offer(System.currentTimeMillis());
@@ -36,5 +41,9 @@ public class MaliciousIPCollector {
 		return suspectIPMap.containsKey(ip) 
 				&& suspectIPMap.get(ip).size() == MAX_REQ
 				&& System.currentTimeMillis() - suspectIPMap.get(ip).peek() < DAY;
+	}
+	
+	private boolean isLoopback(String ip) {
+		return InetAddresses.isInetAddress(ip) && InetAddresses.forString(ip).isLoopbackAddress();
 	}
 }

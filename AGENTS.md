@@ -424,7 +424,7 @@ mvn -pl northstar-copilot -am test -DskipTests=false
 
 - 账号连续登录失败 3 次后的锁定只在 `prod` Profile 生效。
 - `LoginIPLockService` 对同一 IP 连续失败 5 次冻结 1 小时；冻结期间再次失败升级为封禁 1 天。
-- `MaliciousIPCollector` 记录 404 来源 IP，一天内累计达到 10 次后，`MaliciousRequestFilter` 拒绝其请求。
+- `MaliciousIPCollector` 记录 404 来源 IP 与请求路径，一天内累计达到 10 次后，`MaliciousRequestFilter` 拒绝其请求；本机回环地址（127.0.0.1、::1 等）只记录日志不参与计数，避免本地调试与 E2E 测试被误封。
 - CORS 当前允许任意 Origin Pattern、任意方法/请求头并允许凭据，同时暴露 `token` 响应头；收紧部署边界时需同步评估前端 Cookie 与 CSRF 流程。
 
 ### 密钥与令牌
