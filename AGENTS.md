@@ -66,7 +66,7 @@ northstar/
 - Fastjson2 是项目主要 JSON 工具之一；同时存在 Jackson 2（项目代码/Retrofit）和 Boot 4 使用的 Jackson 3（`tools.jackson`），修改序列化行为时不要混用 API。
 - OkHttp、Retrofit、Guava、Apache Commons、Hutool Crypto、Spring Retry。
 - `smart` Maven Profile 为 `northstar-main` 增加 TensorFlow Java 0.5.0，并改变产物名。
-- `northstar-rl` 使用 DJL 0.38.0、PyTorch Engine 和 CPU 原生库；默认 classifier 为 `win-x86_64`，其他操作系统需调整 `pytorch.native.classifier`。
+- `northstar-rl` 使用 DJL 0.38.0、PyTorch Engine 和 CPU 原生库；原生库不打入运行时产物，由 DJL 首次推理时按平台自动下载到 `~/.djl.ai`（离线环境见 `northstar-rl/README.md`「PyTorch 原生库」一节）；仅 test scope 保留 win-x86_64 打包版供本模块单测使用。
 - `northstar-copilot` 使用 Spring AI 2.0.0，统一通过 OpenAI ChatModel 接入 Kimi、DeepSeek、MiniMax、GLM 和 OpenAI。
 
 ### 前端与文档
@@ -378,7 +378,7 @@ mvn -pl northstar-rl -am test -Drl.inference.test=true
 python -m pytest northstar-rl/training/tests
 ```
 
-`DqnInferenceExampleTest` 默认跳过，只有显式设置 `rl.inference.test=true` 才运行；原生库 classifier 必须与当前平台匹配。
+`DqnInferenceExampleTest` 默认跳过，只有显式设置 `rl.inference.test=true` 才运行；Windows 下使用 test scope 打包的 win-x86_64 原生库，其他平台首次运行由 DJL 自动下载。
 
 ### Copilot 测试
 

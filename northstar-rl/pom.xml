@@ -16,8 +16,6 @@
 		<maven.deploy.skip>true</maven.deploy.skip>
 		<!-- exec:java 默认主类，可用 -Dexec.mainClass=... 覆盖 -->
 		<exec.mainClass>org.dromara.northstar.rl.example.DqnInference</exec.mainClass>
-		<!-- PyTorch 原生库平台 classifier：win-x86_64 / linux-x86_64 / osx-x86_64 / osx-aarch64 -->
-		<pytorch.native.classifier>win-x86_64</pytorch.native.classifier>
 	</properties>
 
 	<dependencies>
@@ -36,12 +34,17 @@
 			<groupId>ai.djl.pytorch</groupId>
 			<artifactId>pytorch-engine</artifactId>
 		</dependency>
-		<!-- PyTorch 原生库（CPU 版），classifier 按运行平台选择 -->
+		<!--
+			PyTorch 原生库（CPU 版）：不打入运行时产物，由 DJL 在首次推理时按当前平台
+			自动下载到缓存目录（默认 ~/.djl.ai，可用 DJL_CACHE_DIR 覆盖）；
+			离线环境可预置缓存、设 PYTORCH_LIBRARY_PATH 指向本地 LibTorch，或 DJL_OFFLINE=true。
+			仅 test scope 保留 win-x86_64 打包版，使本模块单测无需联网下载。
+		-->
 		<dependency>
 			<groupId>ai.djl.pytorch</groupId>
 			<artifactId>pytorch-native-cpu</artifactId>
-			<classifier>${pytorch.native.classifier}</classifier>
-			<scope>runtime</scope>
+			<classifier>win-x86_64</classifier>
+			<scope>test</scope>
 		</dependency>
 		<dependency>
 			<groupId>org.projectlombok</groupId>

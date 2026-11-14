@@ -161,8 +161,21 @@ cd training && ~/northstar-env/rl-venv/bin/python -m pytest tests/
 ```
 
 `DqnInferenceExampleTest` 真实加载 `models/cartpole/versions/v1/model.pt` 推理，默认跳过，
-需 `-Drl.inference.test=true` 显式开启（依赖 `pytorch-native-cpu` classifier 与平台一致，
-默认 `win-x86_64`，可在 `pom.xml` 中通过 `pytorch.native.classifier` 属性切换）。
+需 `-Drl.inference.test=true` 显式开启（测试 classpath 含 win-x86_64 版 `pytorch-native-cpu`，
+Windows 上无需联网；其他平台首次运行时由 DJL 自动下载对应原生库）。
+
+## PyTorch 原生库（运行时下载）
+
+`pytorch-native-cpu` **不打入可执行产物**（仅 test scope 保留，供本模块单测使用）。
+生产运行时由 DJL 在首次推理时自动识别 OS/架构，从 `https://publish.djl.ai/pytorch/`
+下载对应平台的 CPU 原生库到缓存目录（默认 `~/.djl.ai`，可用 `DJL_CACHE_DIR` 覆盖），
+后续运行直接命中缓存。因此 Linux/macOS 部署无需再调整任何 classifier。
+
+离线/内网环境三选一：
+
+1. 在有网机器运行过一次后，把 `~/.djl.ai` 缓存目录整体拷贝到目标机器；
+2. 设置环境变量 `PYTORCH_LIBRARY_PATH` 指向本地 LibTorch 解压目录（跳过下载）；
+3. 设置 `DJL_OFFLINE=true`（或 JVM 属性 `-Dai.djl.offline=true`）强制离线模式，配合预置缓存使用。
 
 ## Python 训练环境
 
@@ -190,9 +203,9 @@ RL 策略实现 `RLStrategy` 接口（见 `RlTestStrategy` 示例），需声明
 - **新增一个 RL 模型要改哪里**：① Python 端 `training/registry.py` 按新模型名注册网络结构；
   ② Java 端新建 RLStrategy 实现并声明同名 `modelName()`；无需手工准备 metadata.json，
   首次创建训练任务时自动生成模型目录。
-- **Linux/macOS 运行**：把 `pom.xml` 里 `pytorch.native.classifier` 改成
-  `linux-x86_64` / `osx-x86_64` / `osx-aarch64` 即可。
-- **GPU 推理**：把 native 依赖换成 `pytorch-native-cuXXX` 对应 CUDA 版本即可。
+- **Linux/macOS 运行**：无需任何调整，DJL 首次推理时自动下载对应平台的原生库（见上节）。
+- **GPU 推理**：GPU 变体的原生库不在本仓库默认配置内，需自行评估引入
+  `pytorch-native-cuXXX` 及 CUDA 环境（默认仅 CPU 推理）。
 - **Windows 控制台中文乱码**：`train_round.py` 已强制 UTF-8 输出；Java 侧可执行
   `chcp 65001` 或给 JVM 加 `-Dstdout.encoding=UTF-8`。
 - **Python 环境**：训练依赖 `training/requirements.txt`（torch/numpy/gymnasium/pytest）；
