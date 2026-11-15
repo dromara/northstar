@@ -5,9 +5,9 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-import com.alibaba.fastjson2.JSON;
 import java.util.List;
 import java.util.function.BooleanSupplier;
+
 import org.dromara.northstar.NorthstarApplication;
 import org.dromara.northstar.account.AccountManager;
 import org.dromara.northstar.account.GatewayManager;
