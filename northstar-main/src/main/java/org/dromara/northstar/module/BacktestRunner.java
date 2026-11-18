@@ -326,6 +326,8 @@ public class BacktestRunner {
 							.contractId(openTrade.getContract().getContractId())
 							.name(openTrade.getContract().getName())
 							.symbol(openTrade.getContract().getSymbol())
+							.openTradeId(openTrade.getTradeId())
+							.closeTradeId(closeTrade.getTradeId())
 							.dir(dir)
 							.transactionFee((int)rec.getTransactionFee())
 							.vol(closeTrade.getVolume())

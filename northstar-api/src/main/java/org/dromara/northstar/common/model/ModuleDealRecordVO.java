@@ -18,6 +18,10 @@ public class ModuleDealRecordVO {
 	
 	private String contractId;
 	
+	private String openTradeId;
+	
+	private String closeTradeId;
+	
 	private PositionDirectionEnum dir;
 	
 	private double vol;

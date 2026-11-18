@@ -190,7 +190,7 @@ pnpm preview
 `northstar-api` 的主要包：
 
 - `common.model.core`：`Tick`、`Bar`、`Contract`、`Order`、`Trade`、`Position`、`Account`、`SubmitOrderReq` 等核心记录/模型。
-- `common.model`：网关、模组、回测、图表、通知等 Web/配置模型；RL 契约在 `common.model.rl`。
+- `common.model`：网关、模组、回测、图表、通知等 Web/配置模型；RL 契约在 `common.model.rl`；智能手工交易（复盘/策略/断言）契约在 `common.model.review`。
 - `strategy`：`TradeStrategy`、`AbstractStrategy`、`IModuleContext`、`IModuleStrategyContext`、`IAccount`、`IModuleAccount`。
 - `strategy.rl`：`RLStrategy`、`RLModelSpec`、`RLFeatureSpec`、`RLRewardContext`、`TradeAction`、预处理与算法枚举。
 - `indicator`：指标接口、抽象类与实现；`Configuration`、`Num` 位于 `indicator.model`。
@@ -198,11 +198,11 @@ pnpm preview
 - `gateway.mktdata`：行情中心、数据服务与合约定义相关实现。
 - `kline`：K 线生成和不同周期的 Bar 合并。
 - `common.event`：事件模型、事件引擎接口和处理器抽象。
-- `data`：`IGatewayRepository`、`IModuleRepository`、`IMarketDataRepository`、`IAccountRepository`。
+- `data`：`IGatewayRepository`、`IModuleRepository`、`IMarketDataRepository`、`IAccountRepository`、`IReviewNoteRepository`、`ISmartStrategyRepository`。
 
 `northstar-main` 的主要包：
 
-- `app.restful`： `/northstar/**` REST 控制器，包括网关、模组、交易、行情、回放、策略探索、自定义指标、用户、SSE、多图表、日志、元数据、通知、合约配置和 RL。
+- `app.restful`： `/northstar/**` REST 控制器，包括网关、模组、交易、行情、回放、策略探索、自定义指标、用户、SSE、多图表、日志、元数据、通知、合约配置、RL 和智能手工交易复盘（`ReviewController`，`/northstar/review/**`）。
 - `app.service`：与上述领域对应的应用服务；RL 服务独立放在 `app.rl`。
 - `app.auth`、`app.security`：Session/CSRF 校验、登录锁定与恶意请求过滤。
 - `app.rl`：训练任务生命周期、CSV 数据加载、按轮 Runner、单合约交易环境、模组沙箱和执行器装配。
@@ -210,6 +210,7 @@ pnpm preview
 - `module`：`TradeModule`、`ModuleManager`、`ModuleContext`、`ModuleAccount`、状态机、订单过滤器与回测运行器。
 - `event`：Disruptor 引擎、内部/K 线分发器及账户、连接、模组、模拟市场、持久化、通知、废单、计划交易和 SSE 处理器。
 - `data.jdbc`：Spring Data Repository、Adapter 和以 `DO` 结尾的 JPA 实体。
+- `review`：智能手工交易的复盘批注合并视图（`ReviewNoteService`）、图表上下文重建与指标重算（`ChartContextService` / `IndicatorSeriesCalculator`）、LLM 摘要压缩（`SnapshotSummarizer`）与智能策略维护；`review.llm` 封装 Copilot 大模型的总结起草/策略蒸馏/入场断言三用例（SSE 流式，仅提示不下单；断言结果仅供一次性参考，不落库）。
 - `config`：事件引擎、处理器、仓库、Web、认证、CORS 和数据源装配。
 - `trader`：画线交易执行逻辑；`support` 包含定时任务、消息与工具。
 

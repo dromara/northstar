@@ -105,6 +105,8 @@ public class TradeService {
 							.name(openTrade.getContract().getName())
 							.symbol(openTrade.getContract().getSymbol())
 							.contractId(openTrade.getContract().getContractId())
+							.openTradeId(openTrade.getTradeId())
+							.closeTradeId(closeTrade.getTradeId())
 							.dir(dir)
 							.vol(closeTrade.getVolume())
 							.profit((int)mdr.getDealProfit())

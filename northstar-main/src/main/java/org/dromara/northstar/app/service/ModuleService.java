@@ -385,6 +385,8 @@ public class ModuleService implements CommandLineRunner {
 					return ModuleDealRecordVO.builder()
 							.name(openTrade.getContract().getName())
 							.symbol(openTrade.getContract().getSymbol())
+							.openTradeId(openTrade.getTradeId())
+							.closeTradeId(closeTrade.getTradeId())
 							.dir(OrderUtils.getClosingDirection(closeTrade.getDirection()))
 							.openPrice(BigDecimal.valueOf(openTrade.getPrice()).setScale(openTrade.getContract().getPricePrecision(), RoundingMode.HALF_UP) + "")
 							.closePrice(BigDecimal.valueOf(closeTrade.getPrice()).setScale(closeTrade.getContract().getPricePrecision(), RoundingMode.HALF_UP) + "")

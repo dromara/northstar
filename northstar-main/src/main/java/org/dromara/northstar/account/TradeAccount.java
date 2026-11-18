@@ -169,6 +169,24 @@ public class TradeAccount implements IAccount {
 		return Optional.of(posTable.get(posDirection, contract));
 	}
 
+	/**
+	 * 账户当前全部持仓快照（智能分析等只读场景使用）
+	 * @return
+	 */
+	public synchronized List<Position> getPositions() {
+		return posTable.values().stream()
+				.filter(pos -> pos.position() > 0)
+				.toList();
+	}
+
+	/**
+	 * 账户最新状态（可能为 null，网关未回报过账户时）
+	 * @return
+	 */
+	public synchronized Account getAccountState() {
+		return accountState;
+	}
+
 	@Override
 	public List<Order> getPendingOrders() {
 		return pendingOrderMap.values().stream().toList();
