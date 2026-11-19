@@ -143,6 +143,11 @@ public class RLTrainingDataManager {
 			}
 			cursor = cursor.plusWeeks(1);
 		}
+		if (emptyStreak >= 4 && !cursor.isAfter(endDate)) {
+			// 连续 4 个空页即终止翻页：长期停牌等真实数据空洞会导致尾部被静默截断，必须显式告警
+			log.warn("RL 合约 {} 数据拉取在连续 4 个空页后提前终止（{} 起无数据），尾部数据可能存在空洞",
+					ic.contract().unifiedSymbol(), cursor);
+		}
 		return total;
 	}
 

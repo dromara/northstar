@@ -113,6 +113,16 @@ public class BacktestRunner {
 		    } catch (Throwable e) {
 		        log.error("策略探索任务执行失败", e);
 		        isRunning.set(false);
+		    } finally {
+		    	// 回测模组随任务结束被丢弃：给策略释放外部资源（如 RL 推理模型句柄）的机会
+		    	for(IModule m : moduleList) {
+		    		try {
+		    			m.getModuleContext().getStrategy().onDestroy();
+		    		} catch (Exception e) {
+		    			log.warn("回测模组 [{}] 策略资源释放失败：{}",
+		    					m.getModuleContext().getModuleDescription().getName(), e.getMessage());
+		    		}
+		    	}
 		    }
 		});
 	}

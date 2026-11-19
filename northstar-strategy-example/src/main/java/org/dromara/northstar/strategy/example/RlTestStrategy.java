@@ -184,6 +184,10 @@ public class RlTestStrategy extends AbstractStrategy implements RLStrategy {
 	@Override
 	public double reward(RLRewardContext ctx) {
 		// 区间收益率（百分点）为主成分；权益击穿的真失败施加重罚
+		// prevEquity 为 0/负（击穿边缘）时收益率无意义，直接给重罚下限，避免 NaN/Inf 污染经验样本
+		if (ctx.prevEquity() <= 0) {
+			return -10;
+		}
 		double r = ctx.intervalProfit() / ctx.prevEquity() * 100;
 		return ctx.episodeEnd() == EpisodeEnd.TERMINATED ? r - 10 : r;
 	}
@@ -201,8 +205,19 @@ public class RlTestStrategy extends AbstractStrategy implements RLStrategy {
 				TradeAction action = liveAgent().act(observe(bar.contract()));
 				onAction(action, bar.contract());
 			} catch (Exception e) {
-				throw new IllegalStateException("RL 推理失败", e);
+				// 推理失败（模型缺失/规格不匹配/原生库异常）不应炸掉模组事件循环：
+				// 降级为告警并跳过本次决策，等待人工检查模型配置
+				logger.warn("RL 推理失败，跳过本次决策：{}", e.getMessage());
 			}
+		}
+	}
+
+	@Override
+	public void onDestroy() {
+		// DJL Model/Predictor 持有堆外原生内存，模组卸载时必须显式关闭
+		if (liveAgent != null) {
+			liveAgent.close();
+			liveAgent = null;
 		}
 	}
 

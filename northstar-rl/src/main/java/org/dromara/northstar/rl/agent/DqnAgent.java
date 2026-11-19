@@ -162,9 +162,18 @@ public class DqnAgent<A extends Enum<A>> implements AutoCloseable {
             }
         }
         RLModelMetadata.Preprocessing pp = verMeta.getPreprocessing();
+        if (pp == null || pp.getType() == null) {
+            throw new IllegalStateException("版本 metadata 缺少预处理声明（preprocessing），无法重建推理输入变换: " + versionDir);
+        }
         Translator<float[], float[]> translator = switch (pp.getType()) {
             case "identity" -> new FloatVectorTranslator();
-            case "standardize" -> standardizing(pp.getMean(), pp.getStd());
+            case "standardize" -> {
+                if (pp.getMean() == null || pp.getStd() == null) {
+                    // 统计量在首次训练时冻结，未训练版本不存在 model.pt，走到这里说明目录损坏
+                    throw new IllegalStateException("预处理声明为 standardize 但统计量未冻结（mean/std 缺失）: " + versionDir);
+                }
+                yield standardizing(pp.getMean(), pp.getStd());
+            }
             case "custom" -> {
                 if (customPreprocessor == null) {
                     throw new IllegalStateException(

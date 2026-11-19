@@ -88,7 +88,7 @@ class RLTrainingRunnerTest {
 					.thenAnswer(inv -> new TradingEnvironment.SampleStats(10, 5, 25, inv.getArgument(1), 500));
 			when(env.evaluate()).thenReturn(new TradingEnvironment.EvalOutcome(List.of(), 100_000, 100_000));
 		}
-		when(trainExecutor.trainRound(any(), anyInt(), anyInt(), any(), anyLong(), anyInt()))
+		when(trainExecutor.trainRound(any(), anyInt(), anyInt(), any(), anyLong(), anyInt(), any()))
 				.thenReturn(new RLTrainExecutor.RLTrainResult(0.5, 300, 1000));
 	}
 
@@ -200,13 +200,36 @@ class RLTrainingRunnerTest {
 		assertEquals(0, lock.acquires.get(), "暂停中被停止，全程未获取许可");
 	}
 
+	/* ---------- 人工停止时中止训练调用 ---------- */
+
+	@Test
+	void stopAbortsInFlightTrainingRound() throws Exception {
+		record.setTotalRounds(3);
+		when(trainExecutor.trainRound(any(), anyInt(), anyInt(), any(), anyLong(), anyInt(), any())).thenAnswer(inv -> {
+			java.util.function.BooleanSupplier abortSignal = inv.getArgument(6);
+			long deadline = System.currentTimeMillis() + 10_000;
+			while (!abortSignal.getAsBoolean()) {
+				assertTrue(System.currentTimeMillis() < deadline, "停止指令应通过中止信号传递到训练调用");
+				Thread.sleep(20);
+			}
+			throw new InterruptedException("训练被人工停止");
+		});
+
+		RLTrainingRunner runner = newRunner(List.of(env0), new Semaphore(1));
+		runner.startAsync();
+		Thread.sleep(200);	// 等训练循环进入训练调用
+		runner.stop();
+		assertTrue(runner.awaitTermination(Duration.ofSeconds(30)), "训练调用被中止后循环应快速退出");
+		assertEquals(RLTrainingStatus.FINISHED, record.getStatus(), "人工停止视为完结");
+	}
+
 	/* ---------- 轮边界调参 ---------- */
 
 	@Test
 	void hyperParamChangeAtRoundBoundaryTakesEffectNextRound() throws Exception {
 		record.setTotalRounds(2);
 		List<Double> lrUsed = new ArrayList<>();
-		when(trainExecutor.trainRound(any(), anyInt(), anyInt(), any(), anyLong(), anyInt())).thenAnswer(inv -> {
+		when(trainExecutor.trainRound(any(), anyInt(), anyInt(), any(), anyLong(), anyInt(), any())).thenAnswer(inv -> {
 			lrUsed.add(inv.getArgument(3));
 			// 第一轮训练期间修改超参数（模拟 UI 轮边界调参），第二轮应生效
 			record.getHyperParams().put("epsilonStart", 0.0);
@@ -414,7 +437,7 @@ class RLTrainingRunnerTest {
 	void failsFastAfterConsecutiveIdleRounds() throws Exception {
 		record.setTotalRounds(10);
 		// 每轮都无有效梯度更新（经验池样本不足，loss=NaN）
-		when(trainExecutor.trainRound(any(), anyInt(), anyInt(), any(), anyLong(), anyInt()))
+		when(trainExecutor.trainRound(any(), anyInt(), anyInt(), any(), anyLong(), anyInt(), any()))
 				.thenReturn(new RLTrainExecutor.RLTrainResult(Double.NaN, 0, 10));
 
 		runToEnd(newRunner(List.of(env0), new Semaphore(1)));
@@ -430,7 +453,7 @@ class RLTrainingRunnerTest {
 		record.setTotalRounds(10);
 		// 每第 5 轮为有效训练轮：连续空轮最多 4 轮，不触发 fail-fast
 		AtomicInteger calls = new AtomicInteger();
-		when(trainExecutor.trainRound(any(), anyInt(), anyInt(), any(), anyLong(), anyInt())).thenAnswer(_ -> {
+		when(trainExecutor.trainRound(any(), anyInt(), anyInt(), any(), anyLong(), anyInt(), any())).thenAnswer(_ -> {
 			boolean productive = calls.incrementAndGet() % RLTrainingRunner.MAX_IDLE_ROUNDS == 0;
 			return new RLTrainExecutor.RLTrainResult(productive ? 0.5 : Double.NaN, productive ? 100 : 0, 1000);
 		});

@@ -211,6 +211,15 @@ public class ModuleService implements CommandLineRunner {
 	}
 	
 	private void unloadModule(String moduleName) {
+		// 卸载前给策略释放外部资源的机会（如 RL 推理模型句柄），失败不阻断卸载
+		IModule m = moduleMgr.get(Identifier.of(moduleName));
+		if (m != null) {
+			try {
+				m.getModuleContext().getStrategy().onDestroy();
+			} catch (Exception e) {
+				log.warn("模组 [{}] 策略资源释放失败：{}", moduleName, e.getMessage());
+			}
+		}
 		moduleMgr.remove(Identifier.of(moduleName));
 		moduleRepo.deleteSettingsByName(moduleName);
 	}

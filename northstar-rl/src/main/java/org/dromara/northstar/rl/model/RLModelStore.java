@@ -354,7 +354,9 @@ public class RLModelStore {
 		try {
 			Files.createDirectories(roundsDir(modelId, newVersion));
 			if (parent != null && inheritWeights) {
-				Files.copy(checkpointFile(modelId, baseVersion), checkpointFile(modelId, newVersion));
+				// REPLACE_EXISTING：上次 fork 在 metadata 落盘前失败时，目录下可能残留孤儿 checkpoint，不能因此永久卡死重试
+				Files.copy(checkpointFile(modelId, baseVersion), checkpointFile(modelId, newVersion),
+						java.nio.file.StandardCopyOption.REPLACE_EXISTING);
 			}
 
 			RLVersionMetadata ver = new RLVersionMetadata();

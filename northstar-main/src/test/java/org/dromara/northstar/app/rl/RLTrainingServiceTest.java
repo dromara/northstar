@@ -800,6 +800,71 @@ class RLTrainingServiceTest {
 		}));
 	}
 
+	/* ---------- 滞后快照合并守卫 ---------- */
+
+	@Test
+	void staleRunningSnapshotDoesNotOverridePausedStatusAndFeedback() {
+		RLTrainingTaskVO vo = service.createTask(dto());
+		RLTrainingTaskRecord paused = record(vo);
+		paused.setStatus(RLTrainingStatus.PAUSED);
+		RLAnalysisFeedback fb = new RLAnalysisFeedback();
+		fb.setFeedbackId("f1");
+		paused.setAnalysisFeedback(new ArrayList<>(List.of(fb)));
+		persistedAs(paused);
+
+		// 模拟训练循环持有的旧快照：状态仍停留在 RUNNING、反馈列表为空
+		RLTrainingTaskRecord stale = record(vo);
+		stale.setStatus(RLTrainingStatus.RUNNING);
+		stale.setAnalysisFeedback(new ArrayList<>());
+
+		service.persistQuietly(stale);
+
+		verify(repo, atLeastOnce()).save(argThat(doObj -> {
+			RLTrainingTaskRecord saved = doObj.convertTo();
+			return saved.getStatus() == RLTrainingStatus.PAUSED
+					&& saved.getAnalysisFeedback() != null && saved.getAnalysisFeedback().size() == 1;
+		}));
+	}
+
+	/* ---------- 算法准入（v1 仅 DQN） ---------- */
+
+	static class PpoTestStrategy extends RlTestStrategy {
+		@Override
+		public RLAlgo rlAlgo() {
+			return RLAlgo.PPO;
+		}
+
+		@Override
+		public String modelName() {
+			return "ppo-demo";
+		}
+	}
+
+	@Test
+	void createTaskRejectsPpoAlgo() {
+		PpoTestStrategy ppoStrategy = new PpoTestStrategy();
+		when(appCtx.getBeansWithAnnotation(StrategicComponent.class))
+				.thenAnswer(_ -> Map.of("rl", strategy, "ppo", ppoStrategy));
+		RLTrainingTaskDTO ppoDto = RLTrainingTaskDTO.builder()
+				.strategyClass(PpoTestStrategy.class.getName())
+				.modelId("ppo-demo")
+				.baseVersion(0)
+				.contracts(List.of("rb0000@SHFE@FUTURES"))
+				.trainStartDate("2024-02-01")
+				.validationStartDate("2024-03-01")
+				.totalRounds(2)
+				.episodesPerRound(2)
+				.initBalance(100_000d)
+				.maxHoldingBars(240)
+				.ruinThreshold(0.5)
+				.maxEpisodeDays(2000)
+				.defaultVolume(1.0)
+				.build();
+
+		IllegalArgumentException e = assertThrows(IllegalArgumentException.class, () -> service.createTask(ppoDto));
+		assertTrue(e.getMessage().contains("DQN"), e.getMessage());
+	}
+
 	/* ---------- buildRunner 真实静态校验 ---------- */
 
 	/** 不截获 buildRunner 的原生服务（验证真实的预热/时段静态校验） */
@@ -847,6 +912,31 @@ class RLTrainingServiceTest {
 		IllegalStateException e = assertThrows(IllegalStateException.class,
 				() -> rawService().buildRunner(ready));
 		assertTrue(e.getMessage().contains("时段划分无效"), e.getMessage());
+	}
+
+	@Test
+	void buildRunnerRejectsOversizedData() throws Exception {
+		RLTrainingTaskRecord ready = readyRecord();
+		IContract ic = mock(IContract.class);
+		when(ic.contract()).thenReturn(mock(org.dromara.northstar.common.model.core.Contract.class));
+		when(mktCenter.getContract(eq(ChannelType.PLAYBACK), anyString())).thenReturn(ic);
+		// 超大 List：护栏应先于任何迭代触发，get() 被调用即说明守卫失效
+		List<org.dromara.northstar.common.model.core.Bar> oversized = new java.util.AbstractList<>() {
+			@Override
+			public org.dromara.northstar.common.model.core.Bar get(int index) {
+				throw new UnsupportedOperationException("护栏应先于数据迭代触发");
+			}
+
+			@Override
+			public int size() {
+				return RLTrainingService.MAX_BARS_PER_CONTRACT + 1;
+			}
+		};
+		when(dataManager.load(eq(ready.getTaskId()), any())).thenReturn(oversized);
+
+		IllegalStateException e = assertThrows(IllegalStateException.class,
+				() -> rawService().buildRunner(ready));
+		assertTrue(e.getMessage().contains("单合约上限"), e.getMessage());
 	}
 
 	/* ---------- 删除任务（runner 注册分支）与 resetAll ---------- */

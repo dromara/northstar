@@ -76,6 +76,29 @@ class PythonTrainExecutorTest {
     }
 
     @Test
+    void toleratesMalformedNumericTokens() {
+        PythonTrainExecutor.StdoutResult acc = new PythonTrainExecutor.StdoutResult();
+        PythonTrainExecutor.parseLine("LOSS=abc TRAINED_STEPS=x BUFFER_SIZE=?", acc);
+
+        assertTrue(Double.isNaN(acc.loss), "畸形 LOSS 应兜底为 NaN 而不是抛异常");
+        assertEquals(0, acc.trainedSteps);
+        assertEquals(0, acc.bufferSize);
+
+        PythonTrainExecutor.parseLine("LOSS=inf", acc);
+        assertEquals(Double.POSITIVE_INFINITY, acc.loss, "Python 端 inf 输出应映射为 +Infinity（下游转 null）");
+        PythonTrainExecutor.parseLine("LOSS=-inf", acc);
+        assertEquals(Double.NEGATIVE_INFINITY, acc.loss);
+    }
+
+    @Test
+    void toleratesMalformedTrainMetrics() {
+        PythonTrainExecutor.StdoutResult acc = new PythonTrainExecutor.StdoutResult();
+        PythonTrainExecutor.parseLine("TRAIN_METRICS={broken-json", acc);
+
+        assertNull(acc.details.newSamples, "畸形 TRAIN_METRICS 不应拖垮整轮解析");
+    }
+
+    @Test
     void trainRoundRejectsMissingScript() {
         PythonTrainExecutor executor = new PythonTrainExecutor("python", trainingDir);
 

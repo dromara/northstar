@@ -447,11 +447,15 @@ public class ReviewLlmService {
 			return List.of(requested);
 		}
 		if(note.perspectives() != null && !note.perspectives().isEmpty()) {
-			return note.perspectives().stream()
+			List<Interval> intervals = note.perspectives().stream()
 					.map(ReviewPerspective::interval)
 					.filter(Objects::nonNull)
 					.distinct()
 					.toList();
+			if(!intervals.isEmpty()) {
+				return intervals;
+			}
+			// 视角周期全部缺失时回落到持仓时长建议，避免总结完全丢失图表上下文
 		}
 		return List.of(suggestInterval(note.closeTimestamp() - note.openTimestamp()));
 	}

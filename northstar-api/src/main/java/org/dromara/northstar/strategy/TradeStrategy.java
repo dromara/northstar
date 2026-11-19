@@ -78,4 +78,12 @@ public interface TradeStrategy extends TickDataAware, MergedBarListener, Transac
 	 * @return
 	 */
 	String name();
+
+	/**
+	 * 销毁钩子：模组被卸载（删除/重建）或回测运行结束时由框架调用，
+	 * 用于释放策略持有的外部资源（如推理模型句柄、连接、临时文件等）。
+	 * 默认空实现，持有外部资源的策略应覆盖本方法。
+	 */
+	default void onDestroy() {
+	}
 }

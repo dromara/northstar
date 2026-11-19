@@ -14,6 +14,8 @@ import java.util.Objects;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
 import java.util.concurrent.atomic.AtomicBoolean;
 
 import com.alibaba.fastjson2.JSON;
@@ -109,6 +111,16 @@ public class RLAnalysisService {
 
 	private final Map<String, Object> taskLocks = new ConcurrentHashMap<>();
 	private final Map<String, ArrayDeque<Long>> callTimes = new ConcurrentHashMap<>();
+	/**
+	 * 流式分析专用线程池：LLM 调用是分钟级阻塞 IO，必须隔离运行，
+	 * 不能用 commonPool（行情事件分发的并行流依赖它，会被饿死）
+	 */
+	private final ExecutorService llmExecutor = Executors.newVirtualThreadPerTaskExecutor();
+
+	@jakarta.annotation.PreDestroy
+	void shutdown() {
+		llmExecutor.shutdown();
+	}
 
 	public RLAnalysisCapabilityVO capability() {
 		return gateway.capability();
@@ -141,7 +153,7 @@ public class RLAnalysisService {
 					emitter.completeWithError(sendError);
 				}
 			}
-		});
+		}, llmExecutor);
 	}
 
 	private static void send(SseEmitter emitter, String event, Object data) {

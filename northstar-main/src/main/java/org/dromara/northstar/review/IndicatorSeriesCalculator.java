@@ -115,10 +115,19 @@ public class IndicatorSeriesCalculator {
 						.put(lineName, num.value());
 			}
 		}
-		String name = lines.size() == 1 ? type + intParam(params, 20, "period", "p1") : type;
+		String name = lines.size() == 1 ? type + intParam(params, defaultPeriodOf(type), "period", "p1") : type;
 		return new SnapshotIndicator(name, type, params, pointMap.entrySet().stream()
 				.map(entry -> new SnapshotIndicatorPoint(entry.getKey(), entry.getValue()))
 				.toList());
+	}
+
+	/** 各类指标主周期的缺省值（仅用于序列命名与实际计算口径一致） */
+	private static int defaultPeriodOf(String type) {
+		return switch(type) {
+			case "RSI" -> 14;
+			case "KD", "KDJ" -> 9;
+			default -> 20;
+		};
 	}
 
 	/** 依赖树按拓扑序展平（依赖在前） */

@@ -9,6 +9,8 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Random;
 import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
 import java.util.concurrent.Semaphore;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
@@ -69,6 +71,11 @@ public class RLTrainingRunner {
 	private int consecutiveIdleRounds;
 	/** 训练循环的终止句柄（删除任务前据此等待循环退出，避免滞后落库复活已删记录） */
 	private volatile CompletableFuture<Void> termination;
+	/**
+	 * 训练循环专用线程池：训练是小时/天级的长阻塞任务（含信号量等待与 Python 进程等待），
+	 * 绝不能用 commonPool——行情事件分发（ModuleHandler.parallelStream）依赖它，会被饿死
+	 */
+	private final ExecutorService runExecutor = Executors.newVirtualThreadPerTaskExecutor();
 
 	public RLTrainingRunner(RLTrainingTaskRecord record, List<TradingEnvironment> envs,
 			RLModelStore modelStore, RLTrainExecutor trainExecutor, Semaphore trainLock,
@@ -96,17 +103,19 @@ public class RLTrainingRunner {
 	}
 
 	public void startAsync() {
-		termination = CompletableFuture.runAsync(this::runLoop).exceptionally(e -> {
-			if (isTaskDeleted()) {
-				log.info("RL 训练任务 {} 已删除，训练循环退出", record.displayName());
-				return null;
-			}
-			log.error("RL 训练任务 {} 异常终止", record.displayName(), e);
-			record.setStatus(RLTrainingStatus.FAILED);
-			record.setFailReason(e.getCause() != null ? e.getCause().getMessage() : e.getMessage());
-			persistAndNotify();
-			return null;
-		});
+		termination = CompletableFuture.runAsync(this::runLoop, runExecutor)
+				.whenComplete((_, _) -> runExecutor.shutdown())
+				.exceptionally(e -> {
+					if (isTaskDeleted()) {
+						log.info("RL 训练任务 {} 已删除，训练循环退出", record.displayName());
+						return null;
+					}
+					log.error("RL 训练任务 {} 异常终止", record.displayName(), e);
+					record.setStatus(RLTrainingStatus.FAILED);
+					record.setFailReason(e.getCause() != null ? e.getCause().getMessage() : e.getMessage());
+					persistAndNotify();
+					return null;
+				});
 	}
 
 	/**
@@ -253,7 +262,7 @@ public class RLTrainingRunner {
 		int requestedGradSteps = hp.gradSteps(transitions);
 		long trainingStarted = System.currentTimeMillis();
 		RLTrainExecutor.RLTrainResult result = trainExecutor.trainRound(modelStore.modelDir(modelId),
-				targetVersion(), requestedGradSteps, lr, roundSeed, episodeBars);
+				targetVersion(), requestedGradSteps, lr, roundSeed, episodeBars, () -> stopRequested);
 		long trainingDuration = System.currentTimeMillis() - trainingStarted;
 		envs.forEach(TradingEnvironment::reloadAgent);
 

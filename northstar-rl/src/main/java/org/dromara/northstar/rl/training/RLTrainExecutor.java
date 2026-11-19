@@ -2,6 +2,7 @@ package org.dromara.northstar.rl.training;
 
 import java.nio.file.Path;
 import java.util.Map;
+import java.util.function.BooleanSupplier;
 
 /**
  * 单轮离线训练执行器：唯一的跨语言边界。
@@ -24,6 +25,16 @@ public interface RLTrainExecutor {
 	 */
 	RLTrainResult trainRound(Path modelDir, int version, int gradSteps, Double lrOverride, long seed,
 			int episodeBars) throws Exception;
+
+	/**
+	 * 可中止变体：abortSignal 置位时尽快终止底层训练进程并抛出 {@link InterruptedException}。
+	 * 任务被人工停止/删除时，避免分钟级的 Python 子进程成为孤儿继续占用资源。
+	 * 默认实现退化为不可中止（桩实现等无进程资源的场景）。
+	 */
+	default RLTrainResult trainRound(Path modelDir, int version, int gradSteps, Double lrOverride, long seed,
+			int episodeBars, BooleanSupplier abortSignal) throws Exception {
+		return trainRound(modelDir, version, gradSteps, lrOverride, seed, episodeBars);
+	}
 
 	/**
 	 * @param loss			本轮平均 loss（Python stdout 结构化输出解析而来）

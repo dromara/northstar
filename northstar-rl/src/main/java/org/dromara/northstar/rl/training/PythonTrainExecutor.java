@@ -8,6 +8,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Map;
 import java.util.concurrent.TimeUnit;
+import java.util.function.BooleanSupplier;
 
 import ai.djl.util.JsonUtils;
 import lombok.extern.slf4j.Slf4j;
@@ -38,6 +39,12 @@ public class PythonTrainExecutor implements RLTrainExecutor {
 	@Override
 	public RLTrainResult trainRound(Path modelDir, int version, int gradSteps, Double lrOverride, long seed,
 			int episodeBars) throws IOException, InterruptedException {
+		return trainRound(modelDir, version, gradSteps, lrOverride, seed, episodeBars, () -> false);
+	}
+
+	@Override
+	public RLTrainResult trainRound(Path modelDir, int version, int gradSteps, Double lrOverride, long seed,
+			int episodeBars, BooleanSupplier abortSignal) throws IOException, InterruptedException {
 		if (!Files.isRegularFile(trainingDir.resolve("train_round.py"))) {
 			throw new IllegalStateException("训练脚本不存在: " + trainingDir.resolve("train_round.py").toAbsolutePath());
 		}
@@ -78,10 +85,7 @@ public class PythonTrainExecutor implements RLTrainExecutor {
 				parseLine(line, acc);
 			}
 		}
-		if (!process.waitFor(timeoutMinutes, TimeUnit.MINUTES)) {
-			process.destroyForcibly();
-			throw new IllegalStateException("Python 训练超时（" + timeoutMinutes + " 分钟）");
-		}
+		awaitProcess(process, abortSignal);
 		int exit = process.exitValue();
 		if (exit != 0) {
 			throw new IllegalStateException("Python 训练失败，退出码 " + exit + "，stderr: " + stderrBuf);
@@ -92,6 +96,37 @@ public class PythonTrainExecutor implements RLTrainExecutor {
 				value(d.qMean), value(d.targetQMean), value(d.tdErrorMean), value(d.gradNormMean),
 				value(d.gradClippedRatio), d.bufferActionCounts == null ? Map.of() : d.bufferActionCounts,
 				d.bufferContractCounts == null ? Map.of() : d.bufferContractCounts, value(d.bufferTerminatedRatio));
+	}
+
+	/**
+	 * 等待子进程退出：轮询窗口内检查中止信号——任务被人工停止/删除时立刻销毁子进程，
+	 * 避免分钟级的孤儿 Python 进程在任务删除后继续占用 CPU/内存（甚至写已删除的目录）。
+	 */
+	private void awaitProcess(Process process, BooleanSupplier abortSignal)
+			throws InterruptedException {
+		long deadline = System.nanoTime() + TimeUnit.MINUTES.toNanos(timeoutMinutes);
+		try {
+			while (!process.waitFor(5, TimeUnit.SECONDS)) {
+				if (abortSignal.getAsBoolean()) {
+					process.destroy();
+					if (!process.waitFor(10, TimeUnit.SECONDS)) {
+						process.destroyForcibly();
+						process.waitFor();
+					}
+					throw new InterruptedException("训练被人工停止，Python 子进程已终止");
+				}
+				if (System.nanoTime() > deadline) {
+					process.destroyForcibly();
+					throw new IllegalStateException("Python 训练超时（" + timeoutMinutes + " 分钟）");
+				}
+			}
+		} catch (InterruptedException e) {
+			// 等待线程自身被中断时同样不能留下子进程
+			if (process.isAlive()) {
+				process.destroyForcibly();
+			}
+			throw e;
+		}
 	}
 
 	private static double value(Double value) {
@@ -128,6 +163,7 @@ public class PythonTrainExecutor implements RLTrainExecutor {
 	/**
 	 * 解析一行 stdout 中的 KEY=VALUE token（忽略无关 token 与畸形片段）；
 	 * LOSS 取值 "nan" 表示该轮无有效梯度更新（如经验池样本不足），按 NaN 透传。
+	 * 数值解析防御性兜底：Python 端混洗日志混入畸形 token（如 LOSS=abc、inf）不应拖垮整轮。
 	 */
 	static void parseLine(String line, StdoutResult acc) {
 		for (String token : line.trim().split("\\s+")) {
@@ -136,12 +172,48 @@ public class PythonTrainExecutor implements RLTrainExecutor {
 				continue;
 			}
 			switch (kv[0]) {
-				case "LOSS" -> acc.loss = "nan".equalsIgnoreCase(kv[1]) ? Double.NaN : Double.parseDouble(kv[1]);
-				case "TRAINED_STEPS" -> acc.trainedSteps = Integer.parseInt(kv[1]);
-				case "BUFFER_SIZE" -> acc.bufferSize = Integer.parseInt(kv[1]);
-				case "TRAIN_METRICS" -> acc.details = JsonUtils.GSON.fromJson(kv[1], TrainDetails.class);
+				case "LOSS" -> acc.loss = parseDoubleOrNan(kv[1]);
+				case "TRAINED_STEPS" -> acc.trainedSteps = parseIntOrDefault(kv[1], acc.trainedSteps);
+				case "BUFFER_SIZE" -> acc.bufferSize = parseIntOrDefault(kv[1], acc.bufferSize);
+				case "TRAIN_METRICS" -> parseTrainMetrics(kv[1], acc);
 				default -> { }
 			}
+		}
+	}
+
+	private static double parseDoubleOrNan(String s) {
+		if ("nan".equalsIgnoreCase(s)) {
+			return Double.NaN;
+		}
+		if ("inf".equalsIgnoreCase(s)) {
+			return Double.POSITIVE_INFINITY;
+		}
+		if ("-inf".equalsIgnoreCase(s)) {
+			return Double.NEGATIVE_INFINITY;
+		}
+		try {
+			return Double.parseDouble(s);
+		} catch (NumberFormatException e) {
+			return Double.NaN;
+		}
+	}
+
+	private static int parseIntOrDefault(String s, int defaultValue) {
+		try {
+			return Integer.parseInt(s);
+		} catch (NumberFormatException e) {
+			return defaultValue;
+		}
+	}
+
+	private static void parseTrainMetrics(String json, StdoutResult acc) {
+		try {
+			TrainDetails details = JsonUtils.GSON.fromJson(json, TrainDetails.class);
+			if (details != null) {
+				acc.details = details;
+			}
+		} catch (Exception e) {
+			log.warn("TRAIN_METRICS 解析失败，沿用上一轮统计: {}", e.getMessage());
 		}
 	}
 }

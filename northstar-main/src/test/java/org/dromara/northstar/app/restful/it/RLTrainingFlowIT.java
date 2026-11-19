@@ -119,7 +119,7 @@ class RLTrainingFlowIT extends RestE2ESupport {
 					LocalDate to = inv.getArgument(3);
 					return syntheticBars(from, to);	// 数据源返回时间降序
 				});
-		when(trainExecutor.trainRound(any(Path.class), anyInt(), anyInt(), any(), anyLong(), anyInt()))
+		when(trainExecutor.trainRound(any(Path.class), anyInt(), anyInt(), any(), anyLong(), anyInt(), any()))
 				.thenReturn(new RLTrainExecutor.RLTrainResult(0.123, 300, 100));
 		when(analysisGateway.capability()).thenReturn(RLAnalysisCapabilityVO.builder().defaultProvider("KIMI")
 				.providers(List.of(RLAnalysisProviderVO.builder().provider("KIMI").displayName("Kimi")
@@ -471,7 +471,7 @@ class RLTrainingFlowIT extends RestE2ESupport {
 	void pauseResumeStopLifecycle() throws Exception {
 		Auth auth = login();
 		// 慢速桩执行器让任务停留在运行中，便于观测暂停/继续
-		when(trainExecutor.trainRound(any(Path.class), anyInt(), anyInt(), any(), anyLong(), anyInt()))
+		when(trainExecutor.trainRound(any(Path.class), anyInt(), anyInt(), any(), anyLong(), anyInt(), any()))
 				.thenAnswer(_ -> {
 					Thread.sleep(300);
 					return new RLTrainExecutor.RLTrainResult(0.1, 300, 100);

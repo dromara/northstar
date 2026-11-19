@@ -95,7 +95,7 @@ public class RingArray<T> {
 	 * 实际大小
 	 * @return
 	 */
-	public int size() {
+	public synchronized int size() {
 		return (int) Stream.of(array).filter(Objects::nonNull).count();
 	}
 	

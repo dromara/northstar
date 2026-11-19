@@ -21,6 +21,8 @@ import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
 import java.util.concurrent.Semaphore;
 import java.util.stream.Stream;
 
@@ -64,6 +66,7 @@ import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
 
 import com.alibaba.fastjson2.JSON;
 
+import jakarta.annotation.PreDestroy;
 import lombok.extern.slf4j.Slf4j;
 
 /**
@@ -80,6 +83,10 @@ public class RLTrainingService implements CommandLineRunner {
 
 	/** SSE 事件名 */
 	public static final String SSE_EVENT = "RL_TRAINING";
+
+	/** 护栏：单合约/全任务装载 bar 数上限（M1 全量驻留内存，超出快速失败防 OOM） */
+	static final int MAX_BARS_PER_CONTRACT = 1_500_000;
+	static final int MAX_BARS_TOTAL = 3_000_000;
 
 	@Autowired
 	RLTrainingTaskRepository repo;
@@ -102,6 +109,16 @@ public class RLTrainingService implements CommandLineRunner {
 	private final Map<String, Object> taskPersistenceLocks = new ConcurrentHashMap<>();
 	/** 数据加载取消标记：删除 LOADING 任务时置位，异步加载循环在合约边界消费并自清残留文件 */
 	private final Set<String> loadCancelRequests = ConcurrentHashMap.newKeySet();
+	/**
+	 * 数据加载专用线程池：分钟级阻塞 I/O，绝不能用 commonPool
+	 * （行情事件分发的并行流依赖 commonPool，长任务占满会拖垮全平台行情分发）
+	 */
+	private final ExecutorService ioExecutor = Executors.newVirtualThreadPerTaskExecutor();
+
+	@PreDestroy
+	void shutdown() {
+		ioExecutor.shutdown();
+	}
 
 	/* ---------------- 目录服务 ---------------- */
 
@@ -217,6 +234,8 @@ public class RLTrainingService implements CommandLineRunner {
 		RLModelMetadata model = modelStore.syncModel(strategy);
 		Assert.isTrue(dto.getStrategyClass().equals(model.getStrategyClass()),
 				"模型与策略不匹配：模型绑定 " + model.getStrategyClass());
+		// 训练侧（Python registry）与推理侧（RLAgent）v1 仅实现 DQN，创建期拦截避免训练第一轮才失败
+		Assert.isTrue(model.getAlgo() == RLAlgo.DQN, "当前版本仅支持 DQN 算法（PPO 将在后续版本提供）");
 
 		// 超参数：字段清单来自模型的 Hyperparameter 定义，值 = 默认值 + 表单覆盖
 		Map<String, Double> hyperParams = RLAlgorithms.hyperParamDefaults(model.getAlgo());
@@ -321,7 +340,7 @@ public class RLTrainingService implements CommandLineRunner {
 		record.setDataCurrentContract(null);
 		persist(record);
 		notify(record);
-		CompletableFuture.runAsync(() -> doLoadData(record));
+		CompletableFuture.runAsync(() -> doLoadData(record), ioExecutor);
 		return toVO(record);
 	}
 
@@ -798,9 +817,20 @@ public class RLTrainingService implements CommandLineRunner {
 		List<TradingEnvironment> envs = new ArrayList<>();
 		List<RLDataSnapshot> snapshots = new ArrayList<>();
 		int idx = 0;
+		long totalBars = 0;
 		for (String unifiedSymbol : record.getContracts()) {
 			IContract ic = mktCenter.getContract(ChannelType.PLAYBACK, unifiedSymbol);
 			List<Bar> bars = dataManager.load(record.getTaskId(), ic.contract());
+			// M1 数据全量驻留内存：装载前做总量护栏，超出快速失败并给出可操作的调整建议
+			if (bars.size() > MAX_BARS_PER_CONTRACT) {
+				throw new IllegalStateException(String.format(
+						"合约 %s 数据量 %d 根超出单合约上限 %d 根，请缩短训练时段", unifiedSymbol, bars.size(), MAX_BARS_PER_CONTRACT));
+			}
+			totalBars += bars.size();
+			if (totalBars > MAX_BARS_TOTAL) {
+				throw new IllegalStateException(String.format(
+						"全部合约数据总量 %d 根超出上限 %d 根，请减少合约数量或缩短训练时段", totalBars, MAX_BARS_TOTAL));
+			}
 			snapshots.add(dataSnapshot(ic, bars));
 			int trainStartIdx = lowerBound(bars, trainStart);
 			int validationStartIdx = lowerBound(bars, validationStart);
@@ -1050,7 +1080,19 @@ public class RLTrainingService implements CommandLineRunner {
 		record.setAnalysisMessages(latest.getAnalysisMessages());
 	}
 
-	private void persistQuietly(RLTrainingTaskRecord record) {
+	/**
+	 * 用户显式指令状态（暂停/停止）不得被异步线程持有的旧快照覆盖回 RUNNING：
+	 * pause/stop 落库后，运行中的那一轮结算时仍携带 RUNNING 旧状态，
+	 * 若不加守卫会短暂回翻状态，导致紧随其后的 resume 断言失败
+	 */
+	private static void adoptUserIntentStatus(RLTrainingTaskRecord record, RLTrainingTaskRecord latest) {
+		if (record.getStatus() == RLTrainingStatus.RUNNING
+				&& (latest.getStatus() == RLTrainingStatus.PAUSED || latest.getStatus() == RLTrainingStatus.FINISHED)) {
+			record.setStatus(latest.getStatus());
+		}
+	}
+
+	void persistQuietly(RLTrainingTaskRecord record) {
 		try {
 			synchronized (taskLock(record.getTaskId())) {
 				// 任务已删除时拒绝落库：异步线程（加载/训练循环）的滞后 save 会把已删记录重新插入（复活）
@@ -1058,7 +1100,13 @@ public class RLTrainingService implements CommandLineRunner {
 					return;
 				}
 				repo.findById(record.getTaskId())
-						.ifPresent(latestDO -> mergeAnalysisState(record, latestDO.convertTo()));
+						.ifPresent(latestDO -> {
+							RLTrainingTaskRecord latest = latestDO.convertTo();
+							mergeAnalysisState(record, latest);
+							// 分析反馈由用户操作与 AI 回填两条路径并发写入，旧快照不得整段覆盖
+							record.setAnalysisFeedback(latest.getAnalysisFeedback());
+							adoptUserIntentStatus(record, latest);
+						});
 				repo.save(RLTrainingTaskDO.convertFrom(record));
 			}
 		} catch (Exception e) {

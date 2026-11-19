@@ -110,6 +110,8 @@ public class RLAnalysisModelGateway implements RLAnalysisGateway {
 		ChatClient.ChatClientRequestSpec spec = requestSpec(providerName, model, systemPrompt, userPrompt,
 				readTimeout, reasoningEffort, toolCallbacks);
 		ChatResponse response = spec.call().chatResponse();
+		Assert.notNull(response, "大模型未返回响应");
+		Assert.notNull(response.getResult(), "大模型未返回有效结果");
 		String content = response.getResult().getOutput().getText();
 		Assert.hasText(content, "大模型未返回有效内容");
 		return new Completion(content, usageOf(response), reasoningOf(response));
