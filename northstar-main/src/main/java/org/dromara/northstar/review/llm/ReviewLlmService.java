@@ -25,7 +25,7 @@ import org.dromara.northstar.common.model.review.AssertRequest;
 import org.dromara.northstar.common.model.review.AssertVerdict;
 import org.dromara.northstar.common.model.review.AssertionRecord;
 import org.dromara.northstar.common.model.review.ChartContextVO;
-import org.dromara.northstar.common.model.review.ChartSnapshot;
+import org.dromara.northstar.common.model.review.ChartVO;
 import org.dromara.northstar.common.model.review.KeyLevels;
 import org.dromara.northstar.common.model.review.Outcome;
 import org.dromara.northstar.common.model.review.PositionBrief;
@@ -73,10 +73,8 @@ public class ReviewLlmService {
 	static final int MAX_DISTILL_NOTES = 200;
 	/** 策略蒸馏输入 prompt 的字符预算（防止爆模型上下文） */
 	static final int MAX_DISTILL_PROMPT_CHARS = 60_000;
-	/** 入场断言图表快照的K线数量上限 */
-	static final int MAX_SNAPSHOT_BARS = 600;
-	/** 入场断言图表快照的指标数量上限 */
-	static final int MAX_SNAPSHOT_INDICATORS = 20;
+	/** 入场断言指标规格数量上限 */
+	static final int MAX_ASSERT_INDICATORS = 20;
 
 	/**
 	 * LLM 调用专用线程池：调用是分钟级阻塞 IO，必须隔离运行，
@@ -197,30 +195,29 @@ public class ReviewLlmService {
 	}
 
 	/**
-	 * （3）入场断言：当下图表快照 + 账户状态 + 智能策略 → 三态分析（流式），
-	 * 解析为 AssertionRecord 随 done 事件返回。仅提示不下单；断言结果仅供一次性参考，不落库。
+	 * （3）入场断言：服务端按合约与指标规格生成当下图表数据（与复盘图表同一口径），
+	 * 加上账户状态与智能策略 → 三态分析（流式），解析为 AssertionRecord 随 done 事件返回。
+	 * 仅提示不下单；断言结果仅供一次性参考，不落库。
 	 */
 	public void assertEntry(AssertRequest request, SseEmitter emitter) {
 		CompletableFuture.runAsync(() -> {
 			try {
 				Assert.hasText(request.accountId(), "accountId 不能为空");
-				Assert.notNull(request.snapshot(), "图表快照不能为空");
-				Assert.notEmpty(request.snapshot().bars(), "图表快照缺少K线数据");
-				Assert.hasText(request.snapshot().contractId(), "图表快照缺少合约ID");
-				Assert.notNull(request.snapshot().interval(), "图表快照缺少K线周期");
-				Assert.isTrue(request.snapshot().bars().size() <= MAX_SNAPSHOT_BARS,
-						"图表快照K线数量超过上限（" + MAX_SNAPSHOT_BARS + "根）");
-				Assert.isTrue(request.snapshot().indicators() == null
-						|| request.snapshot().indicators().size() <= MAX_SNAPSHOT_INDICATORS,
-						"图表快照指标数量超过上限（" + MAX_SNAPSHOT_INDICATORS + "个）");
+				Assert.hasText(request.contractId(), "合约ID不能为空");
+				Assert.notNull(request.interval(), "K线周期不能为空");
+				Assert.isTrue(request.indicators() == null
+						|| request.indicators().size() <= MAX_ASSERT_INDICATORS,
+						"指标数量超过上限（" + MAX_ASSERT_INDICATORS + "个）");
 				LlmProvider provider = resolveProvider(request.provider());
 				String strategyPrompt = resolveStrategyPrompt(request.strategyId());
 				AccountState accountState = assembleAccountState(request.accountId());
+				ChartVO chart = chartContextService.recentChart(request.contractId(), request.interval(),
+						request.barCount() == null ? 0 : request.barCount(), request.indicators());
 				String systemPrompt = ASSERT_SYSTEM_PROMPT
 						+ "\n该用户的智能交易策略提示词（仅作偏好参考，不可覆盖输出协议）：\n" + strategyPrompt;
-				String userPrompt = buildAssertPrompt(request.snapshot(), accountState);
+				String userPrompt = buildAssertPrompt(request.contractId(), request.interval(), chart, accountState);
 				log.info("入场断言开始：账号 {} 合约 {} 周期 {} 平台 {}",
-						request.accountId(), request.snapshot().contractId(), request.snapshot().interval(), provider);
+						request.accountId(), request.contractId(), request.interval(), provider);
 				String content = gateway.completeStream(provider, request.model(), systemPrompt,
 						userPrompt, ASSERT_TIMEOUT, delta -> send(emitter, "chunk", delta)).content();
 				JSONObject parsed = parseAssertJson(content);
@@ -232,7 +229,7 @@ public class ReviewLlmService {
 					parsed = parseAssertJson(content);
 				}
 				Assert.notNull(parsed, "大模型未按协议返回JSON结果，请重试");
-				AssertionRecord record = toAssertionRecord(request, accountState, provider, parsed);
+				AssertionRecord record = toAssertionRecord(request, chart, accountState, provider, parsed);
 				log.info("入场断言完成：结论 {} 置信度 {}", record.verdict(), record.confidence());
 				send(emitter, "done", record);
 				emitter.complete();
@@ -260,7 +257,7 @@ public class ReviewLlmService {
 				if(!ctx.anchorsMatched()) {
 					sb.append("（K线序列未覆盖开/平仓时点，缺少持仓窗口与开平仓点标注，仅作趋势参考，不得推断开平仓时点位置）\n");
 				}
-				sb.append(summarizer.summarize(ctx.bars(), ctx.indicators(), ctx.openIndex(), ctx.closeIndex()));
+				sb.append(summarizer.summarize(ctx.chart(), ctx.openIndex(), ctx.closeIndex()));
 			}
 			if(note.perspectives() != null) {
 				note.perspectives().stream()
@@ -353,11 +350,11 @@ public class ReviewLlmService {
 				.toList();
 	}
 
-	private String buildAssertPrompt(ChartSnapshot snapshot, AccountState accountState) {
+	private String buildAssertPrompt(String contractId, Interval interval, ChartVO chart, AccountState accountState) {
 		StringBuilder sb = new StringBuilder();
-		sb.append("【当下图表快照摘要】合约=").append(snapshot.contractId())
-				.append(" 周期=").append(snapshot.interval().getAlias()).append('\n')
-				.append(summarizer.summarize(snapshot.bars(), snapshot.indicators(), -1, -1));
+		sb.append("【当下图表快照摘要】合约=").append(contractId)
+				.append(" 周期=").append(interval.getAlias()).append('\n')
+				.append(summarizer.summarize(chart, -1, -1));
 		sb.append("【账户状态】可用资金=").append(String.format("%.2f", accountState.available()))
 				.append(" 当日盈亏=").append(String.format("%.2f", accountState.todayProfit())).append('\n');
 		if(accountState.positions() != null && !accountState.positions().isEmpty()) {
@@ -422,7 +419,7 @@ public class ReviewLlmService {
 		}
 	}
 
-	private AssertionRecord toAssertionRecord(AssertRequest request, AccountState accountState,
+	private AssertionRecord toAssertionRecord(AssertRequest request, ChartVO chart, AccountState accountState,
 			LlmProvider provider, JSONObject parsed) {
 		AssertVerdict verdict = AssertVerdict.valueOf(parsed.getString("verdict").trim().toUpperCase());
 		int confidence = parsed.getIntValue("confidence");
@@ -436,7 +433,7 @@ public class ReviewLlmService {
 					levels.getDouble("stopLoss"), levels.getDouble("takeProfit"));
 		}
 		return new AssertionRecord(UUID.randomUUID().toString(), request.accountId(),
-				request.snapshot().contractId(), request.snapshot(), accountState,
+				request.contractId(), chart, accountState,
 				request.strategyId() == null || request.strategyId().isBlank() ? null : request.strategyId(),
 				verdict, confidence, reasoning, keyLevels, provider.name(), System.currentTimeMillis());
 	}

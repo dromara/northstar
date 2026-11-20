@@ -47,6 +47,7 @@ public class MarketDataController {
 						.high(bar.highPrice())
 						.low(bar.lowPrice())
 						.volume(bar.volumeDelta())
+						.turnover(bar.turnoverDelta())
 						.oi(bar.openInterest())
 						.tradingDay(bar.tradingDay().format(DateTimeConstant.D_FORMAT_INT_FORMATTER))
 						.interval(interval)

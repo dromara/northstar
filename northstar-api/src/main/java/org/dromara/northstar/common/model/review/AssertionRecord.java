@@ -8,8 +8,8 @@ public record AssertionRecord(
 		String id,
 		String accountId,
 		String contractId,
-		/** 当下图表快照 */
-		ChartSnapshot snapshot,
+		/** 当下图表数据（服务端生成的K线与指标序列） */
+		ChartVO chart,
 		/** 当下账户状态 */
 		AccountState accountState,
 		/** 引用的智能策略ID（null=未引用策略） */

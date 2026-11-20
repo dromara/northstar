@@ -23,6 +23,8 @@ public class BarVO {
 	
 	private double volume;
 	
+	private double turnover;
+	
 	private long oi;
 	
 	private String tradingDay;

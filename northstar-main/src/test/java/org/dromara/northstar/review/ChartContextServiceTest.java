@@ -2,9 +2,12 @@ package org.dromara.northstar.review;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyLong;
+import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 
@@ -15,6 +18,7 @@ import org.dromara.northstar.common.model.Identifier;
 import org.dromara.northstar.common.model.core.Bar;
 import org.dromara.northstar.common.model.core.Contract;
 import org.dromara.northstar.common.model.review.ChartContextVO;
+import org.dromara.northstar.common.model.review.ChartVO;
 import org.dromara.northstar.gateway.IContract;
 import org.dromara.northstar.gateway.mktdata.MarketCenter;
 import org.junit.jupiter.api.BeforeEach;
@@ -81,8 +85,8 @@ class ChartContextServiceTest {
 
 		assertThat(vo.anchorsMatched()).isTrue();
 		// before=1 → 修剪掉 60s/120s 两根，开仓点（240s）落在下标1，平仓点（300s）落在下标2
-		assertThat(vo.bars()).hasSize(3);
-		assertThat(vo.bars().getFirst().time()).isEqualTo(180_000);
+		assertThat(vo.chart().bars()).hasSize(3);
+		assertThat(vo.chart().bars().getFirst().getTimestamp()).isEqualTo(180_000);
 		assertThat(vo.openIndex()).isEqualTo(1);
 		assertThat(vo.closeIndex()).isEqualTo(2);
 	}
@@ -100,6 +104,35 @@ class ChartContextServiceTest {
 		assertThat(vo.dataAvailable()).isTrue();
 		assertThat(vo.anchorsMatched()).isFalse();
 		assertThat(vo.openIndex()).isEqualTo(-1);
-		assertThat(vo.bars()).hasSize(2);
+		assertThat(vo.chart().bars()).hasSize(2);
+	}
+
+	@Test
+	void recentChart_shouldTrimToLatestBars() {
+		// 模拟一次取回 500 根，要求最近 300 根时修剪为最近 300 根
+		List<Bar> bars = new ArrayList<>();
+		for(int i = 0; i < 500; i++) {
+			bars.add(barAt(60_000L * i));
+		}
+		when(marketDataService.getRangeBars(anyString(), any(Interval.class), anyLong(), anyLong()))
+				.thenReturn(bars);
+
+		ChartVO chart = service.recentChart(CONTRACT_ID, Interval.M1, 300, List.of());
+
+		assertThat(chart.bars()).hasSize(300);
+		assertThat(chart.bars().getLast().getTimestamp()).isEqualTo(60_000L * 499);
+	}
+
+	@Test
+	void recentChart_shouldRejectInvalidArgs() {
+		org.junit.jupiter.api.Assertions.assertThrows(IllegalArgumentException.class,
+				() -> service.recentChart("", Interval.M1, 0, List.of()));
+		org.junit.jupiter.api.Assertions.assertThrows(IllegalArgumentException.class,
+				() -> service.recentChart(CONTRACT_ID, null, 0, List.of()));
+		// 历史行情不可用时明确报错
+		when(marketDataService.getRangeBars(anyString(), any(Interval.class), anyLong(), anyLong()))
+				.thenReturn(List.of());
+		org.junit.jupiter.api.Assertions.assertThrows(IllegalArgumentException.class,
+				() -> service.recentChart(CONTRACT_ID, Interval.M1, 0, List.of()));
 	}
 }

@@ -4,14 +4,16 @@ import java.util.List;
 import java.util.concurrent.TimeUnit;
 
 import org.dromara.northstar.app.service.MarketDataService;
+import org.dromara.northstar.common.constant.DateTimeConstant;
 import org.dromara.northstar.common.constant.Interval;
+import org.dromara.northstar.common.model.BarVO;
 import org.dromara.northstar.common.model.DealRecord;
 import org.dromara.northstar.common.model.Identifier;
 import org.dromara.northstar.common.model.core.Bar;
 import org.dromara.northstar.common.model.core.Contract;
 import org.dromara.northstar.common.model.review.ChartContextVO;
+import org.dromara.northstar.common.model.review.ChartVO;
 import org.dromara.northstar.common.model.review.IndicatorSpec;
-import org.dromara.northstar.common.model.review.SnapshotBar;
 import org.dromara.northstar.gateway.mktdata.MarketCenter;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
@@ -22,7 +24,8 @@ import xyz.redtorch.pb.CoreField.TradeField;
 
 /**
  * 图表上下文服务：按回合的开/平仓时间窗，从历史行情重建 K 线序列（含持仓窗口前后上下文），
- * 并按图表偏好的指标规格重算指标序列。供前端图表复盘与大模型总结/蒸馏共用同一口径。
+ * 并按图表偏好的指标规格重算指标序列，统一装配为 {@link ChartVO}。
+ * 供前端图表渲染与大模型总结/断言共用同一份数据，保证「所见即所得」。
  * <p>
  * 取数需克服两个约束：数据服务单次请求存在返回数量上限；非连续交易市场存在长假（国内期货
  * 已知最多连续8天）。因此以开/平仓时间为锚不断前溯/后延，游标每页固定前移/后移（空页也移动），
@@ -36,6 +39,10 @@ public class ChartContextService {
 	public static final int DEFAULT_CONTEXT_BEFORE = 120;
 	/** 默认持仓窗口后置K线根数 */
 	public static final int DEFAULT_CONTEXT_AFTER = 20;
+	/** 断言场景默认取最近K线根数 */
+	public static final int DEFAULT_RECENT_BARS = 300;
+	/** 断言场景K线根数上限 */
+	public static final int MAX_RECENT_BARS = 600;
 	/** 取数最大翻页数 */
 	private static final int MAX_PAGES = 12;
 
@@ -92,14 +99,62 @@ public class ChartContextService {
 			log.warn("图表上下文锚点未命中：合约 {} 周期 {} 开仓 {} 平仓 {} 取回K线 {} 根（openIndex={} closeIndex={}）",
 					contractId, interval.getAlias(), openTs, closeTs, bars.size(), openIndex, closeIndex);
 		}
-		List<SnapshotBar> snapshotBars = bars.stream()
-				.map(bar -> new SnapshotBar(bar.actionTimestamp(), bar.openPrice(), bar.highPrice(),
-						bar.lowPrice(), bar.closePrice(), bar.volumeDelta(), bar.turnoverDelta()))
-				.toList();
 		Contract contract = marketCenter.getContract(Identifier.of(contractId)).contract();
-		return new ChartContextVO(contractId, interval, openTs, closeTs, snapshotBars,
-				openIndex, closeIndex, indicatorCalculator.calculate(contract, interval, bars, specs),
-				!bars.isEmpty(), anchorsMatched);
+		return new ChartContextVO(contractId, interval, openTs, closeTs,
+				assemble(contract, interval, bars, specs),
+				openIndex, closeIndex, !bars.isEmpty(), anchorsMatched);
+	}
+
+	/**
+	 * 当下图表数据（入场断言用）：以当前时刻为终点向前取最近 N 根K线并重算指标。
+	 * 注意：仅包含已完成K线，正在形成中的未收盘K线不在序列内。
+	 * @param contractId	合约
+	 * @param interval		K线周期
+	 * @param barCount		最近K线根数（<=0 取默认300，上限 {@value #MAX_RECENT_BARS}）
+	 * @param specs			指标规格清单（可空）
+	 */
+	public ChartVO recentChart(String contractId, Interval interval, int barCount, List<IndicatorSpec> specs) {
+		Assert.hasText(contractId, "合约ID不能为空");
+		Assert.notNull(interval, "K线周期不能为空");
+		int count = barCount > 0 ? Math.min(barCount, MAX_RECENT_BARS) : DEFAULT_RECENT_BARS;
+		List<Bar> bars = fetchRecentBars(contractId, interval, count);
+		Assert.notEmpty(bars, "历史行情不可用，无法生成图表数据");
+		Contract contract = marketCenter.getContract(Identifier.of(contractId)).contract();
+		return assemble(contract, interval, bars, specs);
+	}
+
+	/** 统一装配：K线转 BarVO + 指标重算为 IndicatorVO */
+	private ChartVO assemble(Contract contract, Interval interval, List<Bar> bars, List<IndicatorSpec> specs) {
+		List<BarVO> barVOs = bars.stream()
+				.map(bar -> BarVO.builder()
+						.timestamp(bar.actionTimestamp())
+						.open(bar.openPrice())
+						.high(bar.highPrice())
+						.low(bar.lowPrice())
+						.close(bar.closePrice())
+						.volume(bar.volumeDelta())
+						.turnover(bar.turnoverDelta())
+						.oi(bar.openInterest())
+						.tradingDay(bar.tradingDay() == null ? null : bar.tradingDay().format(DateTimeConstant.D_FORMAT_INT_FORMATTER))
+						.interval(interval.getAlias())
+						.build())
+				.toList();
+		return new ChartVO(barVOs, indicatorCalculator.calculate(contract, interval, bars, specs));
+	}
+
+	/**
+	 * 以当前时刻为终点向前翻页取数，凑满 count 根或取尽（游标每页固定前移，空页也移动以覆盖长假）
+	 */
+	List<Bar> fetchRecentBars(String contractId, Interval interval, int count) {
+		long pageMs = pageMillis(interval, count);
+		long to = System.currentTimeMillis();
+		long from = to - pageMs;
+		List<Bar> bars = List.of();
+		for(int page = 0; page < MAX_PAGES && bars.size() < count; page++) {
+			bars = marketDataService.getRangeBars(contractId, interval, from, to);
+			from -= pageMs;
+		}
+		return bars.size() > count ? bars.subList(bars.size() - count, bars.size()) : bars;
 	}
 
 	/**
