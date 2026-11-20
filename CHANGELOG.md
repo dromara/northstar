@@ -21,7 +21,7 @@
 - 新增 `RLAnalysisService`、`RLMetricsFactory`、`RLAnalysisModelGateway` 等：训练轮次指标计算、AI 分析报告与指标问答（chat），复用 Copilot 多平台大模型接入；API 层新增 `common.model.rl` 分析契约（报告、指标、建议、反馈等）。
 
 #### 智能手工交易复盘
-- 新增 `ReviewController`（`/northstar/review/**`）与 `review` 包：`ReviewNoteService`（复盘批注合并视图）、`ChartContextService` / `IndicatorSeriesCalculator`（图表上下文重建与指标后端重算）、`SnapshotSummarizer`（LLM 摘要压缩）、`SmartStrategyService`（智能策略维护）。
+- 新增 `ReviewController`（`/northstar/review/**`）与 `review` 包：`ReviewNoteService`（复盘批注合并视图）、`ChartContextService` / `IndicatorSeriesCalculator`（图表上下文重建与指标后端重算）、`SnapshotSummarizer`（LLM 摘要压缩）、`SmartStrategyService`（AI策略维护）。
 - 新增 `review.llm` 三用例：总结起草、策略蒸馏、入场断言（SSE 流式，仅提示不下单，断言结果不落库）。
 - 新增持久化实体与仓库：`ReviewNoteDO`、`SmartStrategyDO` 及对应 Adapter；`RLTrainingTaskDO` / `RLTrainingTaskRepository`。
 - API 层新增 `common.model.review` 复盘/策略/断言契约。
@@ -37,7 +37,7 @@
 #### 前端（`northstar-monitor-next`，独立仓库 47 个提交）
 - 新增 RL 训练任务页面（任务定义弹窗、运行时操作、重试机制与 UX 优化）。
 - 新增 RL 训练的 AI 分析页面框架与完整功能。
-- 新增智能策略页面、智能分析页面，智能复盘功能前后端接线。
+- 新增AI策略页面、AI行情分析页面，智能复盘功能前后端接线。
 - 指标改为后端运算；`IndicatorVO` → `IndicatorMetadata` 重构；模组列表加载优化。
 - 持仓线、成交量柱等图表样式优化。
 
@@ -46,6 +46,7 @@
 - 新增 `.kimi-code/skills/northstar-strategy` 策略开发技能说明；新增 `AGENTS.md` 仓库导航文档与 `.gitattributes`。
 
 ### 变更（Changed）
+- 功能命名调整：「智能策略」更名为「AI策略」、「智能分析」更名为「AI行情分析」（前端菜单与页面文案、后端错误提示与日志、默认策略命名后缀，中英文语言包同步；接口路径与类名不变）。
 - 版本号 `9.1.6` → `9.2.0`（`<northstar-version>` 统一定义，前后端对齐）。
 - **Spring Boot 3.5.11 → 4.1.1**（Spring Framework 7），JDK 保持 25；Boot 4 默认 Jackson 3（`tools.jackson`）与项目内 Jackson 2（2.22.3）并存，`application.yml` 显式对齐关键序列化默认行为以避免破坏性变化。
 - 启动方式：Spring Boot 4 可执行 jar 默认使用 `JarLauncher`，`startup.sh` 改为 `PropertiesLauncher` + `-Dloader.path` 以保留外挂策略/网关 jar 的加载能力。
