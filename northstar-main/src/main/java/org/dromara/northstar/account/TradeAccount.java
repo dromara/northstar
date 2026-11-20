@@ -170,7 +170,7 @@ public class TradeAccount implements IAccount {
 	}
 
 	/**
-	 * 账户当前全部持仓快照（智能分析等只读场景使用）
+	 * 账户当前全部持仓快照（AI行情分析等只读场景使用）
 	 * @return
 	 */
 	public synchronized List<Position> getPositions() {

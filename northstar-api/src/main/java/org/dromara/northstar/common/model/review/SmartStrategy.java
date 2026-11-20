@@ -3,7 +3,7 @@ package org.dromara.northstar.common.model.review;
 import java.util.List;
 
 /**
- * 智能策略：「智能总结」的蒸馏产物。
+ * AI策略：「智能总结」的蒸馏产物。
  * 由 LLM 策略提示词 + 生成时冻结的案例快照 + 启用状态构成，独立存续于来源账户。
  */
 public record SmartStrategy(

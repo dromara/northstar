@@ -6,7 +6,7 @@ import java.util.Optional;
 import org.dromara.northstar.common.model.review.SmartStrategy;
 
 /**
- * 智能策略持久化
+ * AI策略持久化
  */
 public interface ISmartStrategyRepository {
 

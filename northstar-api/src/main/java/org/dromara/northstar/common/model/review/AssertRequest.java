@@ -11,7 +11,7 @@ import org.dromara.northstar.common.constant.Interval;
  */
 public record AssertRequest(
 		String accountId,
-		/** 引用的智能策略ID（可空） */
+		/** 引用的AI策略ID（可空） */
 		String strategyId,
 		/** 断言目标合约 */
 		String contractId,

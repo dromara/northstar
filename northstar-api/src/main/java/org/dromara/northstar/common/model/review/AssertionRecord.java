@@ -12,7 +12,7 @@ public record AssertionRecord(
 		ChartVO chart,
 		/** 当下账户状态 */
 		AccountState accountState,
-		/** 引用的智能策略ID（null=未引用策略） */
+		/** 引用的AI策略ID（null=未引用策略） */
 		String strategyId,
 		AssertVerdict verdict,
 		/** 置信度 0-100 */

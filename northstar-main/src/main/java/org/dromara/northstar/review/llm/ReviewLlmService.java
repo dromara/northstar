@@ -166,9 +166,9 @@ public class ReviewLlmService {
 			try {
 				LlmProvider provider = resolveProvider(request.provider());
 				List<ReviewNote> judgedNotes = noteService.listJudgedNotes(request.accountId());
-				Assert.notEmpty(judgedNotes, "该账号没有已判定的复盘批注，无法蒸馏智能策略");
+				Assert.notEmpty(judgedNotes, "该账号没有已判定的复盘批注，无法蒸馏AI策略");
 				String userPrompt = buildDistillPrompt(judgedNotes);
-				log.info("智能策略蒸馏开始：账号 {} 已判定记录 {} 条 平台 {}",
+				log.info("AI策略蒸馏开始：账号 {} 已判定记录 {} 条 平台 {}",
 						request.accountId(), judgedNotes.size(), provider);
 				String prompt = gateway.completeStream(provider, request.model(), DISTILL_SYSTEM_PROMPT,
 						userPrompt, DISTILL_TIMEOUT, delta -> send(emitter, "chunk", delta)).content().trim();
@@ -185,18 +185,18 @@ public class ReviewLlmService {
 						System.currentTimeMillis(),
 						System.currentTimeMillis());
 				strategyRepo.save(strategy);
-				log.info("智能策略蒸馏完成：策略 {} 案例 {} 条", strategy.id(), strategy.cases().size());
+				log.info("AI策略蒸馏完成：策略 {} 案例 {} 条", strategy.id(), strategy.cases().size());
 				send(emitter, "done", SmartStrategyVO.of(strategy));
 				emitter.complete();
 			} catch (Exception e) {
-				fail(emitter, "智能策略蒸馏失败", e);
+				fail(emitter, "AI策略蒸馏失败", e);
 			}
 		}, llmExecutor);
 	}
 
 	/**
 	 * （3）入场断言：服务端按合约与指标规格生成当下图表数据（与复盘图表同一口径），
-	 * 加上账户状态与智能策略 → 三态分析（流式），解析为 AssertionRecord 随 done 事件返回。
+	 * 加上账户状态与AI策略 → 三态分析（流式），解析为 AssertionRecord 随 done 事件返回。
 	 * 仅提示不下单；断言结果仅供一次性参考，不落库。
 	 */
 	public void assertEntry(AssertRequest request, SseEmitter emitter) {
@@ -380,11 +380,11 @@ public class ReviewLlmService {
 
 	private String resolveStrategyPrompt(String strategyId) {
 		if(strategyId == null || strategyId.isBlank()) {
-			return "（该用户本次未引用智能策略，请仅按技术面通用原则判断）";
+			return "（该用户本次未引用AI策略，请仅按技术面通用原则判断）";
 		}
 		SmartStrategy strategy = strategyRepo.findById(strategyId)
-				.orElseThrow(() -> new IllegalArgumentException("智能策略不存在: " + strategyId));
-		Assert.isTrue(strategy.enabled(), "引用的智能策略已禁用，不参与断言");
+				.orElseThrow(() -> new IllegalArgumentException("AI策略不存在: " + strategyId));
+		Assert.isTrue(strategy.enabled(), "引用的AI策略已禁用，不参与断言");
 		return strategy.prompt();
 	}
 
@@ -469,7 +469,7 @@ public class ReviewLlmService {
 	}
 
 	private static String defaultStrategyName(String accountId) {
-		return accountId + "-" + LocalDateTime.now().format(DateTimeFormatter.ofPattern("yyyyMMdd-HHmmss")) + " 智能策略";
+		return accountId + "-" + LocalDateTime.now().format(DateTimeFormatter.ofPattern("yyyyMMdd-HHmmss")) + " AI策略";
 	}
 
 	private LlmProvider resolveProvider(String name) {

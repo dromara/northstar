@@ -1,7 +1,7 @@
 package org.dromara.northstar.common.model.review;
 
 /**
- * 智能策略摘要（列表视图，不含案例快照全文）
+ * AI策略摘要（列表视图，不含案例快照全文）
  */
 public record SmartStrategyVO(
 		String id,

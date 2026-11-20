@@ -11,7 +11,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.util.Assert;
 
 /**
- * 智能策略维护：查询、修改（名称/提示词/启停）、删除。
+ * AI策略维护：查询、修改（名称/提示词/启停）、删除。
  * 策略独立存续于来源账户，账户或交易记录被移除不影响策略及其案例快照。
  */
 @Service
@@ -32,7 +32,7 @@ public class SmartStrategyService {
 
 	public SmartStrategy get(String id) {
 		return strategyRepo.findById(id)
-				.orElseThrow(() -> new IllegalArgumentException("智能策略不存在: " + id));
+				.orElseThrow(() -> new IllegalArgumentException("AI策略不存在: " + id));
 	}
 
 	/**

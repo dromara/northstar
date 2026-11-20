@@ -5,7 +5,7 @@ import java.util.List;
 import xyz.redtorch.pb.CoreEnum.PositionDirectionEnum;
 
 /**
- * 智能策略案例：生成策略时冻结的原始交易记录快照。
+ * AI策略案例：生成策略时冻结的原始交易记录快照。
  * 快照不外联 dealRecord/账户，账户或交易记录被移除后案例仍可完整查询。
  */
 public record StrategyCase(

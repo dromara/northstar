@@ -130,7 +130,7 @@ public class ReviewController {
 	}
 
 	/**
-	 * 智能策略列表（摘要，不含案例快照全文）
+	 * AI策略列表（摘要，不含案例快照全文）
 	 */
 	@GetMapping("strategies")
 	public List<SmartStrategyVO> listStrategies() {
@@ -138,7 +138,7 @@ public class ReviewController {
 	}
 
 	/**
-	 * 智能策略详情（含提示词与全部案例快照）
+	 * AI策略详情（含提示词与全部案例快照）
 	 */
 	@GetMapping("strategy/{id}")
 	public SmartStrategy getStrategy(@PathVariable String id) {
@@ -172,7 +172,7 @@ public class ReviewController {
 	}
 
 	/**
-	 * 触发智能分析（SSE 流式；事件：chunk / done / error）。仅提示不下单。
+	 * 触发AI行情分析（SSE 流式；事件：chunk / done / error）。仅提示不下单。
 	 */
 	@PostMapping(value = "assert", produces = MediaType.TEXT_EVENT_STREAM_VALUE)
 	public SseEmitter assertEntry(@RequestBody AssertRequest request) {
