@@ -15,7 +15,7 @@ import java.util.stream.Collectors;
 import org.dromara.northstar.common.constant.Interval;
 import org.dromara.northstar.common.model.ContractChartDescription;
 import org.dromara.northstar.common.model.ContractSimpleInfo;
-import org.dromara.northstar.common.model.IndicatorVO;
+import org.dromara.northstar.common.model.IndicatorMetadata;
 import org.dromara.northstar.common.model.ModuleIndicatorDescription;
 import org.dromara.northstar.common.model.TimeSeriesValue;
 import org.dromara.northstar.common.model.TimeValues;
@@ -190,8 +190,8 @@ public class TimeFrameScopedRegistry {
 					allIndicators.addAll(strategyCustomIndicators);
 					allIndicators.addAll(scopedIndicators);
 					
-					List<IndicatorVO> indicators = allIndicators.stream()
-							.map(ind -> IndicatorVO.builder()
+					List<IndicatorMetadata> indicators = allIndicators.stream()
+							.map(ind -> IndicatorMetadata.builder()
 								.name(ind.getName())
 								.style(ind.getStyle())
 								.group(ind.getGroup())

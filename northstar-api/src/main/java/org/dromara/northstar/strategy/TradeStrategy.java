@@ -64,7 +64,7 @@ public interface TradeStrategy extends TickDataAware, MergedBarListener, Transac
 	 * 该方法提供的数据，将会以指标线的方式展示。
 	 * 由于指标框架的指标线不能修改其历史值，部分指标例如缠论、ZigZag等需要修复最近的值来更新指标显示，该接口相当于给用户提供了一个独立于指标框架的补充手段
 	 * 用法：
-	 * 每个ModuleIndicatorVO对象一个自定义的指标数据
+	 * 每个ModuleIndicatorDescription对象一个自定义的指标数据
 	 * 
 	 * @apiNote	该接口属于高级用法，新手可以忽略
 	 * @see	策略案例可以参考CustomVisibilityExampleStrategy

@@ -24,9 +24,9 @@ public class ContractChartDescription {
 
 	private List<TimeValues> timedValues;
 	
-	private List<IndicatorVO> indicators;
+	private List<IndicatorMetadata> indicators;
 
-	public ContractChartDescription(ContractSimpleInfo contract, String[] fields, List<TimeValues> timedValues, List<IndicatorVO> indicators) {
+	public ContractChartDescription(ContractSimpleInfo contract, String[] fields, List<TimeValues> timedValues, List<IndicatorMetadata> indicators) {
 		if(timedValues == null || fields == null){
 			throw new IllegalArgumentException("不能为空");
 		}

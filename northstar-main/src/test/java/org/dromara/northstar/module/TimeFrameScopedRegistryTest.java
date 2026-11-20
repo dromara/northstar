@@ -18,7 +18,7 @@ import java.util.List;
 import org.dromara.northstar.common.constant.IndicatorPlacement;
 import org.dromara.northstar.common.constant.Interval;
 import org.dromara.northstar.common.model.ContractChartDescription;
-import org.dromara.northstar.common.model.IndicatorVO;
+import org.dromara.northstar.common.model.IndicatorMetadata;
 import org.dromara.northstar.common.model.ModuleDescription;
 import org.dromara.northstar.common.model.core.Bar;
 import org.dromara.northstar.common.model.core.Contract;
@@ -220,7 +220,7 @@ class TimeFrameScopedRegistryTest {
 	}
 
 	@Test
-	void testVisulizeIndicatorVOCarriesGroupAndPlacement() {
+	void testVisulizeIndicatorMetadataCarriesGroupAndPlacement() {
 		Indicator ind = mock(Indicator.class);
 		Configuration cfg = Configuration.builder()
 				.indicatorName("MACD_diff")
@@ -241,9 +241,9 @@ class TimeFrameScopedRegistryTest {
 
 		assertThat(charts).hasSize(1);
 		assertThat(charts.get(0).getIndicators()).hasSize(1);
-		IndicatorVO vo = charts.get(0).getIndicators().get(0);
-		assertThat(vo.getName()).isEqualTo("MACD_diff");
-		assertThat(vo.getGroup()).isEqualTo("MACD");
-		assertThat(vo.getPlacement()).isEqualTo(IndicatorPlacement.SUB);
+		IndicatorMetadata meta = charts.get(0).getIndicators().get(0);
+		assertThat(meta.getName()).isEqualTo("MACD_diff");
+		assertThat(meta.getGroup()).isEqualTo("MACD");
+		assertThat(meta.getPlacement()).isEqualTo(IndicatorPlacement.SUB);
 	}
 }
