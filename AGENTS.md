@@ -82,6 +82,7 @@ northstar/
 | 文件 | 作用 |
 |---|---|
 | `pom.xml` | 后端版本、聚合模块、依赖管理、Surefire/Failsafe/JaCoCo 配置 |
+| `CHANGELOG.md` | 变更日志，由代理按第 7 节「变更日志（CHANGELOG）」机制自动维护 |
 | `northstar-main/pom.xml` | 可执行 jar、前端资源复制、`smart` Profile、产物输出目录 |
 | `northstar-main/src/main/resources/application.yml` | Profile、端口、SSL、H2、虚拟线程、数据服务和 RL 配置 |
 | `northstar-main/src/main/resources/logback-spring.xml` | 主日志及分主题 DEBUG 日志 |
@@ -334,6 +335,24 @@ API Key 通过 `KIMI_API_KEY`、`DEEPSEEK_API_KEY`、`MINIMAX_API_KEY`、`GLM_AP
 - 版本由 `<northstar-version>` 和 `<revision>` 管理，Flatten Maven Plugin 1.7.3 在构建时生成 `.flattened-pom.xml`。后者未纳入 Git，不作为配置事实来源，也不要手工编辑。
 - `target/`、前端 `dist/`、主应用复制出的静态资源、日志和运行数据属于构建/运行产物，不要当作手写源码修改。
 - `.gitmodules` 登记 `northstar-monitor-next` 与 `northstar-external`。监控台目录本身是独立 Git 克隆，修改前端时需分别检查父仓库与前端仓库状态；当前工作区没有 `northstar-external` 目录。
+
+### 变更日志（CHANGELOG）
+
+根目录 `CHANGELOG.md` 由代理自动维护，遵循 Keep a Changelog 格式与中文分类标题（新增 / 变更 / 修复 / 移除）。每次完成一批代码变更、准备交付前，必须按以下机制补充变更历史：
+
+1. 确定对比基准：以**最近一个正式 release tag** 为基线，tag 命名为 `vX.Y.Z`。预发布（`vX.Y.Z-rcN`）和快照（含 `SNAPSHOT` 后缀）的 tag 一律排除，不得作为基线：
+
+   ```bash
+   # 最近一个正式 release tag（排除 rc / SNAPSHOT 等预发布），例如 v9.1.6
+   git tag --sort=-v:refname | grep -E '^v[0-9]+\.[0-9]+\.[0-9]+$' | head -1
+   git log --oneline <tag>..HEAD         # 当前分支相对该 tag 的新增提交
+   git diff --stat <tag>..HEAD           # 按模块归纳变更范围
+   ```
+
+2. 将 `tag..HEAD` 的变更按主题归纳到 `CHANGELOG.md` 顶部 `## [Unreleased]` 段落下；条目按「新增 / 变更 / 修复 / 移除」分类，面向使用者描述行为变化，并附关键文件或配置路径。
+3. 前端子模块的变更单独列一段：在 `northstar-monitor-next/` 内用同样方式对照其自身的最近 tag 统计。
+4. 跳过纯维护性提交（如「更新前端资源」「更新文档」等），不逐条罗列；`tag..HEAD` 没有新增提交或本批变更无使用者可感知的行为变化（仅重构、测试、构建调整）时，只更新已有条目措辞，不新增条目。
+5. 分支合并发布、打**正式 release tag**（非 rc / SNAPSHOT）时，把 `[Unreleased]` 改名为对应版本号并补发布日期，格式 `## [X.Y.Z] - YYYY-MM-DD`，然后新建空的 `[Unreleased]` 段落；打 rc / SNAPSHOT tag 不触发改名。
 
 ## 8. 测试策略
 
