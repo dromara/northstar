@@ -82,7 +82,7 @@ northstar/
 | 文件 | 作用 |
 |---|---|
 | `pom.xml` | 后端版本、聚合模块、依赖管理、Surefire/Failsafe/JaCoCo 配置 |
-| `CHANGELOG.md` | 变更日志，由维护者手动更新，代理不要主动修改 |
+| `CHANGELOG.md` | 变更日志，由维护者手动更新，代理不要主动修改；仅在用户明确要求更新时，按第 7 节「变更日志」规则协助编写 |
 | `northstar-main/pom.xml` | 可执行 jar、前端资源复制、`smart` Profile、产物输出目录 |
 | `northstar-main/src/main/resources/application.yml` | Profile、端口、SSL、H2、虚拟线程、数据服务和 RL 配置 |
 | `northstar-main/src/main/resources/logback-spring.xml` | 主日志及分主题 DEBUG 日志 |
@@ -335,6 +335,14 @@ API Key 通过 `KIMI_API_KEY`、`DEEPSEEK_API_KEY`、`MINIMAX_API_KEY`、`GLM_AP
 - 版本由 `<northstar-version>` 和 `<revision>` 管理，Flatten Maven Plugin 1.7.3 在构建时生成 `.flattened-pom.xml`。后者未纳入 Git，不作为配置事实来源，也不要手工编辑。
 - `target/`、前端 `dist/`、主应用复制出的静态资源、日志和运行数据属于构建/运行产物，不要当作手写源码修改。
 - `.gitmodules` 登记 `northstar-monitor-next` 与 `northstar-external`。监控台目录本身是独立 Git 克隆，修改前端时需分别检查父仓库与前端仓库状态；当前工作区没有 `northstar-external` 目录。
+
+### 变更日志
+
+根目录 `CHANGELOG.md` 由维护者手动更新，代理不要主动修改；仅在用户明确要求更新 CHANGELOG 时按以下规则协助编写：
+
+- 对比基准必须是**最近一个正式 release tag**（`vX.Y.Z`），预发布（`-rcN`）和快照（`SNAPSHOT`）tag 一律排除：`git tag --sort=-v:refname | grep -E '^v[0-9]+\.[0-9]+\.[0-9]+$' | head -1`。
+- 变更内容归纳自该 tag 到当前分支 HEAD 的提交（`git log` / `git diff --stat <tag>..HEAD`），按「新增 / 变更 / 修复 / 移除」分类，按主题归纳，跳过「更新前端资源」类维护性提交。
+- 前端子模块的变更在 `northstar-monitor-next/` 内用同样规则单独统计。
 
 ## 8. 测试策略
 
