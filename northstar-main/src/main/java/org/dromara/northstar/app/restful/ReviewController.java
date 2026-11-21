@@ -4,6 +4,7 @@ import java.time.Duration;
 import java.util.Arrays;
 import java.util.List;
 
+import org.dromara.northstar.app.rl.RLAnalysisService;
 import org.dromara.northstar.common.constant.Interval;
 import org.dromara.northstar.common.model.StringValue;
 import org.dromara.northstar.common.model.review.AssertRequest;
@@ -21,6 +22,7 @@ import org.dromara.northstar.common.model.review.SmartStrategyVO;
 import org.dromara.northstar.common.model.review.StrategyDistillRequest;
 import org.dromara.northstar.common.model.review.SummaryDraftRequest;
 import org.dromara.northstar.common.model.review.SummaryStatus;
+import org.dromara.northstar.common.model.rl.RLAnalysisModelCatalogVO;
 import org.dromara.northstar.copilot.llm.LlmProvider;
 import org.dromara.northstar.review.ChartContextService;
 import org.dromara.northstar.review.ReviewNoteService;
@@ -60,6 +62,9 @@ public class ReviewController {
 
 	@Autowired
 	private ReviewLlmService llmService;
+
+	@Autowired
+	private RLAnalysisService analysisService;
 
 	/**
 	 * 复盘记录列表（dealRecord ⋈ ReviewNote 合并视图）
@@ -190,5 +195,13 @@ public class ReviewController {
 				.map(provider -> new LlmProviderVO(provider.name(), provider.getDisplayName(),
 						provider.isAvailable(), provider.getDefaultModel()))
 				.toList();
+	}
+
+	/**
+	 * 大模型模型目录（供总结/蒸馏入口的模型下拉；目录查询失败时回退平台默认模型）
+	 */
+	@GetMapping("llm/providers/{provider}/models")
+	public RLAnalysisModelCatalogVO listModels(@PathVariable String provider) {
+		return analysisService.models(provider);
 	}
 }

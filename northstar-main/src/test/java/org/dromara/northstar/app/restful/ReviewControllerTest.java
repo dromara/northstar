@@ -1,11 +1,14 @@
 package org.dromara.northstar.app.restful;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.Mockito.when;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import java.util.List;
 
 import org.dromara.northstar.NorthstarApplication;
+import org.dromara.northstar.app.rl.RLAnalysisService;
 import org.dromara.northstar.common.model.DealRecord;
 import org.dromara.northstar.common.model.review.LlmProviderVO;
 import org.dromara.northstar.common.model.review.ReviewNote;
@@ -14,6 +17,7 @@ import org.dromara.northstar.common.model.review.ReviewState;
 import org.dromara.northstar.common.model.review.SmartStrategy;
 import org.dromara.northstar.common.model.review.SmartStrategyVO;
 import org.dromara.northstar.common.model.review.Verdict;
+import org.dromara.northstar.common.model.rl.RLAnalysisModelCatalogVO;
 import org.dromara.northstar.data.IAccountRepository;
 import org.dromara.northstar.data.IReviewNoteRepository;
 import org.dromara.northstar.data.ISmartStrategyRepository;
@@ -23,6 +27,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.http.MediaType;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.request.MockMvcRequestBuilders;
 import org.springframework.transaction.annotation.Transactional;
@@ -51,6 +56,9 @@ class ReviewControllerTest {
 
 	@Autowired
 	ISmartStrategyRepository strategyRepo;
+
+	@MockitoBean
+	RLAnalysisService analysisService;
 
 	private final JsonMapper mapper = new JsonMapper();
 
@@ -176,6 +184,17 @@ class ReviewControllerTest {
 				.andReturn().getResponse().getContentAsString();
 		List<LlmProviderVO> providers = mapper.readValue(result, new TypeReference<List<LlmProviderVO>>(){});
 		assertThat(providers).hasSize(5);
+	}
+
+	@Test
+	void shouldListModelsByProvider() throws Exception {
+		when(analysisService.models("KIMI")).thenReturn(RLAnalysisModelCatalogVO.builder()
+				.provider("KIMI").models(List.of("kimi-latest", "kimi-custom"))
+				.configuredModel("kimi-custom").build());
+		mvc.perform(MockMvcRequestBuilders.get("/northstar/review/llm/providers/KIMI/models"))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.configuredModel").value("kimi-custom"))
+				.andExpect(jsonPath("$.models[0]").value("kimi-latest"));
 	}
 
 	private List<SmartStrategyVO> strategyServiceList() throws Exception {
