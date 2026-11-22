@@ -31,7 +31,11 @@ public class KDIndicator extends AbstractIndicator implements Indicator{
 	private Indicator d;
 	
 	public KDIndicator(Contract c, Interval interval, int barCount, int m1, int m2) {
-		Configuration base = Configuration.builder().contract(c).interval(interval).group("KD").placement(IndicatorPlacement.SUB).build();
+		this(Configuration.builder().indicatorName("KD").contract(c).interval(interval).group("KD").placement(IndicatorPlacement.SUB).build(),
+				barCount, m1, m2);
+	}
+
+	public KDIndicator(Configuration base, int barCount, int m1, int m2) {
 		super(base.toBuilder().visible(false).build());
 		rsv = new RSVIndicator(base.toBuilder().visible(false).build(), barCount);
 		k = new SMAIndicator(base.toBuilder().indicatorName("K").build(), rsv, m1, 1);

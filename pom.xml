@@ -34,6 +34,7 @@
     <tensorflow-version>0.5.0</tensorflow-version>
     <djl-version>0.38.0</djl-version>
     <retrofit2.version>2.11.0</retrofit2.version>
+    <ta4j-version>0.18</ta4j-version>
     <byte-buddy-version>1.17.5</byte-buddy-version>
     <netty-version>4.1.104.Final</netty-version>
     <tensorflow-version>0.5.0</tensorflow-version>
@@ -224,6 +225,13 @@
         <groupId>org.apache.commons</groupId>
         <artifactId>commons-math3</artifactId>
         <version>${commons-math-version}</version>
+      </dependency>
+      <!--技术指标算法参照库，仅用于单元测试对照验证 -->
+      <dependency>
+        <groupId>org.ta4j</groupId>
+        <artifactId>ta4j-core</artifactId>
+        <version>${ta4j-version}</version>
+        <scope>test</scope>
       </dependency>
     </dependencies>
   </dependencyManagement>

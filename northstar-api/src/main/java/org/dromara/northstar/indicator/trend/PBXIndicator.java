@@ -23,7 +23,11 @@ public class PBXIndicator extends AbstractIndicator implements Indicator {
 	private PuBuIndicator pb6;
 	
 	public PBXIndicator(Contract c, Interval interval, int param1, int param2, int param3, int param4, int param5, int param6) {
-		Configuration base = Configuration.builder().contract(c).interval(interval).group("PBX").placement(IndicatorPlacement.MAIN).build();
+		this(Configuration.builder().indicatorName("PBX").contract(c).interval(interval).group("PBX").placement(IndicatorPlacement.MAIN).build(),
+				param1, param2, param3, param4, param5, param6);
+	}
+
+	public PBXIndicator(Configuration base, int param1, int param2, int param3, int param4, int param5, int param6) {
 		super(base.toBuilder().visible(false).build());	// 由于PBX没有值，因此设置为不可见
 		pb1 = new PuBuIndicator(base.toBuilder().indicatorName("PB1").build(), param1);
 		pb2 = new PuBuIndicator(base.toBuilder().indicatorName("PB2").build(), param2);
@@ -58,9 +62,10 @@ public class PBXIndicator extends AbstractIndicator implements Indicator {
 		
 		public PuBuIndicator(Configuration cfg, int barCount) {
 			super(cfg);
-			ema = new EMAIndicator(cfg.toBuilder().indicatorName(cfg.indicatorName() + "_ema").visible(false).build(), barCount);
-			ma1 = new MAIndicator(cfg.toBuilder().indicatorName(cfg.indicatorName() + "_ma1").visible(false).build(), barCount * 2);
-			ma2 = new MAIndicator(cfg.toBuilder().indicatorName(cfg.indicatorName() + "_ma2").visible(false).build(), barCount * 4);
+			// 就绪判断依赖各子指标缓存攒满，其缓存必须与各自计算窗口一致，不能跟随外部传入的大缓存
+			ema = new EMAIndicator(cfg.toBuilder().indicatorName(cfg.indicatorName() + "_ema").cacheLength(barCount).visible(false).build(), barCount);
+			ma1 = new MAIndicator(cfg.toBuilder().indicatorName(cfg.indicatorName() + "_ma1").cacheLength(barCount * 2).visible(false).build(), barCount * 2);
+			ma2 = new MAIndicator(cfg.toBuilder().indicatorName(cfg.indicatorName() + "_ma2").cacheLength(barCount * 4).visible(false).build(), barCount * 4);
 		}
 		
 		@Override

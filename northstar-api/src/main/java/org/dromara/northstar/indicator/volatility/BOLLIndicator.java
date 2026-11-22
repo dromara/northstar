@@ -7,9 +7,7 @@ import org.dromara.northstar.common.constant.Interval;
 import org.dromara.northstar.common.model.core.Contract;
 import org.dromara.northstar.indicator.AbstractIndicator;
 import org.dromara.northstar.indicator.Indicator;
-import org.dromara.northstar.indicator.helper.DiffIndicator;
-import org.dromara.northstar.indicator.helper.StandardDeviationIndicator;
-import org.dromara.northstar.indicator.helper.SumIndicator;
+import org.dromara.northstar.indicator.helper.IndicatorMath;
 import org.dromara.northstar.indicator.model.Configuration;
 import org.dromara.northstar.indicator.model.Num;
 import org.dromara.northstar.indicator.trend.MAIndicator;
@@ -28,12 +26,16 @@ public class BOLLIndicator extends AbstractIndicator implements Indicator{
 	private Indicator lower;		// 下轨
 	
 	public BOLLIndicator(Contract c, Interval interval, int barCount, double multipler) {
-		Configuration base = Configuration.builder().contract(c).interval(interval).group("BOLL").placement(IndicatorPlacement.MAIN).build();
+		this(Configuration.builder().indicatorName("BOLL").contract(c).interval(interval).group("BOLL").placement(IndicatorPlacement.MAIN).build(),
+				barCount, multipler);
+	}
+
+	public BOLLIndicator(Configuration base, int barCount, double multipler) {
 		super(base.toBuilder().visible(false).build());
 		mid = new MAIndicator(base.toBuilder().indicatorName("MID").build(), barCount);
-		std = new StandardDeviationIndicator(base.toBuilder().indicatorName("STD").visible(false).build(), barCount);
-		upper = new SumIndicator(base.toBuilder().indicatorName("UPPER").build(), mid, 1, std, multipler);
-		lower = new DiffIndicator(base.toBuilder().indicatorName("LOWER").build(), mid, 1, std, multipler);
+		std = IndicatorMath.std(base.toBuilder().indicatorName("STD").visible(false).build(), barCount);
+		upper = IndicatorMath.sum(base.toBuilder().indicatorName("UPPER").build(), mid, 1, std, multipler);
+		lower = IndicatorMath.diff(base.toBuilder().indicatorName("LOWER").build(), mid, 1, std, multipler);
 	}
 	
 	@Override

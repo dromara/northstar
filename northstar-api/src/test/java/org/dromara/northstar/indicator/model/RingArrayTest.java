@@ -7,8 +7,12 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
 import java.util.Optional;
 import java.util.concurrent.ThreadLocalRandom;
+import java.util.stream.IntStream;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -168,6 +172,91 @@ class RingArrayTest {
 		assertThat(ringArray.get()).isEqualTo(200);
 		assertThat(copy.get()).isEqualTo(100);
 		assertThat(copy.toArray()).isNotEqualTo(ringArray.toArray());
+	}
+
+	/**
+	 * 并发回归：单写者顺序写入递增值 + 多读者并发读取快照，
+	 * 要求全程无异常，且每个读快照（toList）都是严格递增序列——
+	 * 若读写方法未同步，读者会拿到横跨两次写入的撕裂快照（相邻值重复或回退）
+	 */
+	@Test
+	void testConcurrentReadWriteConsistency() throws InterruptedException {
+		final int capacity = 8;
+		final int total = 50_000;
+		RingArray<Integer> ring = new RingArray<>(capacity);
+		List<Throwable> errors = Collections.synchronizedList(new ArrayList<>());
+
+		Thread writer = Thread.ofVirtual().start(() -> {
+			try {
+				for (int i = 0; i < total; i++) {
+					ring.update(i, false);
+				}
+			} catch (Throwable t) {
+				errors.add(t);
+			}
+		});
+		List<Thread> readers = IntStream.range(0, 4).mapToObj(k -> Thread.ofVirtual().start(() -> {
+			try {
+				for (int i = 0; i < total / 2; i++) {
+					List<Integer> snapshot = ring.toList();
+					for (int j = 1; j < snapshot.size(); j++) {
+						if (snapshot.get(j) <= snapshot.get(j - 1)) {
+							errors.add(new AssertionError("读到撕裂快照（非严格递增）：" + snapshot));
+							break;
+						}
+					}
+					ring.get();
+					ring.toArray();
+					ring.clone();
+				}
+			} catch (Throwable t) {
+				errors.add(t);
+			}
+		})).toList();
+
+		writer.join();
+		for (Thread reader : readers) {
+			reader.join();
+		}
+
+		assertThat(errors).isEmpty();
+		// 单写者顺序写入，环内应是最后 capacity 个连续值
+		assertThat(ring.get()).isEqualTo(total - 1);
+		assertThat(ring.get(1)).isEqualTo(total - capacity);
+		assertThat(ring.toList())
+				.containsExactly(total - 8, total - 7, total - 6, total - 5, total - 4, total - 3, total - 2, total - 1);
+	}
+
+	/**
+	 * 并发回归：多线程混合调用 update（稳定/不稳定标志交错）与读取操作，
+	 * 不约束最终顺序，但要求不抛出任何异常、对象始终处于可用状态
+	 */
+	@Test
+	void testConcurrentMixedOperationsDoNotThrow() throws InterruptedException {
+		final int capacity = 16;
+		RingArray<Integer> ring = new RingArray<>(capacity);
+		List<Throwable> errors = Collections.synchronizedList(new ArrayList<>());
+
+		List<Thread> threads = IntStream.range(0, 8).mapToObj(k -> Thread.ofVirtual().start(() -> {
+			try {
+				for (int i = 0; i < 5_000; i++) {
+					ring.update(i, i % 2 == 0);
+					ring.get();
+					ring.toList();
+					if (i % 100 == 0) {
+						ring.clone();
+					}
+				}
+			} catch (Throwable t) {
+				errors.add(t);
+			}
+		})).toList();
+		for (Thread thread : threads) {
+			thread.join();
+		}
+
+		assertThat(errors).isEmpty();
+		assertThat(ring.size()).isEqualTo(capacity);
 	}
 
 }

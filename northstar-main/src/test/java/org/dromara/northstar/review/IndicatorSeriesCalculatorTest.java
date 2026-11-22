@@ -109,4 +109,77 @@ class IndicatorSeriesCalculatorTest {
 		assertThat(calculator.calculate(CONTRACT, Interval.M1, List.of(),
 				List.of(new IndicatorSpec("MA", Map.of())))).isEmpty();
 	}
+
+	@Test
+	void shouldCalculateDmiMultiLines() {
+		List<IndicatorVO> result = calculator.calculate(CONTRACT, Interval.M1, bars(80),
+				List.of(new IndicatorSpec("DMI", Map.of("p1", 14, "p2", 6))));
+		assertThat(result).hasSize(4);
+		assertThat(result.stream().map(vo -> vo.metadata().getName())).containsExactly("PDI", "MDI", "ADX", "ADXR");
+		assertThat(result).allSatisfy(vo -> {
+			assertThat(vo.metadata().getGroup()).isEqualTo("DMI");
+			assertThat(vo.metadata().getPlacement()).isEqualTo(IndicatorPlacement.SUB);
+		});
+		// 输入是单调上涨行情：MDI恒为0；PDI收敛于方向运动占比 2*100/12≈16.67；DX恒为100，ADX收敛于100
+		assertThat(result.get(0).data().getLast().getValue()).isGreaterThan(16);
+		assertThat(result.get(1).data()).allSatisfy(v -> assertThat(v.getValue()).isEqualTo(0));
+		assertThat(result.get(2).data().getLast().getValue()).isGreaterThan(90);
+	}
+
+	@Test
+	void shouldCalculateMainOverlayIndicators() {
+		// PBX最长子窗口为 4*24=96 根K线，数据量需超过该暖机长度
+		List<IndicatorVO> result = calculator.calculate(CONTRACT, Interval.M1, bars(120),
+				List.of(new IndicatorSpec("BBI", Map.of("p1", 3, "p2", 6, "p3", 12, "p4", 24)),
+						new IndicatorSpec("SAR", Map.of("p1", 2, "p2", 2, "p3", 20)),
+						new IndicatorSpec("SP", Map.of()),
+						new IndicatorSpec("PBX", Map.of())));
+		assertThat(result).hasSize(9);	// BBI 1线 + SAR 1线 + SP 1线 + PBX 6线
+		assertThat(result).allSatisfy(vo -> {
+			assertThat(vo.metadata().getPlacement()).isEqualTo(IndicatorPlacement.MAIN);
+			assertThat(vo.data()).isNotEmpty();
+		});
+		assertThat(result.get(1).metadata().getStyle()).isEqualTo(LineStyle.DOTS);	// SAR点状线
+		assertThat(result.stream().map(vo -> vo.metadata().getName()))
+				.containsExactly("BBI", "SAR", "SP", "PB1", "PB2", "PB3", "PB4", "PB5", "PB6");
+	}
+
+	@Test
+	void shouldCalculateSubIndicators() {
+		List<IndicatorVO> result = calculator.calculate(CONTRACT, Interval.M1, bars(80),
+				List.of(new IndicatorSpec("WR", Map.of("p1", 6)),
+						new IndicatorSpec("CCI", Map.of("p1", 20)),
+						new IndicatorSpec("BIAS", Map.of("p1", 6)),
+						new IndicatorSpec("MTM", Map.of("p1", 12, "p2", 6)),
+						new IndicatorSpec("DMA", Map.of("p1", 10, "p2", 50, "p3", 10))));
+		assertThat(result).hasSize(7);
+		assertThat(result).allSatisfy(vo -> {
+			assertThat(vo.metadata().getPlacement()).isEqualTo(IndicatorPlacement.SUB);
+			assertThat(vo.data()).isNotEmpty();
+		});
+		assertThat(result.stream().map(vo -> vo.metadata().getName()))
+				.containsExactly("WR6", "CCI20", "BIAS6", "MTM", "MAMTM", "DMA", "AMA");
+	}
+
+	@Test
+	void shouldEmitNonEmptySeriesForClassicIndicators() {
+		List<IndicatorVO> result = calculator.calculate(CONTRACT, Interval.M1, bars(120),
+				List.of(new IndicatorSpec("RSI", Map.of("p1", 14)),
+						new IndicatorSpec("KDJ", Map.of("p1", 9, "p2", 3, "p3", 3)),
+						new IndicatorSpec("BOLL", Map.of("p1", 20, "p2", 2)),
+						new IndicatorSpec("PBX", Map.of())));
+		assertThat(result).hasSize(12);	// RSI 1线 + KDJ 2线 + BOLL 3线 + PBX 6线
+		assertThat(result).allSatisfy(vo -> assertThat(vo.data()).as(vo.metadata().getName()).isNotEmpty());
+	}
+
+	@Test
+	void shouldCalculateZigZagAsSparseSeries() {
+		List<IndicatorVO> result = calculator.calculate(CONTRACT, Interval.M1, bars(30),
+				List.of(new IndicatorSpec("ZIGZAG", Map.of("p1", 1))));
+		assertThat(result).hasSize(1);
+		IndicatorVO zz = result.getFirst();
+		assertThat(zz.metadata().getPlacement()).isEqualTo(IndicatorPlacement.MAIN);
+		// 单调行情最多只有首尾两个拐点，序列稀疏
+		assertThat(zz.data().size()).isLessThanOrEqualTo(2);
+	}
 }

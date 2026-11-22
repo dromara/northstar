@@ -42,6 +42,26 @@ class MAIndicatorTest {
 	}
 
 	@Test
+	void testFullWindowOnlyMA() {
+		// 满窗口模式：窗口攒满前不输出，攒满后与TA-Lib口径一致
+		Indicator src = new org.dromara.northstar.indicator.helper.SimpleValueIndicator(
+				Configuration.builder().contract(c).cacheLength(10).build());
+		Indicator ma = new MAIndicator(Configuration.builder().contract(c).cacheLength(10).build(), src, 3, true);
+		double[] data = { 1.0, 2.0, 3.0, 4.0, 5.0 };
+		long t = 0L;
+		for (double v : data) {
+			Num num = Num.of(v, t++);
+			src.update(num);
+			ma.update(num);
+		}
+		// 前两个值在窗口未满时被抑制，只输出后三个
+		assertThat(ma.getData()).hasSize(3);
+		assertThat(ma.value(0)).isCloseTo(4.0, offset(1e-9));
+		assertThat(ma.value(-1)).isCloseTo(3.0, offset(1e-9));
+		assertThat(ma.value(-2)).isCloseTo(2.0, offset(1e-9));
+	}
+
+	@Test
 	void testMAWithVolatileValue() {
 		Indicator ma5 = new MAIndicator(Configuration.builder().contract(c).cacheLength(10).build(), 5);
 		double[] data = { 1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0, 9.0, 10.0 };

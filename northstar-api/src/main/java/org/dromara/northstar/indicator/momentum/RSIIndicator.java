@@ -28,9 +28,13 @@ public class RSIIndicator extends AbstractIndicator implements Indicator {
 	private Indicator denominator;	//分母
 	
 	public RSIIndicator(Contract c, Interval interval, int barCount) {
-		Configuration cfg = Configuration.builder().indicatorName("RSI").contract(c).interval(interval).placement(IndicatorPlacement.SUB).build();
+		this(Configuration.builder().indicatorName("RSI").contract(c).interval(interval).placement(IndicatorPlacement.SUB).build(), barCount);
+	}
+
+	public RSIIndicator(Configuration cfg, int barCount) {
 		super(cfg);
-		close = new SimpleValueIndicator(cfg.toBuilder().valueType(ValueType.CLOSE).visible(false).build());
+		// 就绪判断依赖close的缓存攒满，其缓存必须是有界小窗口，不能跟随外部传入的大缓存
+		close = new SimpleValueIndicator(cfg.toBuilder().cacheLength(2).valueType(ValueType.CLOSE).visible(false).build());
 		numerator = new SMAIndicator(cfg.toBuilder().visible(false).build(), barCount, 1);
 		denominator = new SMAIndicator(cfg.toBuilder().visible(false).build(), barCount, 1);
 	}
