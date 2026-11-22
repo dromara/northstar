@@ -8,6 +8,7 @@ import org.dromara.northstar.common.model.core.Contract;
 import org.dromara.northstar.indicator.AbstractIndicator;
 import org.dromara.northstar.indicator.Indicator;
 import org.dromara.northstar.indicator.constant.ValueType;
+import org.dromara.northstar.indicator.helper.DiffIndicator;
 import org.dromara.northstar.indicator.helper.SimpleValueIndicator;
 import org.dromara.northstar.indicator.model.Configuration;
 import org.dromara.northstar.indicator.model.Num;
@@ -56,14 +57,14 @@ public class DMAIndicator extends AbstractIndicator implements Indicator {
 	/**
 	 * 带就绪门槛的差值指标：门槛指标未攒满窗口前不输出
 	 */
-	private static class GatedDiffIndicator extends AbstractIndicator implements Indicator {
+	private static class GatedDiffIndicator extends DiffIndicator {
 
 		private Indicator line1;
 		private Indicator line2;
 		private Indicator gate;
 
 		public GatedDiffIndicator(Configuration cfg, Indicator line1, Indicator line2, Indicator gate) {
-			super(cfg);
+			super(cfg, line1, line2);
 			this.line1 = line1;
 			this.line2 = line2;
 			this.gate = gate;
@@ -79,7 +80,7 @@ public class DMAIndicator extends AbstractIndicator implements Indicator {
 			if(!gate.isReady()) {
 				return Num.NaN();
 			}
-			return Num.of(line1.value(0) - line2.value(0), num.timestamp(), num.unstable());
+			return super.evaluate(num);
 		}
 	}
 

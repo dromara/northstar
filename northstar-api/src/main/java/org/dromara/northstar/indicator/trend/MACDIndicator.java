@@ -8,7 +8,7 @@ import org.dromara.northstar.common.constant.LineStyle;
 import org.dromara.northstar.common.model.core.Contract;
 import org.dromara.northstar.indicator.AbstractIndicator;
 import org.dromara.northstar.indicator.Indicator;
-import org.dromara.northstar.indicator.helper.IndicatorMath;
+import org.dromara.northstar.indicator.helper.DiffIndicator;
 import org.dromara.northstar.indicator.model.Configuration;
 import org.dromara.northstar.indicator.model.Num;
 import org.springframework.util.Assert;
@@ -49,7 +49,7 @@ public class MACDIndicator extends AbstractIndicator implements Indicator{
 		Indicator shortTermLine = new EMAIndicator(base.toBuilder().indicatorName("MACD_fast").visible(false).build(), shortBarCount);
 		Indicator longTermLine = new EMAIndicator(base.toBuilder().indicatorName("MACD_slow").visible(false).build(), longBarCount);
 		
-		diffLine = IndicatorMath.diff(base.toBuilder().indicatorName("DIFF").build(), shortTermLine, longTermLine);
+		diffLine = new DiffIndicator(base.toBuilder().indicatorName("DIFF").build(), shortTermLine, longTermLine);
 		deaLine = new EMAIndicator(base.toBuilder().indicatorName("DEA").build(), diffLine, signalBarCount);
 	}
 	
@@ -64,7 +64,7 @@ public class MACDIndicator extends AbstractIndicator implements Indicator{
 		Configuration base = cfg.toBuilder().group(cfg.indicatorName()).placement(IndicatorPlacement.SUB).build();
 		super(base.toBuilder().lineStyle(LineStyle.ZERO_BASED_BARS).build());
 		
-		diffLine = IndicatorMath.diff(base.toBuilder().indicatorName(cfg.indicatorName() + "_diff").build(), fastLine, slowLine);
+		diffLine = new DiffIndicator(base.toBuilder().indicatorName(cfg.indicatorName() + "_diff").build(), fastLine, slowLine);
 		deaLine = new EMAIndicator(base.toBuilder().indicatorName(cfg.indicatorName() + "_dea").build(), diffLine, signalBarCount);
 	}
 	
