@@ -7,13 +7,12 @@ import org.dromara.northstar.common.constant.Interval;
 import org.dromara.northstar.common.model.core.Contract;
 import org.dromara.northstar.indicator.AbstractIndicator;
 import org.dromara.northstar.indicator.Indicator;
+import org.dromara.northstar.indicator.MultiIndicator;
 import org.dromara.northstar.indicator.constant.ValueType;
 import org.dromara.northstar.indicator.helper.SimpleValueIndicator;
 import org.dromara.northstar.indicator.model.Configuration;
 import org.dromara.northstar.indicator.model.Num;
 import org.dromara.northstar.indicator.trend.MAIndicator;
-
-import lombok.Getter;
 
 /**
  * ROC变动率指标
@@ -22,8 +21,10 @@ import lombok.Getter;
  * @author KevinHuangwl
  *
  */
-@Getter
-public class ROCIndicator extends AbstractIndicator implements Indicator {
+public class ROCIndicator implements MultiIndicator {
+
+	public static final String ROC = "ROC";
+	public static final String MAROC = "MAROC";
 
 	private Indicator roc;
 	private Indicator maRoc;
@@ -34,9 +35,8 @@ public class ROCIndicator extends AbstractIndicator implements Indicator {
 	}
 
 	public ROCIndicator(Configuration base, int barCount, int maBarCount) {
-		super(base.toBuilder().visible(false).build());
-		roc = new RocLine(base.toBuilder().indicatorName("ROC").build(), barCount);
-		maRoc = new MAIndicator(base.toBuilder().indicatorName("MAROC").build(), roc, maBarCount, true);
+		roc = new RocLine(base.toBuilder().indicatorName(ROC).build(), barCount);
+		maRoc = new MAIndicator(base.toBuilder().indicatorName(MAROC).build(), roc, maBarCount, true);
 	}
 
 	@Override
@@ -45,8 +45,22 @@ public class ROCIndicator extends AbstractIndicator implements Indicator {
 	}
 
 	@Override
-	protected Num evaluate(Num num) {
-		return roc.get(0);
+	public List<Indicator> lines() {
+		return List.of(roc, maRoc);
+	}
+
+	@Override
+	public Indicator get(String name) {
+		return switch(name) {
+			case ROC -> roc;
+			case MAROC -> maRoc;
+			default -> throw new IllegalArgumentException("没有指标线：" + name);
+		};
+	}
+
+	@Override
+	public boolean isReady() {
+		return lines().stream().allMatch(Indicator::isReady);
 	}
 
 	/**

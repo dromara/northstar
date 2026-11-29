@@ -18,7 +18,7 @@ class BOLLIndicatorTest {
 	void testGrouping() {
 		BOLLIndicator boll = new BOLLIndicator(c, Interval.M1, 20, 2);
 		// 布林带绘制在主图，中轨、上轨、下轨同属一个指标组
-		for(Indicator line : List.of(boll.getMid(), boll.getUpper(), boll.getLower())) {
+		for(Indicator line : List.of(boll.get(BOLLIndicator.MID), boll.get(BOLLIndicator.UPPER), boll.get(BOLLIndicator.LOWER))) {
 			assertThat(line.getConfiguration().group()).isEqualTo("BOLL");
 			assertThat(line.getConfiguration().placement()).isEqualTo(IndicatorPlacement.MAIN);
 		}

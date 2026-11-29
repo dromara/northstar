@@ -25,11 +25,11 @@ import org.dromara.northstar.indicator.momentum.RSIIndicator;
 import org.dromara.northstar.indicator.momentum.WRIndicator;
 import org.dromara.northstar.indicator.model.Configuration;
 import org.dromara.northstar.indicator.model.Num;
+import org.dromara.northstar.indicator.trend.MACDIndicator;
 import org.dromara.northstar.indicator.trend.BBIIndicator;
 import org.dromara.northstar.indicator.trend.BIASIndicator;
 import org.dromara.northstar.indicator.trend.DMAIndicator;
 import org.dromara.northstar.indicator.trend.EMAIndicator;
-import org.dromara.northstar.indicator.trend.MACDIndicator;
 import org.dromara.northstar.indicator.trend.MAIndicator;
 import org.dromara.northstar.indicator.trend.PBXIndicator;
 import org.dromara.northstar.indicator.trend.SARIndicator;
@@ -92,8 +92,10 @@ public class IndicatorSeriesCalculator {
 					.map(TimeSeriesValue::new)
 					.sorted()
 					.toList();
+			// 线名带深度参数（如 ZIGZAG1），多周期展开时线名不冲突
+			String lineName = displayName(type, params);
 			return List.of(new IndicatorVO(IndicatorMetadata.builder()
-					.name(type)
+					.name(lineName)
 					.style(LineStyle.LINES)
 					.group(type)
 					.placement(IndicatorPlacement.MAIN)
@@ -118,27 +120,25 @@ public class IndicatorSeriesCalculator {
 			case "RSI" -> List.of(new RSIIndicator(cfg.toBuilder().indicatorName(group).placement(IndicatorPlacement.SUB).build(),
 					intParam(params, 14, "period", "p1")));
 			case "KD", "KDJ" -> {
-				KDIndicator kd = new KDIndicator(base.toBuilder().indicatorName("KD").build(),
-						intParam(params, 9, "period", "p1"), intParam(params, 3, "m1", "p2"), intParam(params, 3, "m2", "p3"));
-				yield List.of(kd.getK(), kd.getD());
+				yield new KDIndicator(base.toBuilder().indicatorName("KD").build(),
+						intParam(params, 9, "period", "p1"), intParam(params, 3, "m1", "p2"), intParam(params, 3, "m2", "p3"))
+						.lines();
 			}
 			case "MACD" -> {
-				MACDIndicator macd = new MACDIndicator(cfg,
-						new EMAIndicator(cfg.toBuilder().indicatorName("MACD_fast").visible(false).build(), intParam(params, 12, "short", "p1")),
-						new EMAIndicator(cfg.toBuilder().indicatorName("MACD_slow").visible(false).build(), intParam(params, 26, "long", "p2")),
-						intParam(params, 9, "signal", "p3"));
-				yield List.of(macd.getDiffLine(), macd.getDeaLine(), macd);
+				yield new MACDIndicator(base.toBuilder().indicatorName("MACD").build(),
+						intParam(params, 12, "short", "p1"), intParam(params, 26, "long", "p2"), intParam(params, 9, "signal", "p3"))
+						.lines();
 			}
 			case "BOLL" -> {
-				BOLLIndicator boll = new BOLLIndicator(base.toBuilder().indicatorName("BOLL").build(),
-						intParam(params, 20, "period", "p1"), doubleParam(params, 2, "multiplier", "p2"));
-				yield List.of(boll.getMid(), boll.getUpper(), boll.getLower());
+				yield new BOLLIndicator(base.toBuilder().indicatorName("BOLL").build(),
+						intParam(params, 20, "period", "p1"), doubleParam(params, 2, "multiplier", "p2"))
+						.lines();
 			}
 			case "PBX" -> {
-				PBXIndicator pbx = new PBXIndicator(base.toBuilder().indicatorName("PBX").build(),
+				yield new PBXIndicator(base.toBuilder().indicatorName("PBX").build(),
 						intParam(params, 4, "p1"), intParam(params, 6, "p2"), intParam(params, 9, "p3"),
-						intParam(params, 13, "p4"), intParam(params, 18, "p5"), intParam(params, 24, "p6"));
-				yield List.of(pbx.getPb1(), pbx.getPb2(), pbx.getPb3(), pbx.getPb4(), pbx.getPb5(), pbx.getPb6());
+						intParam(params, 13, "p4"), intParam(params, 18, "p5"), intParam(params, 24, "p6"))
+						.lines();
 			}
 			case "BBI" -> List.of(new BBIIndicator(cfg.toBuilder().indicatorName(group).placement(IndicatorPlacement.MAIN).build(),
 					intParam(params, 3, "p1"), intParam(params, 6, "p2"), intParam(params, 12, "p3"), intParam(params, 24, "p4")));
@@ -153,29 +153,29 @@ public class IndicatorSeriesCalculator {
 			case "CCI" -> List.of(new CCIIndicator(cfg.toBuilder().indicatorName(group).placement(IndicatorPlacement.SUB).build(),
 					intParam(params, 20, "period", "p1")));
 			case "MTM" -> {
-				MTMIndicator mtm = new MTMIndicator(base, intParam(params, 12, "period", "p1"), intParam(params, 6, "maPeriod", "p2"));
-				yield List.of(mtm.getMtm(), mtm.getMaMtm());
+				yield new MTMIndicator(base, intParam(params, 12, "period", "p1"), intParam(params, 6, "maPeriod", "p2"))
+						.lines();
 			}
 			case "PSY" -> {
-				PSYIndicator psy = new PSYIndicator(base, intParam(params, 12, "period", "p1"), intParam(params, 6, "maPeriod", "p2"));
-				yield List.of(psy.getPsy(), psy.getMaPsy());
+				yield new PSYIndicator(base, intParam(params, 12, "period", "p1"), intParam(params, 6, "maPeriod", "p2"))
+						.lines();
 			}
 			case "ROC" -> {
-				ROCIndicator roc = new ROCIndicator(base, intParam(params, 12, "period", "p1"), intParam(params, 6, "maPeriod", "p2"));
-				yield List.of(roc.getRoc(), roc.getMaRoc());
+				yield new ROCIndicator(base, intParam(params, 12, "period", "p1"), intParam(params, 6, "maPeriod", "p2"))
+						.lines();
 			}
 			case "OBV" -> {
-				OBVIndicator obv = new OBVIndicator(base, intParam(params, 30, "maPeriod", "p1"));
-				yield List.of(obv.getObv(), obv.getMaObv());
+				yield new OBVIndicator(base, intParam(params, 30, "maPeriod", "p1"))
+						.lines();
 			}
 			case "DMA" -> {
-				DMAIndicator dma = new DMAIndicator(base, intParam(params, 10, "short", "p1"),
-						intParam(params, 50, "long", "p2"), intParam(params, 10, "mid", "p3"));
-				yield List.of(dma.getDma(), dma.getAma());
+				yield new DMAIndicator(base, intParam(params, 10, "short", "p1"),
+						intParam(params, 50, "long", "p2"), intParam(params, 10, "mid", "p3"))
+						.lines();
 			}
 			case "DMI" -> {
-				DMIIndicator dmi = new DMIIndicator(base, intParam(params, 14, "period", "p1"), intParam(params, 6, "adxrPeriod", "p2"));
-				yield List.of(dmi.getPdi(), dmi.getMdi(), dmi.getAdx(), dmi.getAdxr());
+				yield new DMIIndicator(base, intParam(params, 14, "period", "p1"), intParam(params, 6, "adxrPeriod", "p2"))
+						.lines();
 			}
 			default -> {
 				log.warn("不支持的指标类型[{}]，已跳过重算", spec.type());
@@ -191,16 +191,15 @@ public class IndicatorSeriesCalculator {
 			all.forEach(indicator -> indicator.update(
 					Num.of(indicator.getConfiguration().valueType().resolve(bar), bar.actionTimestamp(), bar.unstable())));
 		}
-		// 一条线一个 IndicatorVO（多线指标以 group 聚合），数值序列天然稀疏（NaN 不下发）
+		// 一条线一个 IndicatorVO（多线指标以 group 聚合），数值序列天然稀疏（NaN 不下发）。
+		// 线名、线型与主副图归属一律取自指标线自身的 Configuration（指标自描述，不再按类型硬编码）
 		List<IndicatorVO> result = new ArrayList<>();
-		for(int i = 0; i < lines.size(); i++) {
-			Indicator line = lines.get(i);
-			String lineName = lineNameOf(type, group, i, lines);
+		for(Indicator line : lines) {
 			result.add(new IndicatorVO(IndicatorMetadata.builder()
-					.name(lineName)
-					.style(lineStyleOf(type, line, lines))
+					.name(line.getConfiguration().indicatorName())
+					.style(line.getConfiguration().lineStyle())
 					.group(group)
-					.placement(placementOf(type))
+					.placement(line.getConfiguration().placement())
 					.type(IndicatorType.CONTINUOUS)
 					.specType(type)
 					.build(),
@@ -211,27 +210,6 @@ public class IndicatorSeriesCalculator {
 							.toList()));
 		}
 		return result;
-	}
-
-	/** 指标线显示名：单线指标用组名（如 MA20），多线指标按固定顺序命名（DIFF/DEA/MACD 等） */
-	private static String lineNameOf(String type, String group, int index, List<Indicator> lines) {
-		if(lines.size() == 1) {
-			return group;
-		}
-		String[] names = switch(type) {
-			case "MACD" -> new String[] {"DIFF", "DEA", "MACD"};
-			case "KD", "KDJ" -> new String[] {"K", "D"};
-			case "BOLL" -> new String[] {"MID", "UPPER", "LOWER"};
-			case "PBX" -> new String[] {"PB1", "PB2", "PB3", "PB4", "PB5", "PB6"};
-			case "MTM" -> new String[] {"MTM", "MAMTM"};
-			case "PSY" -> new String[] {"PSY", "MAPSY"};
-			case "ROC" -> new String[] {"ROC", "MAROC"};
-			case "OBV" -> new String[] {"OBV", "MAOBV"};
-			case "DMA" -> new String[] {"DMA", "AMA"};
-			case "DMI" -> new String[] {"PDI", "MDI", "ADX", "ADXR"};
-			default -> new String[0];
-		};
-		return index < names.length ? names[index] : lines.get(index).getConfiguration().indicatorName();
 	}
 
 	/** VOL/OI 等纯字段映射指标：一条线，数值直接取自K线 */
@@ -255,19 +233,9 @@ public class IndicatorSeriesCalculator {
 		return switch(type) {
 			case "MA", "EMA", "RSI", "WR", "BIAS", "CCI" -> type + intParam(params, defaultPeriodOf(type), "period", "p1");
 			case "SMA" -> type + intParam(params, 20, "period", "p1");
+			case "ZIGZAG" -> type + intParam(params, 1, "depth", "p1");
 			default -> type;
 		};
-	}
-
-	private static LineStyle lineStyleOf(String type, Indicator line, List<Indicator> lines) {
-		// MACD 柱线（多线指标的最后一根线）与 VOL 用柱线渲染，SAR 用点状线，其余折线
-		if("MACD".equals(type) && lines.getLast() == line) {
-			return LineStyle.ZERO_BASED_BARS;
-		}
-		if("SAR".equals(type)) {
-			return LineStyle.DOTS;
-		}
-		return LineStyle.LINES;
 	}
 
 	/** 指标主副图归属：价格叠加类在主图，其余在副图 */

@@ -7,6 +7,7 @@ import org.dromara.northstar.common.constant.Interval;
 import org.dromara.northstar.common.model.core.Contract;
 import org.dromara.northstar.indicator.AbstractIndicator;
 import org.dromara.northstar.indicator.Indicator;
+import org.dromara.northstar.indicator.MultiIndicator;
 import org.dromara.northstar.indicator.constant.ValueType;
 import org.dromara.northstar.indicator.helper.HHVIndicator;
 import org.dromara.northstar.indicator.helper.LLVIndicator;
@@ -24,35 +25,23 @@ import org.dromara.northstar.indicator.trend.SMAIndicator;
  * @author KevinHuangwl
  *
  */
-public class KDIndicator extends AbstractIndicator implements Indicator{
+public class KDIndicator implements MultiIndicator{
 
-	private Indicator rsv;
+	public static final String K = "K";
+	public static final String D = "D";
+
 	private Indicator k;
 	private Indicator d;
-	
+
 	public KDIndicator(Contract c, Interval interval, int barCount, int m1, int m2) {
 		this(Configuration.builder().indicatorName("KD").contract(c).interval(interval).group("KD").placement(IndicatorPlacement.SUB).build(),
 				barCount, m1, m2);
 	}
 
 	public KDIndicator(Configuration base, int barCount, int m1, int m2) {
-		super(base.toBuilder().visible(false).build());
-		rsv = new RSVIndicator(base.toBuilder().visible(false).build(), barCount);
-		k = new SMAIndicator(base.toBuilder().indicatorName("K").build(), rsv, m1, 1);
-		d = new SMAIndicator(base.toBuilder().indicatorName("D").build(), k, m2, 1);
-	}
-
-	@Override
-	protected Num evaluate(Num num) {
-		return num;
-	}
-	
-	/**
-	 * KD指标是一个多值指标，不能直接调用该指标方法，应该获取具体的指标线进行调用
-	 */
-	@Override
-	public Num get(int step) {
-		return Num.NaN();
+		Indicator rsv = new RSVIndicator(base.toBuilder().visible(false).build(), barCount);
+		k = new SMAIndicator(base.toBuilder().indicatorName(K).build(), rsv, m1, 1);
+		d = new SMAIndicator(base.toBuilder().indicatorName(D).build(), k, m2, 1);
 	}
 
 	@Override
@@ -60,23 +49,34 @@ public class KDIndicator extends AbstractIndicator implements Indicator{
 		return List.of(d);
 	}
 
-	public Indicator getK() {
-		return k;
+	@Override
+	public List<Indicator> lines() {
+		return List.of(k, d);
 	}
-	
-	public Indicator getD() {
-		return d;
+
+	@Override
+	public Indicator get(String name) {
+		return switch(name) {
+			case K -> k;
+			case D -> d;
+			default -> throw new IllegalArgumentException("没有指标线：" + name);
+		};
 	}
-	
-	public class RSVIndicator extends AbstractIndicator implements Indicator {
-		
+
+	@Override
+	public boolean isReady() {
+		return lines().stream().allMatch(Indicator::isReady);
+	}
+
+	private static class RSVIndicator extends AbstractIndicator implements Indicator {
+
 		private Indicator close;
 		private Indicator high;
 		private Indicator low;
 		private Indicator llv;
 		private Indicator hhv;
-		
-		public RSVIndicator(Configuration cfg, int barCount) {
+
+		protected RSVIndicator(Configuration cfg, int barCount) {
 			super(cfg);
 			close = new SimpleValueIndicator(cfg.toBuilder().valueType(ValueType.CLOSE).visible(false).build());
 			high = new SimpleValueIndicator(cfg.toBuilder().cacheLength(barCount).valueType(ValueType.HIGH).visible(false).build());
@@ -84,7 +84,7 @@ public class KDIndicator extends AbstractIndicator implements Indicator{
 			llv = new LLVIndicator(cfg.toBuilder().visible(false).build(), low);
 			hhv = new HHVIndicator(cfg.toBuilder().visible(false).build(), high);
 		}
-		
+
 		@Override
 		public List<Indicator> dependencies() {
 			return List.of(close, llv, hhv);

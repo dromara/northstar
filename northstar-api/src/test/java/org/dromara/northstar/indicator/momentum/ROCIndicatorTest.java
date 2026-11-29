@@ -18,13 +18,13 @@ class ROCIndicatorTest {
 	@Test
 	void shouldMatchTa4jRoc() {
 		ROCIndicator rocInd = new ROCIndicator(Ta4jTestSupport.cfg("ROC", data.size() + 8), 12, 6);
-		Ta4jTestSupport.updateTree(rocInd, Ta4jTestSupport.toBars(data));
+		Ta4jTestSupport.updateTree(rocInd.lines(), Ta4jTestSupport.toBars(data));
 
 		BarSeries series = Ta4jTestSupport.toTa4jSeries(data);
 		ClosePriceIndicator close = new ClosePriceIndicator(series);
 		org.ta4j.core.indicators.ROCIndicator ta4jRoc = new org.ta4j.core.indicators.ROCIndicator(close, 12);
 
-		List<Double> roc = Ta4jTestSupport.values(rocInd.getRoc());
+		List<Double> roc = Ta4jTestSupport.values(rocInd.get(ROCIndicator.ROC));
 		// ta4j与KLineCharts在历史不足12周期时退化为与首期收盘价比较，自第11期起输出
 		assertThat(roc).hasSize(data.size() - 11);
 		for(int k = 0; k < roc.size(); k++) {
@@ -33,7 +33,7 @@ class ROCIndicatorTest {
 		}
 
 		// MAROC为ROC的6周期均值
-		List<Double> maRoc = Ta4jTestSupport.values(rocInd.getMaRoc());
+		List<Double> maRoc = Ta4jTestSupport.values(rocInd.get(ROCIndicator.MAROC));
 		assertThat(maRoc).hasSize(roc.size() - 5);
 		for(int k = 0; k < maRoc.size(); k++) {
 			int i = k + 11 + 5;

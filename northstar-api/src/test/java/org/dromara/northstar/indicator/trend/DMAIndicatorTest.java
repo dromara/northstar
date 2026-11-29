@@ -19,14 +19,14 @@ class DMAIndicatorTest {
 	@Test
 	void shouldMatchTa4jSmaComposition() {
 		DMAIndicator dmaInd = new DMAIndicator(Ta4jTestSupport.cfg("DMA", data.size() + 8), 10, 50, 10);
-		Ta4jTestSupport.updateTree(dmaInd, Ta4jTestSupport.toBars(data));
+		Ta4jTestSupport.updateTree(dmaInd.lines(), Ta4jTestSupport.toBars(data));
 
 		BarSeries series = Ta4jTestSupport.toTa4jSeries(data);
 		ClosePriceIndicator close = new ClosePriceIndicator(series);
 		SMAIndicator ma10 = new SMAIndicator(close, 10);
 		SMAIndicator ma50 = new SMAIndicator(close, 50);
 
-		List<Double> dma = Ta4jTestSupport.values(dmaInd.getDma());
+		List<Double> dma = Ta4jTestSupport.values(dmaInd.get(DMAIndicator.DMA));
 		assertThat(dma).hasSize(data.size() - 49);
 		for(int k = 0; k < dma.size(); k++) {
 			int i = k + 49;
@@ -35,7 +35,7 @@ class DMAIndicatorTest {
 		}
 
 		// AMA为DMA的10周期均值
-		List<Double> ama = Ta4jTestSupport.values(dmaInd.getAma());
+		List<Double> ama = Ta4jTestSupport.values(dmaInd.get(DMAIndicator.AMA));
 		assertThat(ama).hasSize(dma.size() - 9);
 		for(int k = 0; k < ama.size(); k++) {
 			int i = k + 49 + 9;

@@ -7,6 +7,7 @@ import org.dromara.northstar.common.constant.Interval;
 import org.dromara.northstar.common.model.core.Contract;
 import org.dromara.northstar.indicator.AbstractIndicator;
 import org.dromara.northstar.indicator.Indicator;
+import org.dromara.northstar.indicator.MultiIndicator;
 import org.dromara.northstar.indicator.constant.ValueType;
 import org.dromara.northstar.indicator.helper.SimpleValueIndicator;
 import org.dromara.northstar.indicator.model.Configuration;
@@ -14,16 +15,16 @@ import org.dromara.northstar.indicator.model.Num;
 import org.dromara.northstar.indicator.model.RingArray;
 import org.dromara.northstar.indicator.trend.MAIndicator;
 
-import lombok.Getter;
-
 /**
  * PSY心理线指标
  * 公式：PSY = N日内上涨天数 / N * 100；MAPSY = MA(PSY,M)
  * @author KevinHuangwl
  *
  */
-@Getter
-public class PSYIndicator extends AbstractIndicator implements Indicator {
+public class PSYIndicator implements MultiIndicator {
+
+	public static final String PSY = "PSY";
+	public static final String MAPSY = "MAPSY";
 
 	private Indicator psy;
 	private Indicator maPsy;
@@ -34,9 +35,8 @@ public class PSYIndicator extends AbstractIndicator implements Indicator {
 	}
 
 	public PSYIndicator(Configuration base, int barCount, int maBarCount) {
-		super(base.toBuilder().visible(false).build());
-		psy = new PsyLine(base.toBuilder().indicatorName("PSY").build(), barCount);
-		maPsy = new MAIndicator(base.toBuilder().indicatorName("MAPSY").build(), psy, maBarCount, true);
+		psy = new PsyLine(base.toBuilder().indicatorName(PSY).build(), barCount);
+		maPsy = new MAIndicator(base.toBuilder().indicatorName(MAPSY).build(), psy, maBarCount, true);
 	}
 
 	@Override
@@ -45,8 +45,22 @@ public class PSYIndicator extends AbstractIndicator implements Indicator {
 	}
 
 	@Override
-	protected Num evaluate(Num num) {
-		return psy.get(0);
+	public List<Indicator> lines() {
+		return List.of(psy, maPsy);
+	}
+
+	@Override
+	public Indicator get(String name) {
+		return switch(name) {
+			case PSY -> psy;
+			case MAPSY -> maPsy;
+			default -> throw new IllegalArgumentException("没有指标线：" + name);
+		};
+	}
+
+	@Override
+	public boolean isReady() {
+		return lines().stream().allMatch(Indicator::isReady);
 	}
 
 	/**

@@ -19,12 +19,12 @@ class PSYIndicatorTest {
 	@Test
 	void shouldMatchReferenceFromTa4jSeries() {
 		PSYIndicator psyInd = new PSYIndicator(Ta4jTestSupport.cfg("PSY", data.size() + 8), 12, 6);
-		Ta4jTestSupport.updateTree(psyInd, Ta4jTestSupport.toBars(data));
+		Ta4jTestSupport.updateTree(psyInd.lines(), Ta4jTestSupport.toBars(data));
 
 		BarSeries series = Ta4jTestSupport.toTa4jSeries(data);
 		ClosePriceIndicator close = new ClosePriceIndicator(series);
 
-		List<Double> psy = Ta4jTestSupport.values(psyInd.getPsy());
+		List<Double> psy = Ta4jTestSupport.values(psyInd.get(PSYIndicator.PSY));
 		assertThat(psy).hasSize(data.size() - 11);
 		for(int k = 0; k < psy.size(); k++) {
 			int i = k + 11;
@@ -39,7 +39,7 @@ class PSYIndicatorTest {
 		}
 
 		// MAPSY为PSY的6周期均值
-		List<Double> maPsy = Ta4jTestSupport.values(psyInd.getMaPsy());
+		List<Double> maPsy = Ta4jTestSupport.values(psyInd.get(PSYIndicator.MAPSY));
 		assertThat(maPsy).hasSize(psy.size() - 5);
 		for(int k = 0; k < maPsy.size(); k++) {
 			double sum = 0;

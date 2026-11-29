@@ -11,6 +11,8 @@ import org.dromara.northstar.common.model.ComponentField;
 import org.dromara.northstar.common.model.ContractSimpleInfo;
 import org.dromara.northstar.common.model.GatewayTypeDescription;
 import org.dromara.northstar.common.model.StrategyMetaInfo;
+import org.dromara.northstar.indicator.meta.IndicatorTypeInfo;
+import org.dromara.northstar.indicator.meta.IndicatorTypeRegistry;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.info.BuildProperties;
 import org.springframework.core.env.Environment;
@@ -100,6 +102,15 @@ public class MetaDataController {
 	@GetMapping("strategy/settings")
 	public List<StrategyMetaInfo> moduleSettingsMeta(){
 		return service.strategySettingsMeta();
+	}
+
+	/**
+	 * 图表指标类型元数据：前端指标选项、参数编辑与多周期展开的统一事实来源
+	 * @return
+	 */
+	@GetMapping("indicator-types")
+	public List<IndicatorTypeInfo> indicatorTypesMeta(){
+		return IndicatorTypeRegistry.all();
 	}
 	
 	/**

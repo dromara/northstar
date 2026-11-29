@@ -7,13 +7,12 @@ import org.dromara.northstar.common.constant.Interval;
 import org.dromara.northstar.common.model.core.Contract;
 import org.dromara.northstar.indicator.AbstractIndicator;
 import org.dromara.northstar.indicator.Indicator;
+import org.dromara.northstar.indicator.MultiIndicator;
 import org.dromara.northstar.indicator.constant.ValueType;
 import org.dromara.northstar.indicator.helper.DiffIndicator;
 import org.dromara.northstar.indicator.helper.SimpleValueIndicator;
 import org.dromara.northstar.indicator.model.Configuration;
 import org.dromara.northstar.indicator.model.Num;
-
-import lombok.Getter;
 
 /**
  * DMA平行线差指标
@@ -22,8 +21,10 @@ import lombok.Getter;
  * @author KevinHuangwl
  *
  */
-@Getter
-public class DMAIndicator extends AbstractIndicator implements Indicator {
+public class DMAIndicator implements MultiIndicator {
+
+	public static final String DMA = "DMA";
+	public static final String AMA = "AMA";
 
 	private Indicator dma;
 	private Indicator ama;
@@ -34,14 +35,13 @@ public class DMAIndicator extends AbstractIndicator implements Indicator {
 	}
 
 	public DMAIndicator(Configuration base, int shortPeriod, int longPeriod, int midPeriod) {
-		super(base.toBuilder().visible(false).build());
 		int maxPeriod = Math.max(shortPeriod, longPeriod);
 		Indicator closeWindow = new SimpleValueIndicator(
 				base.toBuilder().cacheLength(maxPeriod).valueType(ValueType.CLOSE).visible(false).build());
 		Indicator maShort = new MAIndicator(base.toBuilder().indicatorName("DMA_ma" + shortPeriod).visible(false).build(), shortPeriod);
 		Indicator maLong = new MAIndicator(base.toBuilder().indicatorName("DMA_ma" + longPeriod).visible(false).build(), longPeriod);
-		dma = new GatedDiffIndicator(base.toBuilder().indicatorName("DMA").build(), maShort, maLong, closeWindow);
-		ama = new MAIndicator(base.toBuilder().indicatorName("AMA").build(), dma, midPeriod, true);
+		dma = new GatedDiffIndicator(base.toBuilder().indicatorName(DMA).build(), maShort, maLong, closeWindow);
+		ama = new MAIndicator(base.toBuilder().indicatorName(AMA).build(), dma, midPeriod, true);
 	}
 
 	@Override
@@ -50,8 +50,22 @@ public class DMAIndicator extends AbstractIndicator implements Indicator {
 	}
 
 	@Override
-	protected Num evaluate(Num num) {
-		return dma.get(0);
+	public List<Indicator> lines() {
+		return List.of(dma, ama);
+	}
+
+	@Override
+	public Indicator get(String name) {
+		return switch(name) {
+			case DMA -> dma;
+			case AMA -> ama;
+			default -> throw new IllegalArgumentException("没有指标线：" + name);
+		};
+	}
+
+	@Override
+	public boolean isReady() {
+		return lines().stream().allMatch(Indicator::isReady);
 	}
 
 	/**

@@ -15,10 +15,10 @@ class KDIndicatorTest {
 	void testGrouping() {
 		KDIndicator kd = new KDIndicator(c, Interval.M1, 9, 3, 3);
 		// K、D线同属一个指标组，且绘制在副图
-		assertThat(kd.getK().getConfiguration().group()).isEqualTo("KD");
-		assertThat(kd.getK().getConfiguration().placement()).isEqualTo(IndicatorPlacement.SUB);
-		assertThat(kd.getD().getConfiguration().group()).isEqualTo("KD");
-		assertThat(kd.getD().getConfiguration().placement()).isEqualTo(IndicatorPlacement.SUB);
+		assertThat(kd.get(KDIndicator.K).getConfiguration().group()).isEqualTo("KD");
+		assertThat(kd.get(KDIndicator.K).getConfiguration().placement()).isEqualTo(IndicatorPlacement.SUB);
+		assertThat(kd.get(KDIndicator.D).getConfiguration().group()).isEqualTo("KD");
+		assertThat(kd.get(KDIndicator.D).getConfiguration().placement()).isEqualTo(IndicatorPlacement.SUB);
 	}
 
 }

@@ -7,13 +7,12 @@ import org.dromara.northstar.common.constant.Interval;
 import org.dromara.northstar.common.model.core.Contract;
 import org.dromara.northstar.indicator.AbstractIndicator;
 import org.dromara.northstar.indicator.Indicator;
+import org.dromara.northstar.indicator.MultiIndicator;
 import org.dromara.northstar.indicator.constant.ValueType;
 import org.dromara.northstar.indicator.helper.SimpleValueIndicator;
 import org.dromara.northstar.indicator.model.Configuration;
 import org.dromara.northstar.indicator.model.Num;
 import org.dromara.northstar.indicator.trend.MAIndicator;
-
-import lombok.Getter;
 
 /**
  * OBV能量潮指标
@@ -21,8 +20,10 @@ import lombok.Getter;
  * @author KevinHuangwl
  *
  */
-@Getter
-public class OBVIndicator extends AbstractIndicator implements Indicator {
+public class OBVIndicator implements MultiIndicator {
+
+	public static final String OBV = "OBV";
+	public static final String MAOBV = "MAOBV";
 
 	private Indicator obv;
 	private Indicator maObv;
@@ -33,9 +34,8 @@ public class OBVIndicator extends AbstractIndicator implements Indicator {
 	}
 
 	public OBVIndicator(Configuration base, int maBarCount) {
-		super(base.toBuilder().visible(false).build());
-		obv = new ObvLine(base.toBuilder().indicatorName("OBV").build());
-		maObv = new MAIndicator(base.toBuilder().indicatorName("MAOBV").build(), obv, maBarCount, true);
+		obv = new ObvLine(base.toBuilder().indicatorName(OBV).build());
+		maObv = new MAIndicator(base.toBuilder().indicatorName(MAOBV).build(), obv, maBarCount, true);
 	}
 
 	@Override
@@ -44,8 +44,22 @@ public class OBVIndicator extends AbstractIndicator implements Indicator {
 	}
 
 	@Override
-	protected Num evaluate(Num num) {
-		return obv.get(0);
+	public List<Indicator> lines() {
+		return List.of(obv, maObv);
+	}
+
+	@Override
+	public Indicator get(String name) {
+		return switch(name) {
+			case OBV -> obv;
+			case MAOBV -> maObv;
+			default -> throw new IllegalArgumentException("没有指标线：" + name);
+		};
+	}
+
+	@Override
+	public boolean isReady() {
+		return lines().stream().allMatch(Indicator::isReady);
 	}
 
 	/**

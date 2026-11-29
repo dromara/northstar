@@ -8,6 +8,7 @@ import org.dromara.northstar.common.constant.LineStyle;
 import org.dromara.northstar.common.model.core.Contract;
 import org.dromara.northstar.indicator.AbstractIndicator;
 import org.dromara.northstar.indicator.Indicator;
+import org.dromara.northstar.indicator.MultiIndicator;
 import org.dromara.northstar.indicator.helper.DiffIndicator;
 import org.dromara.northstar.indicator.model.Configuration;
 import org.dromara.northstar.indicator.model.Num;
@@ -26,10 +27,15 @@ import org.springframework.util.Assert;
  * @author KevinHuangwl
  *
  */
-public class MACDIndicator extends AbstractIndicator implements Indicator{
+public class MACDIndicator implements MultiIndicator{
 	
-	protected Indicator diffLine;
-	protected Indicator deaLine;
+	public static final String MACD = "MACD";
+	public static final String DIF = "DIF";
+	public static final String DEA = "DEA";
+	
+	private Indicator diffLine;
+	private Indicator deaLine;
+	private Indicator macd;
 
 	/**
 	 * 求默认的MACD值
@@ -40,57 +46,60 @@ public class MACDIndicator extends AbstractIndicator implements Indicator{
 	 * @param signalBarCount
 	 */
 	public MACDIndicator(Contract contract, Interval timeFrame, int shortBarCount, int longBarCount, int signalBarCount) {
-		this(Configuration.builder().indicatorName("MACD").contract(contract).interval(timeFrame).group("MACD").placement(IndicatorPlacement.SUB).build(), shortBarCount, longBarCount, signalBarCount);
+		this(Configuration.builder().indicatorName(MACD).contract(contract).interval(timeFrame).group(MACD).placement(IndicatorPlacement.SUB).build(), shortBarCount, longBarCount, signalBarCount);
 	}
 	
-	private MACDIndicator(Configuration base, int shortBarCount, int longBarCount, int signalBarCount) {
-		super(base.toBuilder().lineStyle(LineStyle.ZERO_BASED_BARS).build());	// MACD柱按柱状渲染，对齐业界红绿柱形态
+	public MACDIndicator(Configuration base, int shortBarCount, int longBarCount, int signalBarCount) {
 		Assert.isTrue(shortBarCount < longBarCount, "长短周期设置不正确");
 		Indicator shortTermLine = new EMAIndicator(base.toBuilder().indicatorName("MACD_fast").visible(false).build(), shortBarCount);
 		Indicator longTermLine = new EMAIndicator(base.toBuilder().indicatorName("MACD_slow").visible(false).build(), longBarCount);
 		
 		diffLine = new DiffIndicator(base.toBuilder().indicatorName("DIFF").build(), shortTermLine, longTermLine);
-		deaLine = new EMAIndicator(base.toBuilder().indicatorName("DEA").build(), diffLine, signalBarCount);
-	}
-	
-	/**
-	 * 求任意两个指标线的MACD值
-	 * @param cfg
-	 * @param fastLine
-	 * @param slowLine
-	 * @param signalBarCount
-	 */
-	public MACDIndicator(Configuration cfg, Indicator fastLine, Indicator slowLine, int signalBarCount) {
-		Configuration base = cfg.toBuilder().group(cfg.indicatorName()).placement(IndicatorPlacement.SUB).build();
-		super(base.toBuilder().lineStyle(LineStyle.ZERO_BASED_BARS).build());
-		
-		diffLine = new DiffIndicator(base.toBuilder().indicatorName(cfg.indicatorName() + "_diff").build(), fastLine, slowLine);
-		deaLine = new EMAIndicator(base.toBuilder().indicatorName(cfg.indicatorName() + "_dea").build(), diffLine, signalBarCount);
+		deaLine = new EMAIndicator(base.toBuilder().indicatorName(DEA).build(), diffLine, signalBarCount);
+		macd = new MACD(base.toBuilder().lineStyle(LineStyle.ZERO_BASED_BARS).build(), diffLine, deaLine);
 	}
 	
 	@Override
 	public List<Indicator> dependencies() {
-		// 依赖指标的更新在IndicatorValueUpdateHelper这个辅助类来处理，这里只需要提供正确的依赖关系。
-		// 它们的依赖关系是，MACD -> deaLine -> diffLine -> (shortTermLine, longTermLine)
-		// 对于每一层，只需要指定下一层的依赖。框架更新时，会自动做递归处理
 		return List.of(deaLine);	
 	}
 	
-	/**
-	 * 由于MACD属于多值指标，但可以把MACD红绿柱本身看作核心值，dea与diff看作辅助值，
-	 * 所以此处的核心运算是MACD红绿柱值的运算
-	 */
 	@Override
-	protected Num evaluate(Num num) {
-		double val = (diffLine.value(0) - deaLine.value(0)) * 2;	//依赖的指标值会确保被优先更新，因此这里能直接使用
-		return Num.of(val, num.timestamp(), num.unstable());
+	public List<Indicator> lines() {
+		return List.of(diffLine, deaLine, macd);
 	}
 
-	public Indicator getDiffLine() {
-		return diffLine;
+	@Override
+	public Indicator get(String name) {
+		return switch(name) {
+			case DIF -> diffLine;
+			case DEA -> deaLine;
+			case MACD -> macd;
+			default -> throw new IllegalArgumentException("没有指标线：" + name);
+		};
+	}
+
+	@Override
+	public boolean isReady() {
+		return diffLine.isReady() && deaLine.isReady();
 	}
 	
-	public Indicator getDeaLine() {
-		return deaLine;
+	private static class MACD extends AbstractIndicator implements Indicator {
+		
+		private Indicator dif;
+		private Indicator dea;
+
+		protected MACD(Configuration cfg, Indicator dif, Indicator dea) {
+			super(cfg);
+			this.dif = dif;
+			this.dea = dea;
+		}
+
+		@Override
+		protected Num evaluate(Num num) {
+			double val = (dif.value(0) - dea.value(0)) * 2 ;
+			return Num.of(val, num.timestamp(), num.unstable());
+		}
+		
 	}
 }

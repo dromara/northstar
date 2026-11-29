@@ -8,6 +8,7 @@ import org.dromara.northstar.common.model.core.CancelOrderReq;
 import org.dromara.northstar.common.model.core.Contract;
 import org.dromara.northstar.common.model.core.SubmitOrderReq;
 import org.dromara.northstar.indicator.Indicator;
+import org.dromara.northstar.indicator.MultiIndicator;
 import org.slf4j.Logger;
 
 public interface IModuleStrategyContext {
@@ -79,6 +80,14 @@ public interface IModuleStrategyContext {
 	 * @param indicator
 	 */
 	void registerIndicator(Indicator indicator);
+	/**
+	 * 注册多值指标（一个指标对象包含多条指标线，如 MACD 含 DIFF/DEA/MACD 三线）
+	 * 默认按线逐一注册，各线的依赖链由框架递归更新
+	 * @param indicator
+	 */
+	default void registerIndicator(MultiIndicator indicator) {
+		indicator.lines().forEach(this::registerIndicator);
+	}
 	/**
 	 * 注册周期监听器
 	 * @param listener

@@ -24,7 +24,7 @@ class DMIIndicatorTest {
 	@Test
 	void shouldConvergeWithTa4jAdxFamily() {
 		DMIIndicator dmi = new DMIIndicator(Ta4jTestSupport.cfg("DMI", data.size() + 8), 14, 6);
-		Ta4jTestSupport.updateTree(List.of(dmi.getPdi(), dmi.getMdi(), dmi.getAdx(), dmi.getAdxr()),
+		Ta4jTestSupport.updateTree(List.of(dmi.get(DMIIndicator.PDI), dmi.get(DMIIndicator.MDI), dmi.get(DMIIndicator.ADX), dmi.get(DMIIndicator.ADXR)),
 				Ta4jTestSupport.toBars(data));
 
 		BarSeries series = Ta4jTestSupport.toTa4jSeries(data);
@@ -33,11 +33,11 @@ class DMIIndicatorTest {
 		ADXIndicator ta4jAdx = new ADXIndicator(series, 14, 14);
 		int last = series.getBarCount() - 1;
 
-		assertThat(Ta4jTestSupport.values(dmi.getPdi()).getLast()).as("PDI")
+		assertThat(Ta4jTestSupport.values(dmi.get(DMIIndicator.PDI)).getLast()).as("PDI")
 				.isCloseTo(ta4jPdi.getValue(last).doubleValue(), offset(1e-4));
-		assertThat(Ta4jTestSupport.values(dmi.getMdi()).getLast()).as("MDI")
+		assertThat(Ta4jTestSupport.values(dmi.get(DMIIndicator.MDI)).getLast()).as("MDI")
 				.isCloseTo(ta4jMdi.getValue(last).doubleValue(), offset(1e-4));
-		assertThat(Ta4jTestSupport.values(dmi.getAdx()).getLast()).as("ADX")
+		assertThat(Ta4jTestSupport.values(dmi.get(DMIIndicator.ADX)).getLast()).as("ADX")
 				.isCloseTo(ta4jAdx.getValue(last).doubleValue(), offset(1e-4));
 	}
 
@@ -46,12 +46,12 @@ class DMIIndicatorTest {
 	void shouldEmitLinesAfterWarmup() {
 		List<Ta4jTestSupport.Ohlcv> sample = Ta4jTestSupport.randomWalk(60, 7);
 		DMIIndicator dmi = new DMIIndicator(Ta4jTestSupport.cfg("DMI", sample.size() + 8), 14, 6);
-		Ta4jTestSupport.updateTree(List.of(dmi.getPdi(), dmi.getMdi(), dmi.getAdx(), dmi.getAdxr()),
+		Ta4jTestSupport.updateTree(List.of(dmi.get(DMIIndicator.PDI), dmi.get(DMIIndicator.MDI), dmi.get(DMIIndicator.ADX), dmi.get(DMIIndicator.ADXR)),
 				Ta4jTestSupport.toBars(sample));
 
-		assertThat(Ta4jTestSupport.values(dmi.getPdi())).hasSize(60 - 13);
-		assertThat(Ta4jTestSupport.values(dmi.getMdi())).hasSize(60 - 13);
-		assertThat(Ta4jTestSupport.values(dmi.getAdx())).hasSize(60 - 26);
-		assertThat(Ta4jTestSupport.values(dmi.getAdxr())).hasSize(60 - 26 - 5);
+		assertThat(Ta4jTestSupport.values(dmi.get(DMIIndicator.PDI))).hasSize(60 - 13);
+		assertThat(Ta4jTestSupport.values(dmi.get(DMIIndicator.MDI))).hasSize(60 - 13);
+		assertThat(Ta4jTestSupport.values(dmi.get(DMIIndicator.ADX))).hasSize(60 - 26);
+		assertThat(Ta4jTestSupport.values(dmi.get(DMIIndicator.ADXR))).hasSize(60 - 26 - 5);
 	}
 }

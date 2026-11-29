@@ -18,12 +18,12 @@ class MTMIndicatorTest {
 	@Test
 	void shouldMatchTa4jCloseDifference() {
 		MTMIndicator mtmInd = new MTMIndicator(Ta4jTestSupport.cfg("MTM", data.size() + 8), 12, 6);
-		Ta4jTestSupport.updateTree(mtmInd, Ta4jTestSupport.toBars(data));
+		Ta4jTestSupport.updateTree(mtmInd.lines(), Ta4jTestSupport.toBars(data));
 
 		BarSeries series = Ta4jTestSupport.toTa4jSeries(data);
 		ClosePriceIndicator close = new ClosePriceIndicator(series);
 
-		List<Double> mtm = Ta4jTestSupport.values(mtmInd.getMtm());
+		List<Double> mtm = Ta4jTestSupport.values(mtmInd.get(MTMIndicator.MTM));
 		assertThat(mtm).hasSize(data.size() - 12);
 		for(int k = 0; k < mtm.size(); k++) {
 			int i = k + 12;
@@ -32,7 +32,7 @@ class MTMIndicatorTest {
 		}
 
 		// MAMTM为MTM的6周期均值
-		List<Double> maMtm = Ta4jTestSupport.values(mtmInd.getMaMtm());
+		List<Double> maMtm = Ta4jTestSupport.values(mtmInd.get(MTMIndicator.MAMTM));
 		assertThat(maMtm).hasSize(mtm.size() - 5);
 		for(int k = 0; k < maMtm.size(); k++) {
 			int i = k + 12 + 5;

@@ -120,8 +120,8 @@ public class IndicatorExampleStrategy extends AbstractStrategy	// 为了简化�
 				.indicatorName("EMA20")
 				.interval(Interval.M15).build(), 20);
 		MACDIndicator macd = new MACDIndicator(c, Interval.M15, 12, 26, 9);
-		this.macdDiff = macd.getDiffLine();
-		this.macdDea = macd.getDeaLine();
+		this.macdDiff = macd.get(MACDIndicator.DIF);
+		this.macdDea = macd.get(MACDIndicator.DEA);
 
 		// 指标的注册
 		ctx.registerIndicator(fastLine);

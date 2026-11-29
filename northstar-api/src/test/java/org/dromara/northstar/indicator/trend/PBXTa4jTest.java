@@ -25,7 +25,7 @@ class PBXTa4jTest {
 	void shouldMatchTa4jComposition() {
 		int[] periods = {4, 6, 9, 13, 18, 24};
 		PBXIndicator pbx = new PBXIndicator(Ta4jTestSupport.cfg("PBX", data.size() + 8), 4, 6, 9, 13, 18, 24);
-		List<Indicator> lines = List.of(pbx.getPb1(), pbx.getPb2(), pbx.getPb3(), pbx.getPb4(), pbx.getPb5(), pbx.getPb6());
+		List<Indicator> lines = List.of(pbx.get(PBXIndicator.PB1), pbx.get(PBXIndicator.PB2), pbx.get(PBXIndicator.PB3), pbx.get(PBXIndicator.PB4), pbx.get(PBXIndicator.PB5), pbx.get(PBXIndicator.PB6));
 		Ta4jTestSupport.updateTree(lines, Ta4jTestSupport.toBars(data));
 
 		BarSeries series = Ta4jTestSupport.toTa4jSeries(data);

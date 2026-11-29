@@ -25,7 +25,7 @@ class BOLLTa4jTest {
 	@Test
 	void shouldMatchTa4jBollingerBands() {
 		BOLLIndicator boll = new BOLLIndicator(Ta4jTestSupport.cfg("BOLL", data.size() + 8), 20, 2);
-		Ta4jTestSupport.updateTree(List.of(boll.getMid(), boll.getUpper(), boll.getLower()), Ta4jTestSupport.toBars(data));
+		Ta4jTestSupport.updateTree(List.of(boll.get(BOLLIndicator.MID), boll.get(BOLLIndicator.UPPER), boll.get(BOLLIndicator.LOWER)), Ta4jTestSupport.toBars(data));
 
 		BarSeries series = Ta4jTestSupport.toTa4jSeries(data);
 		ClosePriceIndicator close = new ClosePriceIndicator(series);
@@ -36,9 +36,9 @@ class BOLLTa4jTest {
 		BollingerBandsLowerIndicator ta4jLower = new BollingerBandsLowerIndicator(ta4jMid, ta4jStd,
 				org.ta4j.core.num.DecimalNum.valueOf(2));
 
-		List<Double> mid = Ta4jTestSupport.values(boll.getMid());
-		List<Double> upper = Ta4jTestSupport.values(boll.getUpper());
-		List<Double> lower = Ta4jTestSupport.values(boll.getLower());
+		List<Double> mid = Ta4jTestSupport.values(boll.get(BOLLIndicator.MID));
+		List<Double> upper = Ta4jTestSupport.values(boll.get(BOLLIndicator.UPPER));
+		List<Double> lower = Ta4jTestSupport.values(boll.get(BOLLIndicator.LOWER));
 		int size = data.size();
 		// 上下轨自20周期标准差攒满后输出，统一对照序列末端
 		for(int k = 0; k < upper.size(); k++) {

@@ -18,12 +18,12 @@ class OBVIndicatorTest {
 	@Test
 	void shouldMatchTa4jObv() {
 		OBVIndicator obvInd = new OBVIndicator(Ta4jTestSupport.cfg("OBV", data.size() + 8), 30);
-		Ta4jTestSupport.updateTree(obvInd, Ta4jTestSupport.toBars(data));
+		Ta4jTestSupport.updateTree(obvInd.lines(), Ta4jTestSupport.toBars(data));
 
 		BarSeries series = Ta4jTestSupport.toTa4jSeries(data);
 		OnBalanceVolumeIndicator ta4jObv = new OnBalanceVolumeIndicator(series);
 
-		List<Double> obv = Ta4jTestSupport.values(obvInd.getObv());
+		List<Double> obv = Ta4jTestSupport.values(obvInd.get(OBVIndicator.OBV));
 		assertThat(obv).hasSize(data.size());
 		// 首期累加口径可能不同（是否计入首根成交量），以首期差值对齐后全序列应一致
 		double shift = ta4jObv.getValue(0).doubleValue() - obv.get(0);
@@ -33,7 +33,7 @@ class OBVIndicatorTest {
 		}
 
 		// MAOBV为OBV的30周期均值，自第29期输出
-		List<Double> maObv = Ta4jTestSupport.values(obvInd.getMaObv());
+		List<Double> maObv = Ta4jTestSupport.values(obvInd.get(OBVIndicator.MAOBV));
 		assertThat(maObv).hasSize(data.size() - 29);
 		for(int k = 0; k < maObv.size(); k++) {
 			int i = k + 29;

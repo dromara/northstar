@@ -7,13 +7,12 @@ import org.dromara.northstar.common.constant.Interval;
 import org.dromara.northstar.common.model.core.Contract;
 import org.dromara.northstar.indicator.AbstractIndicator;
 import org.dromara.northstar.indicator.Indicator;
+import org.dromara.northstar.indicator.MultiIndicator;
 import org.dromara.northstar.indicator.constant.ValueType;
 import org.dromara.northstar.indicator.helper.SimpleValueIndicator;
 import org.dromara.northstar.indicator.model.Configuration;
 import org.dromara.northstar.indicator.model.Num;
 import org.dromara.northstar.indicator.trend.MAIndicator;
-
-import lombok.Getter;
 
 /**
  * MTM动量指标
@@ -21,8 +20,10 @@ import lombok.Getter;
  * @author KevinHuangwl
  *
  */
-@Getter
-public class MTMIndicator extends AbstractIndicator implements Indicator {
+public class MTMIndicator implements MultiIndicator {
+
+	public static final String MTM = "MTM";
+	public static final String MAMTM = "MAMTM";
 
 	private Indicator mtm;
 	private Indicator maMtm;
@@ -33,9 +34,8 @@ public class MTMIndicator extends AbstractIndicator implements Indicator {
 	}
 
 	public MTMIndicator(Configuration base, int barCount, int maBarCount) {
-		super(base.toBuilder().visible(false).build());
-		mtm = new MtmLine(base.toBuilder().indicatorName("MTM").build(), barCount);
-		maMtm = new MAIndicator(base.toBuilder().indicatorName("MAMTM").build(), mtm, maBarCount, true);
+		mtm = new MtmLine(base.toBuilder().indicatorName(MTM).build(), barCount);
+		maMtm = new MAIndicator(base.toBuilder().indicatorName(MAMTM).build(), mtm, maBarCount, true);
 	}
 
 	@Override
@@ -44,8 +44,22 @@ public class MTMIndicator extends AbstractIndicator implements Indicator {
 	}
 
 	@Override
-	protected Num evaluate(Num num) {
-		return mtm.get(0);
+	public List<Indicator> lines() {
+		return List.of(mtm, maMtm);
+	}
+
+	@Override
+	public Indicator get(String name) {
+		return switch(name) {
+			case MTM -> mtm;
+			case MAMTM -> maMtm;
+			default -> throw new IllegalArgumentException("没有指标线：" + name);
+		};
+	}
+
+	@Override
+	public boolean isReady() {
+		return lines().stream().allMatch(Indicator::isReady);
 	}
 
 	/**

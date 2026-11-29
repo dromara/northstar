@@ -24,15 +24,15 @@ class KDTa4jTest {
 	@Test
 	void shouldConvergeWithTa4jStochastic() {
 		KDIndicator kd = new KDIndicator(Ta4jTestSupport.CONTRACT, Interval.M1, 9, 3, 3);
-		Ta4jTestSupport.updateTree(List.of(kd.getK(), kd.getD()), Ta4jTestSupport.toBars(data));
+		Ta4jTestSupport.updateTree(List.of(kd.get(KDIndicator.K), kd.get(KDIndicator.D)), Ta4jTestSupport.toBars(data));
 
 		BarSeries series = Ta4jTestSupport.toTa4jSeries(data);
 		StochasticOscillatorKIndicator stochK = new StochasticOscillatorKIndicator(series, 9);
 		WildersMAIndicator ta4jK = new WildersMAIndicator(stochK, 3);
 		WildersMAIndicator ta4jD = new WildersMAIndicator(ta4jK, 3);
 
-		List<Double> k = Ta4jTestSupport.values(kd.getK());
-		List<Double> d = Ta4jTestSupport.values(kd.getD());
+		List<Double> k = Ta4jTestSupport.values(kd.get(KDIndicator.K));
+		List<Double> d = Ta4jTestSupport.values(kd.get(KDIndicator.D));
 		int size = data.size();
 		// 便捷构造器的指标线缓存为16，对照序列末端（平滑差异已收敛）
 		for(int idx = 0; idx < k.size(); idx++) {
