@@ -5,11 +5,13 @@ import java.util.List;
 import java.util.Optional;
 import java.util.concurrent.TimeUnit;
 
+import org.dromara.northstar.app.service.ChartDataService;
 import org.dromara.northstar.app.service.MarketDataService;
 import org.dromara.northstar.common.constant.DateTimeConstant;
 import org.dromara.northstar.common.constant.Interval;
 import org.dromara.northstar.common.model.BarVO;
 import org.dromara.northstar.common.model.TickVO;
+import org.dromara.northstar.common.model.review.ChartVO;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -22,7 +24,10 @@ public class MarketDataController {
 	
 	@Autowired
 	MarketDataService service;
-	
+
+	@Autowired
+	ChartDataService chartDataService;
+
 	/**
 	 * 获取历史行情
 	 * @param contractId
@@ -55,6 +60,23 @@ public class MarketDataController {
 				.toList();
 	}
 	
+	/**
+	 * 获取图表数据（K线 + 服务端重算的指标序列，与交易复盘同一口径，供前端透传渲染）。
+	 * indicators 为 IndicatorSpec 的 JSON 数组字符串（来自图表偏好预设）。
+	 * @param contractId
+	 * @param interval
+	 * @param fromTime
+	 * @param toTime
+	 * @param indicators
+	 * @return
+	 */
+	@GetMapping("chart/{contractId}/{interval}")
+	public ChartVO getChartData(@PathVariable String contractId, @PathVariable String interval,
+			Long fromTime, Long toTime, String indicators){
+		return chartDataService.chart(contractId, Interval.fromAlias(interval), fromTime, toTime,
+				ChartDataService.parseSpecs(indicators));
+	}
+
 	/**
 	 * 订阅BAR行情
 	 * @param contractId

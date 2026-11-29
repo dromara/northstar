@@ -203,7 +203,7 @@ pnpm preview
 
 `northstar-main` 的主要包：
 
-- `app.restful`： `/northstar/**` REST 控制器，包括网关、模组、交易、行情、回放、策略探索、自定义指标、用户、SSE、多图表、日志、元数据、通知、合约配置、RL 和智能手工交易复盘（`ReviewController`，`/northstar/review/**`）。
+- `app.restful`： `/northstar/**` REST 控制器，包括网关、模组、交易、行情、回放、策略探索、用户、SSE、多图表、日志、元数据、通知、合约配置、RL 和智能手工交易复盘（`ReviewController`，`/northstar/review/**`）。
 - `app.service`：与上述领域对应的应用服务；RL 服务独立放在 `app.rl`。
 - `app.auth`、`app.security`：Session/CSRF 校验、登录锁定与恶意请求过滤。
 - `app.rl`：训练任务生命周期、CSV 数据加载、按轮 Runner、单合约交易环境、模组沙箱和执行器装配。
@@ -238,7 +238,7 @@ pnpm preview
 
 - `api`：按领域封装 `/northstar` REST 请求。
 - `views`：网关、模组、图表、策略探索、RL 训练、日志等页面。
-- `components/Chart`：KLineCharts 封装、实时/回放 DataFeed、指标与画线扩展。
+- `components/Chart`：KLineCharts 封装、实时/回放 DataFeed、画线扩展；图表指标一律由服务端按 IndicatorSpec 重算（`/marketdata/chart/{contractId}/{interval}`、`/playback/chart/{contractId}/{interval}`，与交易复盘共用 `IndicatorSeriesCalculator` 口径），前端只做透传渲染（`utils/indicatorSpecs.ts` 构建规格、`utils/serverIndicators.ts` 透传挂载），不再前端计算指标，也不再有前端自定义指标功能。
 - `store`：Pinia 状态；`router`：静态/动态路由和守卫；`utils/http`：Axios 与 CSRF 头处理。
 - `lib/xyz/redtorch/pb`：proto 与生成的 TypeScript 文件。
 - `locales`：中英文资源；`types`：全局和领域类型。

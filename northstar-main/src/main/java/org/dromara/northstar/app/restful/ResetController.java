@@ -1,7 +1,6 @@
 package org.dromara.northstar.app.restful;
 
 import org.dromara.northstar.app.service.ContractConfigService;
-import org.dromara.northstar.app.service.CustomIndicatorService;
 import org.dromara.northstar.app.service.GatewayService;
 import org.dromara.northstar.app.service.ModuleService;
 import org.dromara.northstar.app.rl.RLTrainingService;
@@ -31,9 +30,6 @@ public class ResetController {
 	private SseBroadcastHandler broadcastHandler;
 	
 	@Autowired
-	private CustomIndicatorService customIndicatorService;
-	
-	@Autowired
 	private ContractConfigService contractConfigService;
 	
 	@Autowired
@@ -58,10 +54,6 @@ public class ResetController {
 		gwService.findAllGateway().stream()
 			.filter(gw -> gw.getDescription().getGatewayUsage() == GatewayUsage.MARKET_DATA)
 			.forEach(gw -> tryRun(() -> gwService.removeGateway(gw.getDescription().getGatewayId()), "行情网关"));
-		// 移除自定义指标
-		customIndicatorService.findAll().stream()
-			.forEach(ind -> tryRun(() -> customIndicatorService.delete(ind.getId()), "指标"));
-		
 		// 移除合约配置
 		contractConfigService.findAll("", true).stream()
 			.forEach(vo -> tryRun(() -> contractConfigService.resetToDefault(vo.getContractId()), "合约配置"));
