@@ -2,6 +2,9 @@ package org.dromara.northstar.indicator;
 
 import java.util.List;
 
+import org.dromara.northstar.common.constant.Interval;
+import org.dromara.northstar.common.model.core.Contract;
+
 public interface MultiIndicator {
 	/**
 	 * 指标是否已完成初始化
@@ -30,5 +33,13 @@ public interface MultiIndicator {
 	 * @return
 	 */
 	String groupName();
-	
+	/**
+	 * 获取指标的K线周期
+	 */
+	Interval timeFrame();
+	/**
+	 * 获取指标绑定合约
+	 * @return
+	 */
+	Contract contract();
 }

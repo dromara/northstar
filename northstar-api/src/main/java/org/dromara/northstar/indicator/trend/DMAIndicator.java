@@ -5,6 +5,7 @@ import java.util.List;
 import org.dromara.northstar.common.constant.IndicatorPlacement;
 import org.dromara.northstar.common.constant.Interval;
 import org.dromara.northstar.common.model.core.Contract;
+import org.dromara.northstar.indicator.AbstractMultiIndicator;
 import org.dromara.northstar.indicator.Indicator;
 import org.dromara.northstar.indicator.MultiIndicator;
 import org.dromara.northstar.indicator.constant.ValueType;
@@ -22,7 +23,7 @@ import org.dromara.northstar.indicator.model.Num;
  *
  */
 @ChartIndicatorType(type = "DMA", defaultParams = {10, 50, 10})
-public class DMAIndicator implements MultiIndicator {
+public class DMAIndicator extends AbstractMultiIndicator implements MultiIndicator {
 
 	public static final String DMA = "DMA";
 	public static final String AMA = "AMA";
@@ -35,6 +36,7 @@ public class DMAIndicator implements MultiIndicator {
 	}
 
 	public DMAIndicator(Configuration base, int shortPeriod, int longPeriod, int midPeriod) {
+		super(base);
 		int maxPeriod = Math.max(shortPeriod, longPeriod);
 		Indicator closeWindow = new SimpleValueIndicator(
 				base.toBuilder().cacheLength(maxPeriod).valueType(ValueType.CLOSE).visible(false).build());

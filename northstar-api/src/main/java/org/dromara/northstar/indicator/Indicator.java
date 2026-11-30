@@ -3,11 +3,12 @@ package org.dromara.northstar.indicator;
 import java.util.List;
 
 import org.dromara.northstar.common.constant.IndicatorPlacement;
+import org.dromara.northstar.common.constant.Interval;
+import org.dromara.northstar.common.model.core.Contract;
 import org.dromara.northstar.indicator.model.Configuration;
 import org.dromara.northstar.indicator.model.Num;
 
 public interface Indicator {
-
 	/**
 	 * 获取指标回溯值对象
 	 * @param step		回溯步长，取值范围为(-size, 0]。0代表当前值，-1代表回溯上一步，-2代表回溯上两步，如此类推
@@ -53,4 +54,17 @@ public interface Indicator {
 	 * @return
 	 */
 	Configuration getConfiguration();
+	/**
+	 * 获取指标的K线周期
+	 */
+	default Interval timeFrame() {
+		return getConfiguration().interval();
+	}
+	/**
+	 * 获取指标绑定合约
+	 * @return
+	 */
+	default Contract contract() {
+		return getConfiguration().contract();
+	}
 }

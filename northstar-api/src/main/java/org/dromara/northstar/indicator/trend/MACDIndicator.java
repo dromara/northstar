@@ -7,6 +7,7 @@ import org.dromara.northstar.common.constant.Interval;
 import org.dromara.northstar.common.constant.LineStyle;
 import org.dromara.northstar.common.model.core.Contract;
 import org.dromara.northstar.indicator.AbstractIndicator;
+import org.dromara.northstar.indicator.AbstractMultiIndicator;
 import org.dromara.northstar.indicator.Indicator;
 import org.dromara.northstar.indicator.MultiIndicator;
 import org.dromara.northstar.indicator.helper.DiffIndicator;
@@ -29,7 +30,7 @@ import org.dromara.northstar.indicator.meta.ChartIndicatorType;
  *
  */
 @ChartIndicatorType(type = "MACD", defaultParams = {12, 26, 9})
-public class MACDIndicator implements MultiIndicator{
+public class MACDIndicator extends AbstractMultiIndicator implements MultiIndicator{
 	
 	public static final String MACD = "MACD";
 	public static final String DIF = "DIF";
@@ -52,6 +53,7 @@ public class MACDIndicator implements MultiIndicator{
 	}
 
 	public MACDIndicator(Configuration base, int shortBarCount, int longBarCount, int signalBarCount) {
+		super(base);
 		Assert.isTrue(shortBarCount < longBarCount, "长短周期设置不正确");
 		Indicator shortTermLine = new EMAIndicator(base.toBuilder().indicatorName("MACD_fast").visible(false).build(), shortBarCount);
 		Indicator longTermLine = new EMAIndicator(base.toBuilder().indicatorName("MACD_slow").visible(false).build(), longBarCount);

@@ -7,6 +7,7 @@ import org.dromara.northstar.common.constant.IndicatorPlacement;
 import org.dromara.northstar.common.constant.Interval;
 import org.dromara.northstar.common.model.core.Contract;
 import org.dromara.northstar.indicator.AbstractIndicator;
+import org.dromara.northstar.indicator.AbstractMultiIndicator;
 import org.dromara.northstar.indicator.Indicator;
 import org.dromara.northstar.indicator.MultiIndicator;
 import org.dromara.northstar.indicator.constant.ValueType;
@@ -29,7 +30,7 @@ import org.dromara.northstar.indicator.meta.ChartIndicatorType;
  *
  */
 @ChartIndicatorType(type = "DMI", defaultParams = {14, 6})
-public class DMIIndicator implements MultiIndicator {
+public class DMIIndicator extends AbstractMultiIndicator implements MultiIndicator {
 
 	public static final String PDI = "PDI";
 	public static final String MDI = "MDI";
@@ -47,6 +48,7 @@ public class DMIIndicator implements MultiIndicator {
 	}
 
 	public DMIIndicator(Configuration base, int diPeriod, int adxrPeriod) {
+		super(base);
 		core = new DmiCore(base.toBuilder().visible(false).build(), diPeriod, adxrPeriod);
 		pdi = new DmiLine(base.toBuilder().indicatorName(PDI).build(), () -> core.curPdi).withPlacement(IndicatorPlacement.SUB);
 		mdi = new DmiLine(base.toBuilder().indicatorName(MDI).build(), () -> core.curMdi).withPlacement(IndicatorPlacement.SUB);

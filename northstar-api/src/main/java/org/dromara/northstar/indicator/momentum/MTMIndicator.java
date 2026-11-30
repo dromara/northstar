@@ -6,6 +6,7 @@ import org.dromara.northstar.common.constant.IndicatorPlacement;
 import org.dromara.northstar.common.constant.Interval;
 import org.dromara.northstar.common.model.core.Contract;
 import org.dromara.northstar.indicator.AbstractIndicator;
+import org.dromara.northstar.indicator.AbstractMultiIndicator;
 import org.dromara.northstar.indicator.Indicator;
 import org.dromara.northstar.indicator.MultiIndicator;
 import org.dromara.northstar.indicator.constant.ValueType;
@@ -22,7 +23,7 @@ import org.dromara.northstar.indicator.meta.ChartIndicatorType;
  *
  */
 @ChartIndicatorType(type = "MTM", defaultParams = {12, 6})
-public class MTMIndicator implements MultiIndicator {
+public class MTMIndicator extends AbstractMultiIndicator implements MultiIndicator {
 
 	public static final String MTM = "MTM";
 	public static final String MAMTM = "MAMTM";
@@ -35,6 +36,7 @@ public class MTMIndicator implements MultiIndicator {
 	}
 
 	public MTMIndicator(Configuration base, int barCount, int maBarCount) {
+		super(base);
 		mtm = new MtmLine(base.toBuilder().indicatorName(MTM).build(), barCount).withPlacement(IndicatorPlacement.SUB);
 		maMtm = new MAIndicator(base.toBuilder().indicatorName(MAMTM).build(), mtm, maBarCount, true).withPlacement(IndicatorPlacement.SUB);
 	}

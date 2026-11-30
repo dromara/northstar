@@ -6,6 +6,7 @@ import org.dromara.northstar.common.constant.IndicatorPlacement;
 import org.dromara.northstar.common.constant.Interval;
 import org.dromara.northstar.common.model.core.Contract;
 import org.dromara.northstar.indicator.AbstractIndicator;
+import org.dromara.northstar.indicator.AbstractMultiIndicator;
 import org.dromara.northstar.indicator.Indicator;
 import org.dromara.northstar.indicator.MultiIndicator;
 import org.dromara.northstar.indicator.constant.ValueType;
@@ -27,7 +28,7 @@ import org.dromara.northstar.indicator.meta.ChartIndicatorType;
  *
  */
 @ChartIndicatorType(type = "KDJ", defaultParams = {9, 3, 3})
-public class KDIndicator implements MultiIndicator{
+public class KDIndicator extends AbstractMultiIndicator implements MultiIndicator{
 
 	public static final String K = "K";
 	public static final String D = "D";
@@ -41,6 +42,7 @@ public class KDIndicator implements MultiIndicator{
 	}
 
 	public KDIndicator(Configuration base, int barCount, int m1, int m2) {
+		super(base);
 		Indicator rsv = new RSVIndicator(base.toBuilder().visible(false).build(), barCount);
 		k = new SMAIndicator(base.toBuilder().indicatorName(K).build(), rsv, m1, 1).withPlacement(IndicatorPlacement.SUB);
 		d = new SMAIndicator(base.toBuilder().indicatorName(D).build(), k, m2, 1).withPlacement(IndicatorPlacement.SUB);

@@ -5,6 +5,7 @@ import java.util.List;
 import org.dromara.northstar.common.constant.Interval;
 import org.dromara.northstar.common.model.core.Contract;
 import org.dromara.northstar.indicator.AbstractIndicator;
+import org.dromara.northstar.indicator.AbstractMultiIndicator;
 import org.dromara.northstar.indicator.Indicator;
 import org.dromara.northstar.indicator.MultiIndicator;
 import org.dromara.northstar.indicator.meta.ChartIndicatorType;
@@ -12,7 +13,7 @@ import org.dromara.northstar.indicator.model.Configuration;
 import org.dromara.northstar.indicator.model.Num;
 
 @ChartIndicatorType(type = "PBX", defaultParams = {4, 6, 9, 13, 18, 24})
-public class PBXIndicator implements MultiIndicator {
+public class PBXIndicator extends AbstractMultiIndicator implements MultiIndicator {
 
 	public static final String PB1 = "PB1";
 	public static final String PB2 = "PB2";
@@ -34,6 +35,7 @@ public class PBXIndicator implements MultiIndicator {
 	}
 
 	public PBXIndicator(Configuration base, int param1, int param2, int param3, int param4, int param5, int param6) {
+		super(base);
 		pb1 = new PuBuIndicator(base.toBuilder().indicatorName(PB1).build(), param1);
 		pb2 = new PuBuIndicator(base.toBuilder().indicatorName(PB2).build(), param2);
 		pb3 = new PuBuIndicator(base.toBuilder().indicatorName(PB3).build(), param3);

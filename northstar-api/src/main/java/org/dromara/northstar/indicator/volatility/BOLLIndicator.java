@@ -6,6 +6,7 @@ import java.util.stream.Stream;
 import org.dromara.northstar.common.constant.Interval;
 import org.dromara.northstar.common.model.core.Contract;
 import org.dromara.northstar.indicator.AbstractIndicator;
+import org.dromara.northstar.indicator.AbstractMultiIndicator;
 import org.dromara.northstar.indicator.Indicator;
 import org.dromara.northstar.indicator.MultiIndicator;
 import org.dromara.northstar.indicator.helper.IndicatorMath;
@@ -21,7 +22,7 @@ import org.dromara.northstar.indicator.trend.MAIndicator;
  *
  */
 @ChartIndicatorType(type = "BOLL", defaultParams = {20, 2})
-public class BOLLIndicator implements MultiIndicator{
+public class BOLLIndicator extends AbstractMultiIndicator implements MultiIndicator{
 
 	public static final String MID = "MID";
 	public static final String UPPER = "UPPER";
@@ -37,6 +38,7 @@ public class BOLLIndicator implements MultiIndicator{
 	}
 
 	public BOLLIndicator(Configuration base, int barCount, double multipler) {
+		super(base);
 		mid = new MAIndicator(base.toBuilder().indicatorName(MID).build(), barCount);
 		upper = new BandLine(base.toBuilder().indicatorName(UPPER).build(), barCount, multipler);
 		lower = new BandLine(base.toBuilder().indicatorName(LOWER).build(), barCount, -multipler);

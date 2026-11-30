@@ -6,6 +6,7 @@ import org.dromara.northstar.common.constant.IndicatorPlacement;
 import org.dromara.northstar.common.constant.Interval;
 import org.dromara.northstar.common.model.core.Contract;
 import org.dromara.northstar.indicator.AbstractIndicator;
+import org.dromara.northstar.indicator.AbstractMultiIndicator;
 import org.dromara.northstar.indicator.Indicator;
 import org.dromara.northstar.indicator.MultiIndicator;
 import org.dromara.northstar.indicator.constant.ValueType;
@@ -22,23 +23,24 @@ import org.dromara.northstar.indicator.meta.ChartIndicatorType;
  *
  */
 @ChartIndicatorType(type = "OBV", defaultParams = {30})
-public class OBVIndicator implements MultiIndicator {
+public class OBVIndicator extends AbstractMultiIndicator implements MultiIndicator {
 
 	public static final String OBV = "OBV";
 	public static final String MAOBV = "MAOBV";
 
 	private Indicator obv;
 	private Indicator maObv;
-
+	
 	public OBVIndicator(Contract c, Interval interval, int maBarCount) {
 		this(Configuration.builder().indicatorName("OBV").contract(c).interval(interval).build(), maBarCount);
 	}
 
 	public OBVIndicator(Configuration base, int maBarCount) {
+		super(base);
 		obv = new ObvLine(base.toBuilder().indicatorName(OBV).build()).withPlacement(IndicatorPlacement.SUB);
 		maObv = new MAIndicator(base.toBuilder().indicatorName(MAOBV).build(), obv, maBarCount, true).withPlacement(IndicatorPlacement.SUB);
 	}
-
+	
 	@Override
 	public List<Indicator> dependencies() {
 		return List.of(maObv);

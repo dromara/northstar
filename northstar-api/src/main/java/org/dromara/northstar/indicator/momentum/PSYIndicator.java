@@ -6,6 +6,7 @@ import org.dromara.northstar.common.constant.IndicatorPlacement;
 import org.dromara.northstar.common.constant.Interval;
 import org.dromara.northstar.common.model.core.Contract;
 import org.dromara.northstar.indicator.AbstractIndicator;
+import org.dromara.northstar.indicator.AbstractMultiIndicator;
 import org.dromara.northstar.indicator.Indicator;
 import org.dromara.northstar.indicator.MultiIndicator;
 import org.dromara.northstar.indicator.constant.ValueType;
@@ -23,7 +24,7 @@ import org.dromara.northstar.indicator.meta.ChartIndicatorType;
  *
  */
 @ChartIndicatorType(type = "PSY", defaultParams = {12, 6})
-public class PSYIndicator implements MultiIndicator {
+public class PSYIndicator extends AbstractMultiIndicator implements MultiIndicator {
 
 	public static final String PSY = "PSY";
 	public static final String MAPSY = "MAPSY";
@@ -36,6 +37,7 @@ public class PSYIndicator implements MultiIndicator {
 	}
 
 	public PSYIndicator(Configuration base, int barCount, int maBarCount) {
+		super(base);
 		psy = new PsyLine(base.toBuilder().indicatorName(PSY).build(), barCount).withPlacement(IndicatorPlacement.SUB);
 		maPsy = new MAIndicator(base.toBuilder().indicatorName(MAPSY).build(), psy, maBarCount, true).withPlacement(IndicatorPlacement.SUB);
 	}

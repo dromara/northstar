@@ -6,6 +6,7 @@ import org.dromara.northstar.common.constant.IndicatorPlacement;
 import org.dromara.northstar.common.constant.Interval;
 import org.dromara.northstar.common.model.core.Contract;
 import org.dromara.northstar.indicator.AbstractIndicator;
+import org.dromara.northstar.indicator.AbstractMultiIndicator;
 import org.dromara.northstar.indicator.Indicator;
 import org.dromara.northstar.indicator.MultiIndicator;
 import org.dromara.northstar.indicator.constant.ValueType;
@@ -23,7 +24,7 @@ import org.dromara.northstar.indicator.meta.ChartIndicatorType;
  *
  */
 @ChartIndicatorType(type = "ROC", defaultParams = {12, 6})
-public class ROCIndicator implements MultiIndicator {
+public class ROCIndicator extends AbstractMultiIndicator implements MultiIndicator {
 
 	public static final String ROC = "ROC";
 	public static final String MAROC = "MAROC";
@@ -36,6 +37,7 @@ public class ROCIndicator implements MultiIndicator {
 	}
 
 	public ROCIndicator(Configuration base, int barCount, int maBarCount) {
+		super(base);
 		roc = new RocLine(base.toBuilder().indicatorName(ROC).build(), barCount).withPlacement(IndicatorPlacement.SUB);
 		maRoc = new MAIndicator(base.toBuilder().indicatorName(MAROC).build(), roc, maBarCount, true).withPlacement(IndicatorPlacement.SUB);
 	}
