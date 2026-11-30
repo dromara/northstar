@@ -9,14 +9,14 @@
 - Java 交易策略、指标框架与交易模组运行时；
 - 实时行情接入、模拟交易、历史回放与批量回测；
 - 网关、账户、持仓、订单、绩效、日志和通知管理；
-- Vue 监控台、多图表分析、自定义 JavaScript 指标与画线交易；
+- Vue 监控台、多图表分析、画线交易与智能手工交易复盘；
 - Java/DJL 推理与 Python/PyTorch 训练分离的强化学习链路；
 - 基于 Spring AI 的 OpenAI 兼容大模型接入与工具调用能力。
 
 关键事实：
 
 - 根项目：`org.dromara.northstar.pro:northstar`，仓库地址 `https://gitee.com/dromara/northstar`。
-- 当前后端源码版本：**9.2.0**，由根 `pom.xml` 的 `<northstar-version>` 定义；`northstar-monitor-next/package.json` 同为 `9.2.0`。
+- 当前后端源码版本：**10.0.0**，由根 `pom.xml` 的 `<northstar-version>` 定义；`northstar-monitor-next/package.json` 同为 `10.0.0`，`northstar-dist/` 中已有对应产物。
 - 后端：Java 25、Maven、Spring Boot 4.1.1（Spring Framework 7）。
 - 本地存储：H2；生产默认文件数据库，测试使用内存数据库。历史行情主要依赖外部数据服务。
 - 实时架构：LMAX Disruptor 事件引擎 + 可插拔网关/策略 + SSE 前端推送。
@@ -36,7 +36,7 @@ northstar/
 ├── northstar-main/                 # Spring Boot 主应用、REST、持久化、事件处理、模组运行时
 ├── northstar-monitor-next/         # Vue 3 监控台，独立 Git 仓库/子模块
 ├── northstar-doc/                  # VitePress 用户文档站点
-├── docs/                           # 独立设计稿，例如智能盯盘模组设计；不等同于已实现功能
+├── docs/                           # 独立设计稿，例如智能手工交易设计；不等同于已实现功能
 └── northstar-dist/                 # 可执行 jar 输出目录，不是 Maven 模块
 ```
 
@@ -63,7 +63,7 @@ northstar/
 - Spring Boot Web、Data JPA、Scheduling、Cache、Mail、RestClient。
 - H2、Spring Data JPA/Hibernate；复杂对象常以 JSON 字符串存入实体字段。
 - LMAX Disruptor 3.4.4、Protocol Buffers 4.28.3、Lombok 1.18.46。
-- Fastjson2 是项目主要 JSON 工具之一；同时存在 Jackson 2（项目代码/Retrofit）和 Boot 4 使用的 Jackson 3（`tools.jackson`），修改序列化行为时不要混用 API。
+- Fastjson2（2.0.56）是项目主要 JSON 工具之一；同时存在 Jackson 2（项目代码/Retrofit，2.22.3）和 Boot 4 使用的 Jackson 3（`tools.jackson`），修改序列化行为时不要混用 API。
 - OkHttp、Retrofit、Guava、Apache Commons、Hutool Crypto、Spring Retry。
 - `smart` Maven Profile 为 `northstar-main` 增加 TensorFlow Java 0.5.0，并改变产物名。
 - `northstar-rl` 使用 DJL 0.38.0、PyTorch Engine 和 CPU 原生库；原生库不打入运行时产物，由 DJL 首次推理时按平台自动下载到 `~/.djl.ai`（离线环境见 `northstar-rl/README.md`「PyTorch 原生库」一节）；仅 test scope 保留 win-x86_64 打包版供本模块单测使用。
@@ -137,7 +137,7 @@ mvn jacoco:report
 mvn clean package -P smart
 ```
 
-`northstar-main` 的 Spring Boot 插件把可执行 jar 输出到 `northstar-dist/`：普通产物为 `northstar-9.2.0.jar`，`smart` 产物为 `northstar-9.2.0-smart.jar`。
+`northstar-main` 的 Spring Boot 插件把可执行 jar 输出到 `northstar-dist/`：普通产物为 `northstar-10.0.0.jar`，`smart` 产物为 `northstar-10.0.0-smart.jar`。
 
 要得到**包含监控台静态资源**的完整 jar，必须先构建前端：
 
@@ -194,26 +194,27 @@ pnpm preview
 - `common.model`：网关、模组、回测、图表、通知等 Web/配置模型；RL 契约在 `common.model.rl`；智能手工交易（复盘/策略/断言）契约在 `common.model.review`。
 - `strategy`：`TradeStrategy`、`AbstractStrategy`、`IModuleContext`、`IModuleStrategyContext`、`IAccount`、`IModuleAccount`。
 - `strategy.rl`：`RLStrategy`、`RLModelSpec`、`RLFeatureSpec`、`RLRewardContext`、`TradeAction`、预处理与算法枚举。
-- `indicator`：指标接口、抽象类与实现；`Configuration`、`Num` 位于 `indicator.model`。指标自描述契约：主副图归属由 `Indicator.placement()` 声明（`AbstractIndicator` 默认 MAIN，副图指标类重写返回 SUB，多值指标在构造期给组装的指标线统一下发）；多值指标（一个指标对象包含多条指标线，如 MACD 含 DIFF/DEA/MACD、BOLL 含 MID/UPPER/LOWER）只实现 `MultiIndicator` 接口（`lines()`/`get(name)`/`isReady()`/`groupName()`），不再实现 `Indicator`。图表指标类型的元数据（类型、参数默认值、单/多值、主副图归属）由实现类上的 `@ChartIndicatorType` 注解自描述，`app.service.IndicatorTypeService` 扫描 `org.dromara.northstar.indicator` 包并用默认参数实例化探针生成，经 `GET /northstar/metadata/indicator-types` 下发给前端；新增图表指标只需在类上标注注解，无需注册动作。前端据此推导指标选项、参数表单与多周期展开（单参数的单值指标即支持多周期，不再前端硬编码名单）。
+- `indicator`：指标接口、抽象类与实现；`Configuration`、`Num`、`RingArray` 位于 `indicator.model`。指标自描述契约：主副图归属由 `Indicator.placement()` 声明（`AbstractIndicator` 默认 MAIN，副图指标类重写返回 SUB，多值指标在构造期给组装的指标线统一下发）；多值指标（一个指标对象包含多条指标线，如 MACD 含 DIFF/DEA/MACD、BOLL 含 MID/UPPER/LOWER）只实现 `MultiIndicator` 接口（通常继承 `AbstractMultiIndicator`，提供 `lines()`/`get(name)`/`isReady()`/`groupName()`），不再实现 `Indicator`。图表指标类型的元数据（类型、参数默认值、单/多值、主副图归属）由实现类上的 `@ChartIndicatorType` 注解（位于 `indicator.meta`）自描述，`app.service.IndicatorTypeService` 扫描 `org.dromara.northstar.indicator` 包并用默认参数实例化探针生成，经 `GET /northstar/metadata/indicator-types` 下发给前端；新增图表指标只需在类上标注注解，无需注册动作。前端据此推导指标选项、参数表单与多周期展开（单参数的单值指标即支持多周期，不再前端硬编码名单）。
 - `gateway`：`Gateway`、`MarketGateway`、`TradeGateway`、`IMarketCenter`、合约抽象。
 - `gateway.mktdata`：行情中心、数据服务与合约定义相关实现。
 - `kline`：K 线生成和不同周期的 Bar 合并。
 - `common.event`：事件模型、事件引擎接口和处理器抽象。
 - `data`：`IGatewayRepository`、`IModuleRepository`、`IMarketDataRepository`、`IAccountRepository`、`IReviewNoteRepository`、`ISmartStrategyRepository`。
+- `ai`：AI 采样数据契约（`SampleData`、`SamplingAware`）；`datasource`：数据服务 DTO；`meta`：网关与消息通道的元数据提供接口（`GatewayMetaProvider`、`MsgSenderMetaProvider`）。
 
 `northstar-main` 的主要包：
 
 - `app.restful`： `/northstar/**` REST 控制器，包括网关、模组、交易、行情、回放、策略探索、用户、SSE、多图表、日志、元数据、通知、合约配置、RL 和智能手工交易复盘（`ReviewController`，`/northstar/review/**`）。
 - `app.service`：与上述领域对应的应用服务；RL 服务独立放在 `app.rl`。
 - `app.auth`、`app.security`：Session/CSRF 校验、登录锁定与恶意请求过滤。
-- `app.rl`：训练任务生命周期、CSV 数据加载、按轮 Runner、单合约交易环境、模组沙箱和执行器装配。
+- `app.rl`：训练任务生命周期、CSV 数据加载、按轮 Runner、单合约交易环境、模组沙箱、执行器装配与 AI 分析。
 - `account`：`GatewayManager`、`AccountManager`、`TradeAccount`。
 - `module`：`TradeModule`、`ModuleManager`、`ModuleContext`、`ModuleAccount`、状态机、订单过滤器与回测运行器。
 - `event`：Disruptor 引擎、内部/K 线分发器及账户、连接、模组、模拟市场、持久化、通知、废单、计划交易和 SSE 处理器。
 - `data.jdbc`：Spring Data Repository、Adapter 和以 `DO` 结尾的 JPA 实体。
-- `review`：智能手工交易的复盘批注合并视图（`ReviewNoteService`）、图表上下文重建与指标重算（`ChartContextService` / `IndicatorSeriesCalculator`）、LLM 摘要压缩（`SnapshotSummarizer`）与AI策略维护；`review.llm` 封装 Copilot 大模型的总结起草/策略蒸馏/入场断言三用例（SSE 流式，仅提示不下单；断言结果仅供一次性参考，不落库）。
+- `review`：智能手工交易的复盘批注合并视图（`ReviewNoteService`）、图表上下文重建与指标重算（`ChartContextService` / `IndicatorSeriesCalculator`）、LLM 摘要压缩（`SnapshotSummarizer`）与 AI 策略维护（`SmartStrategyService`）；`review.llm` 封装 Copilot 大模型的总结起草/策略蒸馏/入场断言三用例（SSE 流式，仅提示不下单；断言结果仅供一次性参考，不落库）。
 - `config`：事件引擎、处理器、仓库、Web、认证、CORS 和数据源装配。
-- `trader`：画线交易执行逻辑；`support` 包含定时任务、消息与工具。
+- `trader`：画线交易执行逻辑；`support` 包含定时任务、消息与工具；`indicator` 仅含指标值更新辅助类。
 
 ### 事件与数据流
 
@@ -280,7 +281,9 @@ API Key 通过 `KIMI_API_KEY`、`DEEPSEEK_API_KEY`、`MINIMAX_API_KEY`、`GLM_AP
 | `prod`、`demo`（默认 `prod`） | 443 / 开启 | H2 文件 `./data/storage` | 开启 |
 | `dev` | 80 / 关闭 | H2 文件 `./data/storage` | 关闭 |
 | `test`、`unittest`、`train`、`devtest` | 80 / 关闭 | H2 内存 `testdb` | 继承默认开启 |
-| `e2e` | 443 / 开启 | H2 内存 `testdb` | 继承默认开启 |
+| `e2e` | 443 / 开启 | H2 内存 `e2edb` | 继承默认开启 |
+
+`e2e` 使用独立的 `e2edb` 内存库而不是共享的 `testdb`：H2 内存库按名字在 JVM 内共享，单 JVM 混跑测试（如 IDE 全量执行）时其他 Profile 的测试上下文会删改同库数据，导致 e2e 上下文内存态与库表脱节。
 
 其他运行要点：
 
@@ -288,7 +291,7 @@ API Key 通过 `KIMI_API_KEY`、`DEEPSEEK_API_KEY`、`MINIMAX_API_KEY`、`GLM_AP
 - Session Cookie 设置 `SameSite=strict` 和 `secure=true`。
 - JPA `ddl-auto=update`；H2 Console 在所有 Profile 开启，路径 `/h2-console`。
 - 数据服务默认地址为 `https://marketplace.quantit.tech`；令牌来自 `quantit.datasource.secret`，未配置时使用 `NS_DS_SECRET`。
-- 主日志为 `logs/Northstar_yyyy-MM-dd.log`，保留 30 天；SSE、MarketCenter、KlineData 的 DEBUG 日志在 `logs/DEBUG/`，保留 3 天。
+- 主日志为 `logs/Northstar_yyyy-MM-dd.log`，保留 30 天；SSE（BroadcastHandler）、MarketCenter、KlineData 的 DEBUG 日志在 `logs/DEBUG/`，保留 3 天。
 - 根 README 建议最大堆内存不小于 2G，服务器时间校准为北京时间，并尽量避免开市期间重启。
 
 ### RL 配置
@@ -311,7 +314,7 @@ API Key 通过 `KIMI_API_KEY`、`DEEPSEEK_API_KEY`、`MINIMAX_API_KEY`、`GLM_AP
 - 使用 Lombok（`@Data`、`@Builder`、`@Slf4j` 等）；字段注入与构造器注入并存，修改时跟随所在类风格。
 - 接口可使用 `I` 前缀（如 `IModuleContext`）或领域名（如 `TradeStrategy`）；抽象类常用 `Abstract` 前缀；JPA 实体以 `DO` 结尾；Web 模型按现有用途使用 `DTO` / `VO`。
 - 测试类命名为 `*Test.java`，Failsafe 集成测试命名为 `*IT.java`。
-- 新策略通常继承 `AbstractStrategy`，用 `@StrategicComponent` 注册；动态参数类按现有约定命名为 static `InitParams`、继承 `common.model.DynamicParams`，字段用 `@Setting` 描述。示例见 `BeginnerExampleStrategy`。
+- 新策略通常继承 `AbstractStrategy`，用 `@StrategicComponent` 注册；动态参数类按现有约定命名为 static `InitParams`、继承 `common.model.DynamicParams`，字段用 `@Setting` 描述。示例见 `BeginnerExampleStrategy`；RL 策略示例见 `RlTestStrategy`。
 - 策略及参数对象由模组框架按类名反射创建，需要可用的无参构造器；不要把策略当作可自由注入其他 Bean 的普通 Spring Service。
 - `onTick` / `onMergedBar` 在模组停用期间仍可能回调；上下文会忽略停用时的下单请求。下单应通过模组上下文，不要绕过风控和状态机。
 - 策略需要时间语义时使用 Tick/Bar 自带的交易时间戳，不要用机器当前时间替代，否则回放与实盘会不一致。
