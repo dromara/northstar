@@ -13,6 +13,7 @@ import org.dromara.northstar.indicator.helper.SimpleValueIndicator;
 import org.dromara.northstar.indicator.model.Configuration;
 import org.dromara.northstar.indicator.model.Num;
 import org.dromara.northstar.indicator.trend.MAIndicator;
+import org.dromara.northstar.indicator.meta.ChartIndicatorType;
 
 /**
  * ROC变动率指标
@@ -21,6 +22,7 @@ import org.dromara.northstar.indicator.trend.MAIndicator;
  * @author KevinHuangwl
  *
  */
+@ChartIndicatorType(type = "ROC", defaultParams = {12, 6})
 public class ROCIndicator implements MultiIndicator {
 
 	public static final String ROC = "ROC";
@@ -30,13 +32,12 @@ public class ROCIndicator implements MultiIndicator {
 	private Indicator maRoc;
 
 	public ROCIndicator(Contract c, Interval interval, int barCount, int maBarCount) {
-		this(Configuration.builder().indicatorName("ROC").contract(c).interval(interval).group("ROC")
-				.placement(IndicatorPlacement.SUB).build(), barCount, maBarCount);
+		this(Configuration.builder().indicatorName("ROC").contract(c).interval(interval).build(), barCount, maBarCount);
 	}
 
 	public ROCIndicator(Configuration base, int barCount, int maBarCount) {
-		roc = new RocLine(base.toBuilder().indicatorName(ROC).build(), barCount);
-		maRoc = new MAIndicator(base.toBuilder().indicatorName(MAROC).build(), roc, maBarCount, true);
+		roc = new RocLine(base.toBuilder().indicatorName(ROC).build(), barCount).withPlacement(IndicatorPlacement.SUB);
+		maRoc = new MAIndicator(base.toBuilder().indicatorName(MAROC).build(), roc, maBarCount, true).withPlacement(IndicatorPlacement.SUB);
 	}
 
 	@Override
@@ -61,6 +62,11 @@ public class ROCIndicator implements MultiIndicator {
 	@Override
 	public boolean isReady() {
 		return lines().stream().allMatch(Indicator::isReady);
+	}
+
+	@Override
+	public String groupName() {
+		return ROC;
 	}
 
 	/**

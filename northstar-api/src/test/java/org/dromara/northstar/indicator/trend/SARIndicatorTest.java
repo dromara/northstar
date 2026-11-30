@@ -5,7 +5,6 @@ import static org.assertj.core.api.Assertions.offset;
 
 import java.util.List;
 
-import org.dromara.northstar.common.constant.IndicatorPlacement;
 import org.dromara.northstar.common.constant.Interval;
 import org.dromara.northstar.common.constant.LineStyle;
 import org.dromara.northstar.common.model.core.Contract;
@@ -25,7 +24,7 @@ class SARIndicatorTest {
 	void shouldMatchHandCalculatedValuesOnMonotoneUpTrend() {
 		Contract c = Ta4jTestSupport.CONTRACT;
 		SARIndicator sar = new SARIndicator(Configuration.builder().indicatorName("SAR").contract(c).interval(Interval.M1)
-				.cacheLength(20).lineStyle(LineStyle.DOTS).placement(IndicatorPlacement.MAIN).build(), 0.02, 0.02, 0.2);
+				.cacheLength(20).lineStyle(LineStyle.DOTS).build(), 0.02, 0.02, 0.2);
 		List<Ta4jTestSupport.Ohlcv> data = new java.util.ArrayList<>();
 		for(int i = 0; i < 12; i++) {
 			data.add(new Ta4jTestSupport.Ohlcv(105 + i, 110 + i, 100 + i, 108 + i, 100));
@@ -51,7 +50,7 @@ class SARIndicatorTest {
 		List<Ta4jTestSupport.Ohlcv> data = Ta4jTestSupport.randomWalk(300, 7);
 		Contract c = Ta4jTestSupport.CONTRACT;
 		SARIndicator sar = new SARIndicator(Configuration.builder().indicatorName("SAR").contract(c).interval(Interval.M1)
-				.cacheLength(320).lineStyle(LineStyle.DOTS).placement(IndicatorPlacement.MAIN).build(), 0.02, 0.02, 0.2);
+				.cacheLength(320).lineStyle(LineStyle.DOTS).build(), 0.02, 0.02, 0.2);
 		Ta4jTestSupport.updateTree(sar, Ta4jTestSupport.toBars(data));
 
 		BarSeries series = Ta4jTestSupport.toTa4jSeries(data);

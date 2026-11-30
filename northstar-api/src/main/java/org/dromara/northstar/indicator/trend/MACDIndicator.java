@@ -13,6 +13,7 @@ import org.dromara.northstar.indicator.helper.DiffIndicator;
 import org.dromara.northstar.indicator.model.Configuration;
 import org.dromara.northstar.indicator.model.Num;
 import org.springframework.util.Assert;
+import org.dromara.northstar.indicator.meta.ChartIndicatorType;
 
 /**
  * MACD指标
@@ -27,6 +28,7 @@ import org.springframework.util.Assert;
  * @author KevinHuangwl
  *
  */
+@ChartIndicatorType(type = "MACD", defaultParams = {12, 26, 9})
 public class MACDIndicator implements MultiIndicator{
 	
 	public static final String MACD = "MACD";
@@ -46,17 +48,17 @@ public class MACDIndicator implements MultiIndicator{
 	 * @param signalBarCount
 	 */
 	public MACDIndicator(Contract contract, Interval timeFrame, int shortBarCount, int longBarCount, int signalBarCount) {
-		this(Configuration.builder().indicatorName(MACD).contract(contract).interval(timeFrame).group(MACD).placement(IndicatorPlacement.SUB).build(), shortBarCount, longBarCount, signalBarCount);
+		this(Configuration.builder().indicatorName(MACD).contract(contract).interval(timeFrame).build(), shortBarCount, longBarCount, signalBarCount);
 	}
-	
+
 	public MACDIndicator(Configuration base, int shortBarCount, int longBarCount, int signalBarCount) {
 		Assert.isTrue(shortBarCount < longBarCount, "长短周期设置不正确");
 		Indicator shortTermLine = new EMAIndicator(base.toBuilder().indicatorName("MACD_fast").visible(false).build(), shortBarCount);
 		Indicator longTermLine = new EMAIndicator(base.toBuilder().indicatorName("MACD_slow").visible(false).build(), longBarCount);
-		
-		diffLine = new DiffIndicator(base.toBuilder().indicatorName("DIFF").build(), shortTermLine, longTermLine);
-		deaLine = new EMAIndicator(base.toBuilder().indicatorName(DEA).build(), diffLine, signalBarCount);
-		macd = new MACD(base.toBuilder().lineStyle(LineStyle.ZERO_BASED_BARS).build(), diffLine, deaLine);
+
+		diffLine = new DiffIndicator(base.toBuilder().indicatorName("DIFF").build(), shortTermLine, longTermLine).withPlacement(IndicatorPlacement.SUB);
+		deaLine = new EMAIndicator(base.toBuilder().indicatorName(DEA).build(), diffLine, signalBarCount).withPlacement(IndicatorPlacement.SUB);
+		macd = new MACD(base.toBuilder().lineStyle(LineStyle.ZERO_BASED_BARS).build(), diffLine, deaLine).withPlacement(IndicatorPlacement.SUB);
 	}
 	
 	@Override
@@ -82,6 +84,11 @@ public class MACDIndicator implements MultiIndicator{
 	@Override
 	public boolean isReady() {
 		return diffLine.isReady() && deaLine.isReady();
+	}
+
+	@Override
+	public String groupName() {
+		return MACD;
 	}
 	
 	private static class MACD extends AbstractIndicator implements Indicator {

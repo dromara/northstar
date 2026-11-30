@@ -5,7 +5,6 @@ import static org.assertj.core.api.Assertions.offset;
 
 import java.util.List;
 
-import org.dromara.northstar.common.constant.Interval;
 import org.dromara.northstar.indicator.Ta4jTestSupport;
 import org.junit.jupiter.api.Test;
 import org.ta4j.core.BarSeries;

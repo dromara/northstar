@@ -22,12 +22,17 @@ import org.dromara.northstar.indicator.trend.MAIndicator;
  *
  */
 public class ATRIndicator extends AbstractIndicator implements Indicator{
+	@Override
+	public IndicatorPlacement placement() {
+		return IndicatorPlacement.SUB;
+	}
+
 	
 	Indicator tr;
 	Indicator atr;
 
 	public ATRIndicator(Contract c, Interval interval, int avgBase) {
-		Configuration cfg = Configuration.builder().group("ATR").contract(c).interval(interval).placement(IndicatorPlacement.SUB).build();
+		Configuration cfg = Configuration.builder().contract(c).interval(interval).build();
 		super(cfg.toBuilder().visible(false).build());
 		tr = new TRIndicator(c, interval);
 		atr = new MAIndicator(cfg.toBuilder().indicatorName("ATR").build(), tr, avgBase);
@@ -49,7 +54,7 @@ public class ATRIndicator extends AbstractIndicator implements Indicator{
 		private Indicator low;
 		
 		public TRIndicator(Contract c, Interval interval) {
-			Configuration cfg = Configuration.builder().indicatorName("TR").group("ATR").contract(c).interval(interval).placement(IndicatorPlacement.SUB).build();
+			Configuration cfg = Configuration.builder().indicatorName("TR").contract(c).interval(interval).build();
 			super(cfg);
 			close = new SimpleValueIndicator(cfg.toBuilder().valueType(ValueType.CLOSE).visible(false).build());
 			high = new SimpleValueIndicator(cfg.toBuilder().valueType(ValueType.HIGH).visible(false).build());

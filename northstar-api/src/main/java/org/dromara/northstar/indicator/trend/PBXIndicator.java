@@ -2,15 +2,16 @@ package org.dromara.northstar.indicator.trend;
 
 import java.util.List;
 
-import org.dromara.northstar.common.constant.IndicatorPlacement;
 import org.dromara.northstar.common.constant.Interval;
 import org.dromara.northstar.common.model.core.Contract;
 import org.dromara.northstar.indicator.AbstractIndicator;
 import org.dromara.northstar.indicator.Indicator;
 import org.dromara.northstar.indicator.MultiIndicator;
+import org.dromara.northstar.indicator.meta.ChartIndicatorType;
 import org.dromara.northstar.indicator.model.Configuration;
 import org.dromara.northstar.indicator.model.Num;
 
+@ChartIndicatorType(type = "PBX", defaultParams = {4, 6, 9, 13, 18, 24})
 public class PBXIndicator implements MultiIndicator {
 
 	public static final String PB1 = "PB1";
@@ -28,7 +29,7 @@ public class PBXIndicator implements MultiIndicator {
 	private PuBuIndicator pb6;
 
 	public PBXIndicator(Contract c, Interval interval, int param1, int param2, int param3, int param4, int param5, int param6) {
-		this(Configuration.builder().indicatorName("PBX").contract(c).interval(interval).group("PBX").placement(IndicatorPlacement.MAIN).build(),
+		this(Configuration.builder().indicatorName("PBX").contract(c).interval(interval).build(),
 				param1, param2, param3, param4, param5, param6);
 	}
 
@@ -71,6 +72,11 @@ public class PBXIndicator implements MultiIndicator {
 	@Override
 	public boolean isReady() {
 		return lines().stream().allMatch(Indicator::isReady);
+	}
+
+	@Override
+	public String groupName() {
+		return "PBX";
 	}
 
 	private static class PuBuIndicator extends AbstractIndicator implements Indicator{

@@ -11,12 +11,14 @@ import org.dromara.northstar.indicator.Indicator;
 import org.dromara.northstar.indicator.model.Configuration;
 import org.dromara.northstar.indicator.model.Num;
 import org.springframework.util.Assert;
+import org.dromara.northstar.indicator.meta.ChartIndicatorType;
 
 /**
  * SMA扩展指数加权移动平均线
  * @author KevinHuangwl
  *
  */
+@ChartIndicatorType(type = "SMA", defaultParams = {20, 1})
 public class SMAIndicator extends AbstractIndicator implements Indicator{
 
 	private double factor;

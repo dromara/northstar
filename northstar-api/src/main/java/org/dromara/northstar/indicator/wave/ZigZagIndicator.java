@@ -7,6 +7,7 @@ import java.util.Map;
 
 import org.dromara.northstar.common.model.core.Bar;
 import org.dromara.northstar.indicator.model.Num;
+import org.dromara.northstar.indicator.meta.ChartIndicatorType;
 
 /**
  * ZigZag Z字转向指标
@@ -18,6 +19,7 @@ import org.dromara.northstar.indicator.model.Num;
  * @author KevinHuangwl
  *
  */
+@ChartIndicatorType(type = "ZIGZAG", defaultParams = {1})
 public class ZigZagIndicator {
 
 	private ZigZagIndicator() {}

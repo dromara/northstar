@@ -13,6 +13,7 @@ import org.dromara.northstar.indicator.helper.SimpleValueIndicator;
 import org.dromara.northstar.indicator.model.Configuration;
 import org.dromara.northstar.indicator.model.Num;
 import org.dromara.northstar.indicator.trend.MAIndicator;
+import org.dromara.northstar.indicator.meta.ChartIndicatorType;
 
 /**
  * OBV能量潮指标
@@ -20,6 +21,7 @@ import org.dromara.northstar.indicator.trend.MAIndicator;
  * @author KevinHuangwl
  *
  */
+@ChartIndicatorType(type = "OBV", defaultParams = {30})
 public class OBVIndicator implements MultiIndicator {
 
 	public static final String OBV = "OBV";
@@ -29,13 +31,12 @@ public class OBVIndicator implements MultiIndicator {
 	private Indicator maObv;
 
 	public OBVIndicator(Contract c, Interval interval, int maBarCount) {
-		this(Configuration.builder().indicatorName("OBV").contract(c).interval(interval).group("OBV")
-				.placement(IndicatorPlacement.SUB).build(), maBarCount);
+		this(Configuration.builder().indicatorName("OBV").contract(c).interval(interval).build(), maBarCount);
 	}
 
 	public OBVIndicator(Configuration base, int maBarCount) {
-		obv = new ObvLine(base.toBuilder().indicatorName(OBV).build());
-		maObv = new MAIndicator(base.toBuilder().indicatorName(MAOBV).build(), obv, maBarCount, true);
+		obv = new ObvLine(base.toBuilder().indicatorName(OBV).build()).withPlacement(IndicatorPlacement.SUB);
+		maObv = new MAIndicator(base.toBuilder().indicatorName(MAOBV).build(), obv, maBarCount, true).withPlacement(IndicatorPlacement.SUB);
 	}
 
 	@Override
@@ -60,6 +61,11 @@ public class OBVIndicator implements MultiIndicator {
 	@Override
 	public boolean isReady() {
 		return lines().stream().allMatch(Indicator::isReady);
+	}
+
+	@Override
+	public String groupName() {
+		return OBV;
 	}
 
 	/**

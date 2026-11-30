@@ -13,6 +13,7 @@ import org.dromara.northstar.indicator.helper.LLVIndicator;
 import org.dromara.northstar.indicator.helper.SimpleValueIndicator;
 import org.dromara.northstar.indicator.model.Configuration;
 import org.dromara.northstar.indicator.model.Num;
+import org.dromara.northstar.indicator.meta.ChartIndicatorType;
 
 /**
  * WR威廉指标
@@ -21,7 +22,13 @@ import org.dromara.northstar.indicator.model.Num;
  * @author KevinHuangwl
  *
  */
+@ChartIndicatorType(type = "WR", defaultParams = {6})
 public class WRIndicator extends AbstractIndicator implements Indicator {
+	@Override
+	public IndicatorPlacement placement() {
+		return IndicatorPlacement.SUB;
+	}
+
 
 	private Indicator close;
 	private Indicator hhv;
@@ -29,7 +36,7 @@ public class WRIndicator extends AbstractIndicator implements Indicator {
 
 	public WRIndicator(Contract c, Interval interval, int barCount) {
 		this(Configuration.builder().indicatorName("WR" + barCount).contract(c).interval(interval)
-				.placement(IndicatorPlacement.SUB).build(), barCount);
+				.build(), barCount);
 	}
 
 	public WRIndicator(Configuration cfg, int barCount) {

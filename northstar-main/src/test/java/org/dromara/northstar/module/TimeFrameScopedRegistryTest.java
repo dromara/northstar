@@ -229,13 +229,13 @@ class TimeFrameScopedRegistryTest {
 				.valueType(ValueType.CLOSE)
 				.cacheLength(5)
 				.visible(true)
-				.group("MACD")
-				.placement(IndicatorPlacement.SUB)
 				.build();
 		when(ind.getConfiguration()).thenReturn(cfg);
+		when(ind.placement()).thenReturn(IndicatorPlacement.SUB);
 		when(ind.dependencies()).thenReturn(List.of());
 		when(strategy.customIndicators()).thenReturn(List.of());
-		registry.registerIndicator(ind);
+		// 组名由多值指标注册路径（registerIndicator(ind, group)）记录
+		registry.registerIndicator(ind, "MACD");
 
 		List<ContractChartDescription> charts = registry.visulize();
 

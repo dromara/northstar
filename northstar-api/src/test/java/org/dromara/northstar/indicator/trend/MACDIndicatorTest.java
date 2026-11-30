@@ -20,14 +20,12 @@ class MACDIndicatorTest {
 	void testGrouping() {
 		MACDIndicator macd = new MACDIndicator(c, Interval.M1, 12, 26, 9);
 		// 本体与diff、dea线同属一个指标组，且绘制在副图
-		assertThat(macd.get("MACD").getConfiguration().group()).isEqualTo("MACD");
-		assertThat(macd.get("MACD").getConfiguration().placement()).isEqualTo(IndicatorPlacement.SUB);
+		assertThat(macd.groupName()).isEqualTo("MACD");
+		assertThat(macd.get("MACD").placement()).isEqualTo(IndicatorPlacement.SUB);
 		assertThat(macd.get("MACD").getConfiguration().lineStyle()).isEqualTo(LineStyle.ZERO_BASED_BARS);
-		assertThat(macd.get(MACDIndicator.DIF).getConfiguration().group()).isEqualTo("MACD");
-		assertThat(macd.get(MACDIndicator.DIF).getConfiguration().placement()).isEqualTo(IndicatorPlacement.SUB);
+		assertThat(macd.get(MACDIndicator.DIF).placement()).isEqualTo(IndicatorPlacement.SUB);
 		assertThat(macd.get(MACDIndicator.DIF).getConfiguration().lineStyle()).isEqualTo(LineStyle.LINES);
-		assertThat(macd.get(MACDIndicator.DEA).getConfiguration().group()).isEqualTo("MACD");
-		assertThat(macd.get(MACDIndicator.DEA).getConfiguration().placement()).isEqualTo(IndicatorPlacement.SUB);
+		assertThat(macd.get(MACDIndicator.DEA).placement()).isEqualTo(IndicatorPlacement.SUB);
 		assertThat(macd.get(MACDIndicator.DEA).getConfiguration().lineStyle()).isEqualTo(LineStyle.LINES);
 		// 快慢线仅参与计算，不显示
 		List<Indicator> fastSlowLines = macd.get(MACDIndicator.DIF).dependencies();

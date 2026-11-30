@@ -11,6 +11,7 @@ import org.dromara.northstar.indicator.constant.ValueType;
 import org.dromara.northstar.indicator.helper.SimpleValueIndicator;
 import org.dromara.northstar.indicator.model.Configuration;
 import org.dromara.northstar.indicator.model.Num;
+import org.dromara.northstar.indicator.meta.ChartIndicatorType;
 
 /**
  * BIAS乖离率指标
@@ -19,14 +20,20 @@ import org.dromara.northstar.indicator.model.Num;
  * @author KevinHuangwl
  *
  */
+@ChartIndicatorType(type = "BIAS", defaultParams = {6})
 public class BIASIndicator extends AbstractIndicator implements Indicator {
+	@Override
+	public IndicatorPlacement placement() {
+		return IndicatorPlacement.SUB;
+	}
+
 
 	private Indicator close;
 	private Indicator ma;
 
 	public BIASIndicator(Contract c, Interval interval, int barCount) {
 		this(Configuration.builder().indicatorName("BIAS" + barCount).contract(c).interval(interval)
-				.placement(IndicatorPlacement.SUB).build(), barCount);
+				.build(), barCount);
 	}
 
 	public BIASIndicator(Configuration cfg, int barCount) {

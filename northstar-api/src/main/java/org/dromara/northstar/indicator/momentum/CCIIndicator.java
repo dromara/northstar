@@ -12,6 +12,7 @@ import org.dromara.northstar.indicator.helper.SimpleValueIndicator;
 import org.dromara.northstar.indicator.model.Configuration;
 import org.dromara.northstar.indicator.model.Num;
 import org.dromara.northstar.indicator.model.RingArray;
+import org.dromara.northstar.indicator.meta.ChartIndicatorType;
 
 /**
  * CCI顺势指标
@@ -21,7 +22,13 @@ import org.dromara.northstar.indicator.model.RingArray;
  * @author KevinHuangwl
  *
  */
+@ChartIndicatorType(type = "CCI", defaultParams = {20})
 public class CCIIndicator extends AbstractIndicator implements Indicator {
+	@Override
+	public IndicatorPlacement placement() {
+		return IndicatorPlacement.SUB;
+	}
+
 
 	private Indicator high;
 	private Indicator low;
@@ -30,7 +37,7 @@ public class CCIIndicator extends AbstractIndicator implements Indicator {
 
 	public CCIIndicator(Contract c, Interval interval, int barCount) {
 		this(Configuration.builder().indicatorName("CCI" + barCount).contract(c).interval(interval)
-				.placement(IndicatorPlacement.SUB).build(), barCount);
+				.build(), barCount);
 	}
 
 	public CCIIndicator(Configuration cfg, int barCount) {

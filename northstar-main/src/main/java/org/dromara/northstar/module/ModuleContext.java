@@ -35,6 +35,7 @@ import org.dromara.northstar.common.utils.OrderUtils;
 import org.dromara.northstar.data.IModuleRepository;
 import org.dromara.northstar.gateway.mktdata.MarketCenter;
 import org.dromara.northstar.indicator.Indicator;
+import org.dromara.northstar.indicator.MultiIndicator;
 import org.dromara.northstar.strategy.IAccount;
 import org.dromara.northstar.strategy.IModuleContext;
 import org.dromara.northstar.strategy.MergedBarListener;
@@ -172,6 +173,13 @@ public class ModuleContext implements IModuleContext{
 	@Override
 	public void registerIndicator(Indicator indicator) {
 		timeFrameScoped.get(indicator.getConfiguration().interval()).registerIndicator(indicator);
+	}
+
+	@Override
+	public void registerIndicator(MultiIndicator indicator) {
+		// 多值指标按线注册，并记录组名以维持图表分组
+		indicator.lines().forEach(line ->
+				timeFrameScoped.get(line.getConfiguration().interval()).registerIndicator(line, indicator.groupName()));
 	}
 	
 	@Override

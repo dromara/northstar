@@ -194,7 +194,7 @@ pnpm preview
 - `common.model`：网关、模组、回测、图表、通知等 Web/配置模型；RL 契约在 `common.model.rl`；智能手工交易（复盘/策略/断言）契约在 `common.model.review`。
 - `strategy`：`TradeStrategy`、`AbstractStrategy`、`IModuleContext`、`IModuleStrategyContext`、`IAccount`、`IModuleAccount`。
 - `strategy.rl`：`RLStrategy`、`RLModelSpec`、`RLFeatureSpec`、`RLRewardContext`、`TradeAction`、预处理与算法枚举。
-- `indicator`：指标接口、抽象类与实现；`Configuration`、`Num` 位于 `indicator.model`。
+- `indicator`：指标接口、抽象类与实现；`Configuration`、`Num` 位于 `indicator.model`。指标自描述契约：主副图归属由 `Indicator.placement()` 声明（`AbstractIndicator` 默认 MAIN，副图指标类重写返回 SUB，多值指标在构造期给组装的指标线统一下发）；多值指标（一个指标对象包含多条指标线，如 MACD 含 DIFF/DEA/MACD、BOLL 含 MID/UPPER/LOWER）只实现 `MultiIndicator` 接口（`lines()`/`get(name)`/`isReady()`/`groupName()`），不再实现 `Indicator`。图表指标类型的元数据（类型、参数默认值、单/多值、主副图归属）由实现类上的 `@ChartIndicatorType` 注解自描述，`app.service.IndicatorTypeService` 扫描 `org.dromara.northstar.indicator` 包并用默认参数实例化探针生成，经 `GET /northstar/metadata/indicator-types` 下发给前端；新增图表指标只需在类上标注注解，无需注册动作。前端据此推导指标选项、参数表单与多周期展开（单参数的单值指标即支持多周期，不再前端硬编码名单）。
 - `gateway`：`Gateway`、`MarketGateway`、`TradeGateway`、`IMarketCenter`、合约抽象。
 - `gateway.mktdata`：行情中心、数据服务与合约定义相关实现。
 - `kline`：K 线生成和不同周期的 Bar 合并。

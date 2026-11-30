@@ -14,6 +14,7 @@ import org.dromara.northstar.common.model.core.Contract;
 import org.dromara.northstar.common.model.review.IndicatorSpec;
 import org.dromara.northstar.common.model.review.IndicatorVO;
 import org.dromara.northstar.indicator.Indicator;
+import org.dromara.northstar.indicator.MultiIndicator;
 import org.dromara.northstar.indicator.constant.IndicatorType;
 import org.dromara.northstar.indicator.momentum.CCIIndicator;
 import org.dromara.northstar.indicator.momentum.DMIIndicator;
@@ -111,95 +112,70 @@ public class IndicatorSeriesCalculator {
 				.interval(interval)
 				.cacheLength(cacheLength)
 				.build();
-		String group = displayName(type, params);
-		Configuration base = cfg.toBuilder().group(group).placement(placementOf(type)).build();
-		List<Indicator> lines = switch(type) {
-			case "MA" -> List.of(new MAIndicator(cfg.toBuilder().indicatorName(group).build(), intParam(params, 20, "period", "p1")));
-			case "EMA" -> List.of(new EMAIndicator(cfg.toBuilder().indicatorName(group).build(), intParam(params, 20, "period", "p1")));
-			case "SMA" -> List.of(new SMAIndicator(cfg.toBuilder().indicatorName(group).build(), intParam(params, 20, "period", "p1"), intParam(params, 1, "weight", "p2")));
-			case "RSI" -> List.of(new RSIIndicator(cfg.toBuilder().indicatorName(group).placement(IndicatorPlacement.SUB).build(),
-					intParam(params, 14, "period", "p1")));
-			case "KD", "KDJ" -> {
-				yield new KDIndicator(base.toBuilder().indicatorName("KD").build(),
-						intParam(params, 9, "period", "p1"), intParam(params, 3, "m1", "p2"), intParam(params, 3, "m2", "p3"))
-						.lines();
-			}
-			case "MACD" -> {
-				yield new MACDIndicator(base.toBuilder().indicatorName("MACD").build(),
-						intParam(params, 12, "short", "p1"), intParam(params, 26, "long", "p2"), intParam(params, 9, "signal", "p3"))
-						.lines();
-			}
-			case "BOLL" -> {
-				yield new BOLLIndicator(base.toBuilder().indicatorName("BOLL").build(),
-						intParam(params, 20, "period", "p1"), doubleParam(params, 2, "multiplier", "p2"))
-						.lines();
-			}
-			case "PBX" -> {
-				yield new PBXIndicator(base.toBuilder().indicatorName("PBX").build(),
-						intParam(params, 4, "p1"), intParam(params, 6, "p2"), intParam(params, 9, "p3"),
-						intParam(params, 13, "p4"), intParam(params, 18, "p5"), intParam(params, 24, "p6"))
-						.lines();
-			}
-			case "BBI" -> List.of(new BBIIndicator(cfg.toBuilder().indicatorName(group).placement(IndicatorPlacement.MAIN).build(),
-					intParam(params, 3, "p1"), intParam(params, 6, "p2"), intParam(params, 12, "p3"), intParam(params, 24, "p4")));
-			case "BIAS" -> List.of(new BIASIndicator(cfg.toBuilder().indicatorName(group).placement(IndicatorPlacement.SUB).build(),
-					intParam(params, 6, "period", "p1")));
-			case "SAR" -> List.of(new SARIndicator(cfg.toBuilder().indicatorName(group).lineStyle(LineStyle.DOTS).placement(IndicatorPlacement.MAIN).build(),
+		String displayName = displayName(type, params);
+		Object indicator = switch(type) {
+			case "MA" -> new MAIndicator(cfg.toBuilder().indicatorName(displayName).build(), intParam(params, 20, "period", "p1"));
+			case "EMA" -> new EMAIndicator(cfg.toBuilder().indicatorName(displayName).build(), intParam(params, 20, "period", "p1"));
+			case "SMA" -> new SMAIndicator(cfg.toBuilder().indicatorName(displayName).build(), intParam(params, 20, "period", "p1"), intParam(params, 1, "weight", "p2"));
+			case "RSI" -> new RSIIndicator(cfg.toBuilder().indicatorName(displayName).build(), intParam(params, 14, "period", "p1"));
+			case "KD", "KDJ" -> new KDIndicator(cfg.toBuilder().indicatorName("KD").build(),
+					intParam(params, 9, "period", "p1"), intParam(params, 3, "m1", "p2"), intParam(params, 3, "m2", "p3"));
+			case "MACD" -> new MACDIndicator(cfg.toBuilder().indicatorName("MACD").build(),
+					intParam(params, 12, "short", "p1"), intParam(params, 26, "long", "p2"), intParam(params, 9, "signal", "p3"));
+			case "BOLL" -> new BOLLIndicator(cfg.toBuilder().indicatorName("BOLL").build(),
+					intParam(params, 20, "period", "p1"), doubleParam(params, 2, "multiplier", "p2"));
+			case "PBX" -> new PBXIndicator(cfg.toBuilder().indicatorName("PBX").build(),
+					intParam(params, 4, "p1"), intParam(params, 6, "p2"), intParam(params, 9, "p3"),
+					intParam(params, 13, "p4"), intParam(params, 18, "p5"), intParam(params, 24, "p6"));
+			case "BBI" -> new BBIIndicator(cfg.toBuilder().indicatorName(displayName).build(),
+					intParam(params, 3, "p1"), intParam(params, 6, "p2"), intParam(params, 12, "p3"), intParam(params, 24, "p4"));
+			case "BIAS" -> new BIASIndicator(cfg.toBuilder().indicatorName(displayName).build(), intParam(params, 6, "period", "p1"));
+			case "SAR" -> new SARIndicator(cfg.toBuilder().indicatorName(displayName).lineStyle(LineStyle.DOTS).build(),
 					doubleParam(params, 2, "startAf", "p1") / 100, doubleParam(params, 2, "step", "p2") / 100,
-					doubleParam(params, 20, "maxAf", "p3") / 100));
-			case "SP" -> List.of(new SettlePriceIndicator(cfg.toBuilder().indicatorName(group).placement(IndicatorPlacement.MAIN).build()));
-			case "WR" -> List.of(new WRIndicator(cfg.toBuilder().indicatorName(group).placement(IndicatorPlacement.SUB).build(),
-					intParam(params, 6, "period", "p1")));
-			case "CCI" -> List.of(new CCIIndicator(cfg.toBuilder().indicatorName(group).placement(IndicatorPlacement.SUB).build(),
-					intParam(params, 20, "period", "p1")));
-			case "MTM" -> {
-				yield new MTMIndicator(base, intParam(params, 12, "period", "p1"), intParam(params, 6, "maPeriod", "p2"))
-						.lines();
-			}
-			case "PSY" -> {
-				yield new PSYIndicator(base, intParam(params, 12, "period", "p1"), intParam(params, 6, "maPeriod", "p2"))
-						.lines();
-			}
-			case "ROC" -> {
-				yield new ROCIndicator(base, intParam(params, 12, "period", "p1"), intParam(params, 6, "maPeriod", "p2"))
-						.lines();
-			}
-			case "OBV" -> {
-				yield new OBVIndicator(base, intParam(params, 30, "maPeriod", "p1"))
-						.lines();
-			}
-			case "DMA" -> {
-				yield new DMAIndicator(base, intParam(params, 10, "short", "p1"),
-						intParam(params, 50, "long", "p2"), intParam(params, 10, "mid", "p3"))
-						.lines();
-			}
-			case "DMI" -> {
-				yield new DMIIndicator(base, intParam(params, 14, "period", "p1"), intParam(params, 6, "adxrPeriod", "p2"))
-						.lines();
-			}
+					doubleParam(params, 20, "maxAf", "p3") / 100);
+			case "SP" -> new SettlePriceIndicator(cfg.toBuilder().indicatorName(displayName).build());
+			case "WR" -> new WRIndicator(cfg.toBuilder().indicatorName(displayName).build(), intParam(params, 6, "period", "p1"));
+			case "CCI" -> new CCIIndicator(cfg.toBuilder().indicatorName(displayName).build(), intParam(params, 20, "period", "p1"));
+			case "MTM" -> new MTMIndicator(cfg, intParam(params, 12, "period", "p1"), intParam(params, 6, "maPeriod", "p2"));
+			case "PSY" -> new PSYIndicator(cfg, intParam(params, 12, "period", "p1"), intParam(params, 6, "maPeriod", "p2"));
+			case "ROC" -> new ROCIndicator(cfg, intParam(params, 12, "period", "p1"), intParam(params, 6, "maPeriod", "p2"));
+			case "OBV" -> new OBVIndicator(cfg, intParam(params, 30, "maPeriod", "p1"));
+			case "DMA" -> new DMAIndicator(cfg, intParam(params, 10, "short", "p1"),
+					intParam(params, 50, "long", "p2"), intParam(params, 10, "mid", "p3"));
+			case "DMI" -> new DMIIndicator(cfg, intParam(params, 14, "period", "p1"), intParam(params, 6, "adxrPeriod", "p2"));
 			default -> {
 				log.warn("不支持的指标类型[{}]，已跳过重算", spec.type());
 				yield null;
 			}
 		};
-		if(lines == null) {
+		if(indicator == null) {
 			return List.of();
+		}
+		// 多值指标的组名由指标自身声明（groupName），单值指标用带参数的显示名（如 MA20）
+		final List<Indicator> lines;
+		final String group;
+		if(indicator instanceof MultiIndicator multi) {
+			lines = multi.lines();
+			group = multi.groupName();
+		} else {
+			lines = List.of((Indicator) indicator);
+			group = displayName;
 		}
 		// 依赖先行更新（与 IndicatorValueUpdateHelper 的递归逻辑一致），每根K线按指标线自身的值类型取价
 		List<Indicator> all = flatten(lines);
 		for(Bar bar : bars) {
-			all.forEach(indicator -> indicator.update(
-					Num.of(indicator.getConfiguration().valueType().resolve(bar), bar.actionTimestamp(), bar.unstable())));
+			all.forEach(ind -> ind.update(
+					Num.of(ind.getConfiguration().valueType().resolve(bar), bar.actionTimestamp(), bar.unstable())));
 		}
 		// 一条线一个 IndicatorVO（多线指标以 group 聚合），数值序列天然稀疏（NaN 不下发）。
-		// 线名、线型与主副图归属一律取自指标线自身的 Configuration（指标自描述，不再按类型硬编码）
+		// 线名、线型与主副图归属一律由指标线自描述（Configuration + placement()），不再按类型硬编码
 		List<IndicatorVO> result = new ArrayList<>();
 		for(Indicator line : lines) {
 			result.add(new IndicatorVO(IndicatorMetadata.builder()
 					.name(line.getConfiguration().indicatorName())
 					.style(line.getConfiguration().lineStyle())
 					.group(group)
-					.placement(line.getConfiguration().placement())
+					.placement(line.placement())
 					.type(IndicatorType.CONTINUOUS)
 					.specType(type)
 					.build(),
@@ -235,14 +211,6 @@ public class IndicatorSeriesCalculator {
 			case "SMA" -> type + intParam(params, 20, "period", "p1");
 			case "ZIGZAG" -> type + intParam(params, 1, "depth", "p1");
 			default -> type;
-		};
-	}
-
-	/** 指标主副图归属：价格叠加类在主图，其余在副图 */
-	private static IndicatorPlacement placementOf(String type) {
-		return switch(type) {
-			case "MA", "EMA", "SMA", "BOLL", "PBX", "SP", "ZIGZAG", "SAR", "BBI" -> IndicatorPlacement.MAIN;
-			default -> IndicatorPlacement.SUB;
 		};
 	}
 

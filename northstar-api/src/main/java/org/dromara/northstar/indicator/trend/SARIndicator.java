@@ -2,7 +2,6 @@ package org.dromara.northstar.indicator.trend;
 
 import java.util.List;
 
-import org.dromara.northstar.common.constant.IndicatorPlacement;
 import org.dromara.northstar.common.constant.Interval;
 import org.dromara.northstar.common.constant.LineStyle;
 import org.dromara.northstar.common.model.core.Contract;
@@ -10,6 +9,7 @@ import org.dromara.northstar.indicator.AbstractIndicator;
 import org.dromara.northstar.indicator.Indicator;
 import org.dromara.northstar.indicator.constant.ValueType;
 import org.dromara.northstar.indicator.helper.SimpleValueIndicator;
+import org.dromara.northstar.indicator.meta.ChartIndicatorType;
 import org.dromara.northstar.indicator.model.Configuration;
 import org.dromara.northstar.indicator.model.Num;
 
@@ -24,6 +24,7 @@ import org.dromara.northstar.indicator.model.Num;
  * @author KevinHuangwl
  *
  */
+@ChartIndicatorType(type = "SAR", defaultParams = {2, 2, 20})
 public class SARIndicator extends AbstractIndicator implements Indicator {
 
 	private static final double EP_UNSET = -100;
@@ -42,7 +43,12 @@ public class SARIndicator extends AbstractIndicator implements Indicator {
 
 	public SARIndicator(Contract c, Interval interval) {
 		this(Configuration.builder().indicatorName("SAR").contract(c).interval(interval)
-				.lineStyle(LineStyle.DOTS).placement(IndicatorPlacement.MAIN).build(), 0.02, 0.02, 0.2);
+				.lineStyle(LineStyle.DOTS).build(), 0.02, 0.02, 0.2);
+	}
+
+	public SARIndicator(Contract c, Interval interval, double startAf, double step, double maxAf) {
+		this(Configuration.builder().indicatorName("SAR").contract(c).interval(interval)
+				.lineStyle(LineStyle.DOTS).build(), startAf, step, maxAf);
 	}
 
 	public SARIndicator(Configuration cfg, double startAf, double step, double maxAf) {

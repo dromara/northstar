@@ -12,6 +12,7 @@ import org.dromara.northstar.indicator.helper.SimpleValueIndicator;
 import org.dromara.northstar.indicator.model.Configuration;
 import org.dromara.northstar.indicator.model.Num;
 import org.dromara.northstar.indicator.trend.SMAIndicator;
+import org.dromara.northstar.indicator.meta.ChartIndicatorType;
 
 /**
  * RSI指标，本质上是一个单值指标
@@ -21,14 +22,20 @@ import org.dromara.northstar.indicator.trend.SMAIndicator;
  * @author KevinHuangwl
  *
  */
+@ChartIndicatorType(type = "RSI", defaultParams = {14})
 public class RSIIndicator extends AbstractIndicator implements Indicator {
+	@Override
+	public IndicatorPlacement placement() {
+		return IndicatorPlacement.SUB;
+	}
+
 
 	private Indicator close;
 	private Indicator numerator;	//分子
 	private Indicator denominator;	//分母
 	
 	public RSIIndicator(Contract c, Interval interval, int barCount) {
-		this(Configuration.builder().indicatorName("RSI").contract(c).interval(interval).placement(IndicatorPlacement.SUB).build(), barCount);
+		this(Configuration.builder().indicatorName("RSI").contract(c).interval(interval).build(), barCount);
 	}
 
 	public RSIIndicator(Configuration cfg, int barCount) {

@@ -8,6 +8,7 @@ import org.apache.commons.math3.ml.clustering.CentroidCluster;
 import org.apache.commons.math3.ml.clustering.Clusterable;
 import org.apache.commons.math3.ml.clustering.KMeansPlusPlusClusterer;
 import org.apache.commons.math3.stat.descriptive.moment.StandardDeviation;
+import org.dromara.northstar.common.constant.IndicatorPlacement;
 import org.dromara.northstar.indicator.AbstractIndicator;
 import org.dromara.northstar.indicator.Indicator;
 import org.dromara.northstar.indicator.constant.ValueType;
@@ -21,6 +22,11 @@ import org.dromara.northstar.indicator.model.Num;
  *
  */
 public class VolumeBoostingIndicator extends AbstractIndicator implements Indicator{
+	@Override
+	public IndicatorPlacement placement() {
+		return IndicatorPlacement.SUB;
+	}
+
 	
 	private int countOfDays;
 	

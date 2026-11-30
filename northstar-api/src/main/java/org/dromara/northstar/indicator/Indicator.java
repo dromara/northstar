@@ -2,6 +2,7 @@ package org.dromara.northstar.indicator;
 
 import java.util.List;
 
+import org.dromara.northstar.common.constant.IndicatorPlacement;
 import org.dromara.northstar.indicator.model.Configuration;
 import org.dromara.northstar.indicator.model.Num;
 
@@ -42,6 +43,11 @@ public interface Indicator {
 	 * @return
 	 */
 	List<Indicator> dependencies();
+	/**
+	 * 指标的主副图属性
+	 * @return
+	 */
+	IndicatorPlacement placement();
 	/**
 	 * 获取指标配置信息
 	 * @return

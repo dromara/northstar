@@ -4,6 +4,7 @@ import java.util.Collection;
 import java.util.List;
 import java.util.Map;
 
+import org.dromara.northstar.app.service.IndicatorTypeService;
 import org.dromara.northstar.app.service.MetaDataService;
 import org.dromara.northstar.common.constant.ChannelType;
 import org.dromara.northstar.common.event.NorthstarEventType;
@@ -12,7 +13,6 @@ import org.dromara.northstar.common.model.ContractSimpleInfo;
 import org.dromara.northstar.common.model.GatewayTypeDescription;
 import org.dromara.northstar.common.model.StrategyMetaInfo;
 import org.dromara.northstar.indicator.meta.IndicatorTypeInfo;
-import org.dromara.northstar.indicator.meta.IndicatorTypeRegistry;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.info.BuildProperties;
 import org.springframework.core.env.Environment;
@@ -27,6 +27,9 @@ public class MetaDataController {
 	
 	@Autowired
 	MetaDataService service;
+
+	@Autowired
+	IndicatorTypeService indicatorTypeService;
 	
 	@Autowired
 	BuildProperties buildInfo;
@@ -105,12 +108,12 @@ public class MetaDataController {
 	}
 
 	/**
-	 * 图表指标类型元数据：前端指标选项、参数编辑与多周期展开的统一事实来源
+	 * 图表指标类型元数据：由标注 ChartIndicatorType 的指标类扫描生成（自描述，无需注册）
 	 * @return
 	 */
 	@GetMapping("indicator-types")
 	public List<IndicatorTypeInfo> indicatorTypesMeta(){
-		return IndicatorTypeRegistry.all();
+		return indicatorTypeService.all();
 	}
 	
 	/**

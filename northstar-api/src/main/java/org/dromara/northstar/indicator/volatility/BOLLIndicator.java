@@ -3,13 +3,13 @@ package org.dromara.northstar.indicator.volatility;
 import java.util.List;
 import java.util.stream.Stream;
 
-import org.dromara.northstar.common.constant.IndicatorPlacement;
 import org.dromara.northstar.common.constant.Interval;
 import org.dromara.northstar.common.model.core.Contract;
 import org.dromara.northstar.indicator.AbstractIndicator;
 import org.dromara.northstar.indicator.Indicator;
 import org.dromara.northstar.indicator.MultiIndicator;
 import org.dromara.northstar.indicator.helper.IndicatorMath;
+import org.dromara.northstar.indicator.meta.ChartIndicatorType;
 import org.dromara.northstar.indicator.model.Configuration;
 import org.dromara.northstar.indicator.model.Num;
 import org.dromara.northstar.indicator.model.RingArray;
@@ -20,6 +20,7 @@ import org.dromara.northstar.indicator.trend.MAIndicator;
  * 中轨为N周期收盘价的简单均线，上下轨为中轨 ± 倍数 * N周期收盘价总体标准差
  *
  */
+@ChartIndicatorType(type = "BOLL", defaultParams = {20, 2})
 public class BOLLIndicator implements MultiIndicator{
 
 	public static final String MID = "MID";
@@ -31,7 +32,7 @@ public class BOLLIndicator implements MultiIndicator{
 	private Indicator lower;		// 下轨
 
 	public BOLLIndicator(Contract c, Interval interval, int barCount, double multipler) {
-		this(Configuration.builder().indicatorName("BOLL").contract(c).interval(interval).group("BOLL").placement(IndicatorPlacement.MAIN).build(),
+		this(Configuration.builder().indicatorName("BOLL").contract(c).interval(interval).build(),
 				barCount, multipler);
 	}
 
@@ -66,6 +67,10 @@ public class BOLLIndicator implements MultiIndicator{
 		return lines().stream().allMatch(Indicator::isReady);
 	}
 
+	@Override
+	public String groupName() {
+		return "BOLL";
+	}
 	/**
 	 * 上下轨线：中轨 ± 倍数 * 窗口标准差
 	 * 标准差的样本窗口随线自持（直接消费K线收盘价），窗口攒满前不输出

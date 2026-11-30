@@ -51,10 +51,13 @@ public class TimeFrameScopedRegistry {
 	private final Map<Contract, RingArray<Bar>> barBuffMap;
 
     private final Map<Indicator, RingArray<Num>> indicatorBufMap = new HashMap<>();
-    
+
     private final Map<Contract, List<IndicatorValueUpdateHelper>> indicatorHelperMap = new HashMap<>();
-    
+
     private final Set<String> indicatorNameSet = new HashSet<>();
+
+    /** 指标线 → 所属组名（多值指标注册时按 groupName 记录，单值指标无组） */
+    private final Map<Indicator, String> indicatorGroupMap = new HashMap<>();
     
     private final Map<Contract, Long> barFilterMap = new HashMap<>();
     
@@ -73,6 +76,16 @@ public class TimeFrameScopedRegistry {
 	}
 	
 	public void registerIndicator(Indicator indicator) {
+		registerIndicator(indicator, "");
+	}
+
+	/**
+	 * 注册指标线并记录所属组（多值指标的指标线按 groupName 归组）
+	 */
+	public void registerIndicator(Indicator indicator, String group) {
+		if(group != null && !group.isEmpty()) {
+			indicatorGroupMap.put(indicator, group);
+		}
 		doRegister(indicator, true);
 	}
 	
@@ -182,8 +195,8 @@ public class TimeFrameScopedRegistry {
 									.name(e.getKey().getConfiguration().indicatorName())
 									.contract(ContractSimpleInfo.from(e.getKey().getConfiguration().contract()))
 									.style(e.getKey().getConfiguration().lineStyle())
-									.group(e.getKey().getConfiguration().group())
-									.placement(e.getKey().getConfiguration().placement())
+									.group(indicatorGroupMap.getOrDefault(e.getKey(), ""))
+									.placement(e.getKey().placement())
 									.values(e.getValue().toList().stream().map(n -> new TimeSeriesValue(n.value(), n.timestamp())).toList())
 									.build())
 							.toList();

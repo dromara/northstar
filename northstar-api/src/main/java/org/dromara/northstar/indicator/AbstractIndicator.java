@@ -5,6 +5,7 @@ import java.util.List;
 import java.util.Objects;
 import java.util.stream.Stream;
 
+import org.dromara.northstar.common.constant.IndicatorPlacement;
 import org.dromara.northstar.indicator.model.Configuration;
 import org.dromara.northstar.indicator.model.Num;
 import org.dromara.northstar.indicator.model.RingArray;
@@ -18,11 +19,14 @@ import org.springframework.util.Assert;
  *
  */
 public abstract class AbstractIndicator implements Indicator {
-	
+
 	protected RingArray<Num> ringBuf;
-	
+
 	protected Configuration cfg;
-	
+
+	/** 主副图归属（类级固定值，默认主图；副图指标类重写 placement() 或在构造期由多值指标统一下发） */
+	private IndicatorPlacement placement = IndicatorPlacement.MAIN;
+
 	protected AbstractIndicator(Configuration cfg) {
 		this.cfg = cfg;
 		ringBuf = new RingArray<>(cfg.cacheLength());
@@ -72,6 +76,22 @@ public abstract class AbstractIndicator implements Indicator {
 	@Override
 	public List<Num> getData() {
 		return Stream.of(ringBuf.toArray()).filter(Objects::nonNull).map(Num.class::cast).toList();
+	}
+
+	/**
+	 * 主副图归属（类级固定值，默认主图；副图指标类重写本方法，或由多值指标在构造期统一下发）
+	 */
+	@Override
+	public IndicatorPlacement placement() {
+		return placement;
+	}
+
+	/**
+	 * 设置主副图归属（多值指标构造期给组装的指标线统一下发归属）
+	 */
+	public AbstractIndicator withPlacement(IndicatorPlacement placement) {
+		this.placement = placement;
+		return this;
 	}
 	
 	@Override

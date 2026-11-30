@@ -18,10 +18,10 @@ class PBXIndicatorTest {
 	void testGrouping() {
 		PBXIndicator pbx = new PBXIndicator(c, Interval.M1);
 		// 瀑布线绘制在主图，六条线同属一个指标组
+		assertThat(pbx.groupName()).isEqualTo("PBX");
 		List<Indicator> lines = List.of(pbx.get(PBXIndicator.PB1), pbx.get(PBXIndicator.PB2), pbx.get(PBXIndicator.PB3), pbx.get(PBXIndicator.PB4), pbx.get(PBXIndicator.PB5), pbx.get(PBXIndicator.PB6));
 		assertThat(lines).allSatisfy(line -> {
-			assertThat(line.getConfiguration().group()).isEqualTo("PBX");
-			assertThat(line.getConfiguration().placement()).isEqualTo(IndicatorPlacement.MAIN);
+			assertThat(line.placement()).isEqualTo(IndicatorPlacement.MAIN);
 		});
 	}
 

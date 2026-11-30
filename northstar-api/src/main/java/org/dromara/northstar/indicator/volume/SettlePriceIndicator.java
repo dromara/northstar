@@ -3,13 +3,13 @@ package org.dromara.northstar.indicator.volume;
 import java.util.ArrayList;
 import java.util.List;
 
-import org.dromara.northstar.common.constant.IndicatorPlacement;
 import org.dromara.northstar.common.constant.Interval;
 import org.dromara.northstar.common.model.core.Contract;
 import org.dromara.northstar.indicator.AbstractIndicator;
 import org.dromara.northstar.indicator.Indicator;
 import org.dromara.northstar.indicator.constant.ValueType;
 import org.dromara.northstar.indicator.helper.SimpleValueIndicator;
+import org.dromara.northstar.indicator.meta.ChartIndicatorType;
 import org.dromara.northstar.indicator.model.Configuration;
 import org.dromara.northstar.indicator.model.Num;
 
@@ -21,6 +21,7 @@ import org.dromara.northstar.indicator.model.Num;
  * @author KevinHuangwl
  *
  */
+@ChartIndicatorType(type = "SP", defaultParams = {})
 public class SettlePriceIndicator extends AbstractIndicator implements Indicator {
 
 	private Indicator close;
@@ -33,7 +34,7 @@ public class SettlePriceIndicator extends AbstractIndicator implements Indicator
 	private long tradingDayIntFormat;
 
 	public SettlePriceIndicator(Contract c, Interval interval) {
-		this(Configuration.builder().indicatorName("SP").contract(c).interval(interval).placement(IndicatorPlacement.MAIN).build());
+		this(Configuration.builder().indicatorName("SP").contract(c).interval(interval).build());
 	}
 
 	public SettlePriceIndicator(Configuration cfg) {

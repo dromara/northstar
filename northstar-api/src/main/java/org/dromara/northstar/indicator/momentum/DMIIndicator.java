@@ -14,6 +14,7 @@ import org.dromara.northstar.indicator.helper.SimpleValueIndicator;
 import org.dromara.northstar.indicator.model.Configuration;
 import org.dromara.northstar.indicator.model.Num;
 import org.dromara.northstar.indicator.model.RingArray;
+import org.dromara.northstar.indicator.meta.ChartIndicatorType;
 
 
 /**
@@ -27,6 +28,7 @@ import org.dromara.northstar.indicator.model.RingArray;
  * @author KevinHuangwl
  *
  */
+@ChartIndicatorType(type = "DMI", defaultParams = {14, 6})
 public class DMIIndicator implements MultiIndicator {
 
 	public static final String PDI = "PDI";
@@ -41,16 +43,15 @@ public class DMIIndicator implements MultiIndicator {
 	private Indicator adxr;
 
 	public DMIIndicator(Contract c, Interval interval, int diPeriod, int adxrPeriod) {
-		this(Configuration.builder().indicatorName("DMI").contract(c).interval(interval).group("DMI")
-				.placement(IndicatorPlacement.SUB).build(), diPeriod, adxrPeriod);
+		this(Configuration.builder().indicatorName("DMI").contract(c).interval(interval).build(), diPeriod, adxrPeriod);
 	}
 
 	public DMIIndicator(Configuration base, int diPeriod, int adxrPeriod) {
 		core = new DmiCore(base.toBuilder().visible(false).build(), diPeriod, adxrPeriod);
-		pdi = new DmiLine(base.toBuilder().indicatorName(PDI).build(), () -> core.curPdi);
-		mdi = new DmiLine(base.toBuilder().indicatorName(MDI).build(), () -> core.curMdi);
-		adx = new DmiLine(base.toBuilder().indicatorName(ADX).build(), () -> core.curAdx);
-		adxr = new AdxrLine(base.toBuilder().indicatorName(ADXR).build(), adxrPeriod);
+		pdi = new DmiLine(base.toBuilder().indicatorName(PDI).build(), () -> core.curPdi).withPlacement(IndicatorPlacement.SUB);
+		mdi = new DmiLine(base.toBuilder().indicatorName(MDI).build(), () -> core.curMdi).withPlacement(IndicatorPlacement.SUB);
+		adx = new DmiLine(base.toBuilder().indicatorName(ADX).build(), () -> core.curAdx).withPlacement(IndicatorPlacement.SUB);
+		adxr = new AdxrLine(base.toBuilder().indicatorName(ADXR).build(), adxrPeriod).withPlacement(IndicatorPlacement.SUB);
 	}
 
 	@Override
@@ -77,6 +78,11 @@ public class DMIIndicator implements MultiIndicator {
 	@Override
 	public boolean isReady() {
 		return lines().stream().allMatch(Indicator::isReady);
+	}
+
+	@Override
+	public String groupName() {
+		return "DMI";
 	}
 
 	/**

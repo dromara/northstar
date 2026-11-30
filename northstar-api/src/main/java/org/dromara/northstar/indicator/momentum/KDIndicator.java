@@ -15,6 +15,7 @@ import org.dromara.northstar.indicator.helper.SimpleValueIndicator;
 import org.dromara.northstar.indicator.model.Configuration;
 import org.dromara.northstar.indicator.model.Num;
 import org.dromara.northstar.indicator.trend.SMAIndicator;
+import org.dromara.northstar.indicator.meta.ChartIndicatorType;
 
 /**
  * KD指标
@@ -25,6 +26,7 @@ import org.dromara.northstar.indicator.trend.SMAIndicator;
  * @author KevinHuangwl
  *
  */
+@ChartIndicatorType(type = "KDJ", defaultParams = {9, 3, 3})
 public class KDIndicator implements MultiIndicator{
 
 	public static final String K = "K";
@@ -34,14 +36,14 @@ public class KDIndicator implements MultiIndicator{
 	private Indicator d;
 
 	public KDIndicator(Contract c, Interval interval, int barCount, int m1, int m2) {
-		this(Configuration.builder().indicatorName("KD").contract(c).interval(interval).group("KD").placement(IndicatorPlacement.SUB).build(),
+		this(Configuration.builder().indicatorName("KD").contract(c).interval(interval).build(),
 				barCount, m1, m2);
 	}
 
 	public KDIndicator(Configuration base, int barCount, int m1, int m2) {
 		Indicator rsv = new RSVIndicator(base.toBuilder().visible(false).build(), barCount);
-		k = new SMAIndicator(base.toBuilder().indicatorName(K).build(), rsv, m1, 1);
-		d = new SMAIndicator(base.toBuilder().indicatorName(D).build(), k, m2, 1);
+		k = new SMAIndicator(base.toBuilder().indicatorName(K).build(), rsv, m1, 1).withPlacement(IndicatorPlacement.SUB);
+		d = new SMAIndicator(base.toBuilder().indicatorName(D).build(), k, m2, 1).withPlacement(IndicatorPlacement.SUB);
 	}
 
 	@Override
@@ -66,6 +68,11 @@ public class KDIndicator implements MultiIndicator{
 	@Override
 	public boolean isReady() {
 		return lines().stream().allMatch(Indicator::isReady);
+	}
+
+	@Override
+	public String groupName() {
+		return "KD";
 	}
 
 	private static class RSVIndicator extends AbstractIndicator implements Indicator {

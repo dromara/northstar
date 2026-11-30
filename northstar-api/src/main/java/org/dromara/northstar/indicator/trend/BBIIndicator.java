@@ -3,13 +3,13 @@ package org.dromara.northstar.indicator.trend;
 import java.util.ArrayList;
 import java.util.List;
 
-import org.dromara.northstar.common.constant.IndicatorPlacement;
 import org.dromara.northstar.common.constant.Interval;
 import org.dromara.northstar.common.model.core.Contract;
 import org.dromara.northstar.indicator.AbstractIndicator;
 import org.dromara.northstar.indicator.Indicator;
 import org.dromara.northstar.indicator.constant.ValueType;
 import org.dromara.northstar.indicator.helper.SimpleValueIndicator;
+import org.dromara.northstar.indicator.meta.ChartIndicatorType;
 import org.dromara.northstar.indicator.model.Configuration;
 import org.dromara.northstar.indicator.model.Num;
 
@@ -20,13 +20,14 @@ import org.dromara.northstar.indicator.model.Num;
  * @author KevinHuangwl
  *
  */
+@ChartIndicatorType(type = "BBI", defaultParams = {3, 6, 12, 24})
 public class BBIIndicator extends AbstractIndicator implements Indicator {
 
 	private List<Indicator> mas = new ArrayList<>();
 	private Indicator closeWindow;	// 仅用于判断最长周期是否攒满
 
 	public BBIIndicator(Contract c, Interval interval) {
-		this(Configuration.builder().indicatorName("BBI").contract(c).interval(interval).placement(IndicatorPlacement.MAIN).build(),
+		this(Configuration.builder().indicatorName("BBI").contract(c).interval(interval).build(),
 				3, 6, 12, 24);
 	}
 

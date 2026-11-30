@@ -11,6 +11,7 @@ import org.dromara.northstar.indicator.Indicator;
 import org.dromara.northstar.indicator.model.Configuration;
 import org.dromara.northstar.indicator.model.Num;
 import org.dromara.northstar.indicator.model.RingArray;
+import org.dromara.northstar.indicator.meta.ChartIndicatorType;
 
 /**
  * MA算术平均线
@@ -19,6 +20,7 @@ import org.dromara.northstar.indicator.model.RingArray;
  * @author KevinHuangwl
  *
  */
+@ChartIndicatorType(type = "MA", defaultParams = {20})
 public class MAIndicator extends AbstractIndicator implements Indicator {
 
 	private RingArray<Num> sample;

@@ -14,6 +14,7 @@ import org.dromara.northstar.indicator.model.Configuration;
 import org.dromara.northstar.indicator.model.Num;
 import org.dromara.northstar.indicator.model.RingArray;
 import org.dromara.northstar.indicator.trend.MAIndicator;
+import org.dromara.northstar.indicator.meta.ChartIndicatorType;
 
 /**
  * PSY心理线指标
@@ -21,6 +22,7 @@ import org.dromara.northstar.indicator.trend.MAIndicator;
  * @author KevinHuangwl
  *
  */
+@ChartIndicatorType(type = "PSY", defaultParams = {12, 6})
 public class PSYIndicator implements MultiIndicator {
 
 	public static final String PSY = "PSY";
@@ -30,13 +32,12 @@ public class PSYIndicator implements MultiIndicator {
 	private Indicator maPsy;
 
 	public PSYIndicator(Contract c, Interval interval, int barCount, int maBarCount) {
-		this(Configuration.builder().indicatorName("PSY").contract(c).interval(interval).group("PSY")
-				.placement(IndicatorPlacement.SUB).build(), barCount, maBarCount);
+		this(Configuration.builder().indicatorName("PSY").contract(c).interval(interval).build(), barCount, maBarCount);
 	}
 
 	public PSYIndicator(Configuration base, int barCount, int maBarCount) {
-		psy = new PsyLine(base.toBuilder().indicatorName(PSY).build(), barCount);
-		maPsy = new MAIndicator(base.toBuilder().indicatorName(MAPSY).build(), psy, maBarCount, true);
+		psy = new PsyLine(base.toBuilder().indicatorName(PSY).build(), barCount).withPlacement(IndicatorPlacement.SUB);
+		maPsy = new MAIndicator(base.toBuilder().indicatorName(MAPSY).build(), psy, maBarCount, true).withPlacement(IndicatorPlacement.SUB);
 	}
 
 	@Override
@@ -61,6 +62,11 @@ public class PSYIndicator implements MultiIndicator {
 	@Override
 	public boolean isReady() {
 		return lines().stream().allMatch(Indicator::isReady);
+	}
+
+	@Override
+	public String groupName() {
+		return PSY;
 	}
 
 	/**

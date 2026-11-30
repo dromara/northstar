@@ -13,6 +13,7 @@ import org.dromara.northstar.indicator.helper.SimpleValueIndicator;
 import org.dromara.northstar.indicator.model.Configuration;
 import org.dromara.northstar.indicator.model.Num;
 import org.dromara.northstar.indicator.trend.MAIndicator;
+import org.dromara.northstar.indicator.meta.ChartIndicatorType;
 
 /**
  * MTM动量指标
@@ -20,6 +21,7 @@ import org.dromara.northstar.indicator.trend.MAIndicator;
  * @author KevinHuangwl
  *
  */
+@ChartIndicatorType(type = "MTM", defaultParams = {12, 6})
 public class MTMIndicator implements MultiIndicator {
 
 	public static final String MTM = "MTM";
@@ -29,13 +31,12 @@ public class MTMIndicator implements MultiIndicator {
 	private Indicator maMtm;
 
 	public MTMIndicator(Contract c, Interval interval, int barCount, int maBarCount) {
-		this(Configuration.builder().indicatorName("MTM").contract(c).interval(interval).group("MTM")
-				.placement(IndicatorPlacement.SUB).build(), barCount, maBarCount);
+		this(Configuration.builder().indicatorName("MTM").contract(c).interval(interval).build(), barCount, maBarCount);
 	}
 
 	public MTMIndicator(Configuration base, int barCount, int maBarCount) {
-		mtm = new MtmLine(base.toBuilder().indicatorName(MTM).build(), barCount);
-		maMtm = new MAIndicator(base.toBuilder().indicatorName(MAMTM).build(), mtm, maBarCount, true);
+		mtm = new MtmLine(base.toBuilder().indicatorName(MTM).build(), barCount).withPlacement(IndicatorPlacement.SUB);
+		maMtm = new MAIndicator(base.toBuilder().indicatorName(MAMTM).build(), mtm, maBarCount, true).withPlacement(IndicatorPlacement.SUB);
 	}
 
 	@Override
@@ -60,6 +61,11 @@ public class MTMIndicator implements MultiIndicator {
 	@Override
 	public boolean isReady() {
 		return lines().stream().allMatch(Indicator::isReady);
+	}
+
+	@Override
+	public String groupName() {
+		return MTM;
 	}
 
 	/**

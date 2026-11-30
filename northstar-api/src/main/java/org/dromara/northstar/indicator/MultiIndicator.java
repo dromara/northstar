@@ -24,6 +24,11 @@ public interface MultiIndicator {
 	 * 此接口主要用于暴露指标的依赖关系，从而可以让模组上下文通过该接口递归获取指标的依赖树关系，为指标更新与图表可视化提供入口
 	 * @return
 	 */
-	public List<Indicator> dependencies();
-
+	List<Indicator> dependencies();
+	/**
+	 * 多个指标线属于同一个组，比如MACD，有三个指标值，就用MACD作为groupName
+	 * @return
+	 */
+	String groupName();
+	
 }

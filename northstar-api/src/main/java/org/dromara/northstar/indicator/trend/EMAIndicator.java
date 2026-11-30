@@ -10,12 +10,14 @@ import org.dromara.northstar.indicator.AbstractIndicator;
 import org.dromara.northstar.indicator.Indicator;
 import org.dromara.northstar.indicator.model.Configuration;
 import org.dromara.northstar.indicator.model.Num;
+import org.dromara.northstar.indicator.meta.ChartIndicatorType;
 
 /**
  * EMA指数加权平均线
  * @author KevinHuangwl
  *
  */
+@ChartIndicatorType(type = "EMA", defaultParams = {20})
 public class EMAIndicator extends AbstractIndicator implements Indicator{
 	
 	private double factor;
