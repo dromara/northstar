@@ -53,6 +53,12 @@ import lombok.extern.slf4j.Slf4j;
 public class IndicatorSeriesCalculator {
 
 	/**
+	 * 指标暖机参考根数：供调用方在可见窗口之前额外加载的K线数量（约覆盖 EMA 类指标 3 倍最长周期的收敛距离），
+	 * 是目前唯一被引用的暖机方案——暖机段只参与计算不下发，避免窗口首根K线恰好成为 EMA 类指标播种点
+	 */
+	public static final int WARMUP_BARS = 150;
+
+	/**
 	 * 计算指标序列
 	 * @param contract	合约
 	 * @param interval	K线周期
@@ -61,13 +67,27 @@ public class IndicatorSeriesCalculator {
 	 * @return			各指标线的数值序列（一条线一个 {@link IndicatorVO}，多线指标以 group 聚合；不支持的指标类型跳过并告警）
 	 */
 	public List<IndicatorVO> calculate(Contract contract, Interval interval, List<Bar> bars, List<IndicatorSpec> specs) {
+		return calculate(contract, interval, bars, specs, null);
+	}
+
+	/**
+	 * 计算指标序列（支持暖机裁剪）
+	 * @param contract		合约
+	 * @param interval		K线周期
+	 * @param bars			K线序列（升序，可含暖机前缀）
+	 * @param specs			指标规格清单
+	 * @param visibleFrom	可见窗口首根K线时间戳（可空）：早于该时间戳的K线只参与指标暖机计算，其数值不下发。
+	 * 					用于解决窗口首根K线恰好是EMA类指标播种点时（如跨周末窗口样本过少），DIF/DEA归零爬坡的假象
+	 * @return				各指标线的数值序列（一条线一个 {@link IndicatorVO}，多线指标以 group 聚合；不支持的指标类型跳过并告警）
+	 */
+	public List<IndicatorVO> calculate(Contract contract, Interval interval, List<Bar> bars, List<IndicatorSpec> specs, Long visibleFrom) {
 		if(specs == null || specs.isEmpty() || bars.isEmpty()) {
 			return List.of();
 		}
 		List<IndicatorVO> result = new ArrayList<>();
 		for(IndicatorSpec spec : specs) {
 			try {
-				result.addAll(calculateOne(contract, interval, bars, spec));
+				result.addAll(calculateOne(contract, interval, bars, spec, visibleFrom));
 			} catch (Exception e) {
 				log.warn("指标[{}]重算失败，已跳过：{}", spec.type(), e.getMessage());
 			}
@@ -75,21 +95,22 @@ public class IndicatorSeriesCalculator {
 		return result;
 	}
 
-	private List<IndicatorVO> calculateOne(Contract contract, Interval interval, List<Bar> bars, IndicatorSpec spec) {
+	private List<IndicatorVO> calculateOne(Contract contract, Interval interval, List<Bar> bars, IndicatorSpec spec, Long visibleFrom) {
 		Map<String, Object> params = spec.params() == null ? Map.of() : spec.params();
 		String type = spec.type() == null ? "" : spec.type().trim().toUpperCase();
 		// VOL/OI 不涉及指标框架，直接映射K线字段
 		if("VOL".equals(type)) {
-			return List.of(directLine(bars, type, type, LineStyle.BARS, IndicatorPlacement.SUB, Bar::volumeDelta));
+			return List.of(directLine(bars, type, type, LineStyle.BARS, IndicatorPlacement.SUB, Bar::volumeDelta, visibleFrom));
 		}
 		if("OI".equals(type)) {
-			return List.of(directLine(bars, type, type, LineStyle.LINES, IndicatorPlacement.SUB, bar -> (double) bar.openInterest()));
+			return List.of(directLine(bars, type, type, LineStyle.LINES, IndicatorPlacement.SUB, bar -> (double) bar.openInterest(), visibleFrom));
 		}
 		// ZIGZAG 需要前瞻未来K线，属于批量算法，不走指标框架的增量更新
 		if("ZIGZAG".equals(type)) {
 			int depth = intParam(params, 1, "depth", "p1");
 			List<TimeSeriesValue> series = ZigZagIndicator.calc(bars, depth).stream()
 					.filter(num -> !num.isNaN())
+					.filter(num -> visibleFrom == null || num.timestamp() >= visibleFrom)
 					.map(TimeSeriesValue::new)
 					.sorted()
 					.toList();
@@ -181,6 +202,7 @@ public class IndicatorSeriesCalculator {
 					.build(),
 					line.getData().stream()
 							.filter(num -> !num.isNaN())
+							.filter(num -> visibleFrom == null || num.timestamp() >= visibleFrom)
 							.map(TimeSeriesValue::new)
 							.sorted()
 							.toList()));
@@ -188,9 +210,9 @@ public class IndicatorSeriesCalculator {
 		return result;
 	}
 
-	/** VOL/OI 等纯字段映射指标：一条线，数值直接取自K线 */
+	/** VOL/OI 等纯字段映射指标：一条线，数值直接取自K线（可见窗口之前的暖机K线不下发） */
 	private IndicatorVO directLine(List<Bar> bars, String type, String lineName, LineStyle style, IndicatorPlacement placement,
-			java.util.function.ToDoubleFunction<Bar> extractor) {
+			java.util.function.ToDoubleFunction<Bar> extractor, Long visibleFrom) {
 		return new IndicatorVO(IndicatorMetadata.builder()
 				.name(lineName)
 				.style(style)
@@ -200,6 +222,7 @@ public class IndicatorSeriesCalculator {
 				.specType(type)
 				.build(),
 				bars.stream()
+						.filter(bar -> visibleFrom == null || bar.actionTimestamp() >= visibleFrom)
 						.map(bar -> new TimeSeriesValue(extractor.applyAsDouble(bar), bar.actionTimestamp()))
 						.toList());
 	}

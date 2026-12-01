@@ -88,10 +88,11 @@ public class ChartContextService {
 		int openIndex = indexOfAnchorBar(bars, openTs);
 		int closeIndex = indexOfAnchorBar(bars, closeTs);
 		boolean anchorsMatched = openIndex >= 0 && closeIndex >= openIndex;
+		List<Bar> displayBars = bars;
 		if(anchorsMatched) {
 			int from = Math.max(0, openIndex - before);
 			int to = Math.min(bars.size(), closeIndex + after + 1);
-			bars = bars.subList(from, to);
+			displayBars = bars.subList(from, to);
 			openIndex -= from;
 			closeIndex -= from;
 		} else if(!bars.isEmpty()) {
@@ -101,13 +102,15 @@ public class ChartContextService {
 		}
 		Contract contract = marketCenter.getContract(Identifier.of(contractId)).contract();
 		return new ChartContextVO(contractId, interval, openTs, closeTs,
-				assemble(contract, interval, bars, specs),
+				assemble(contract, interval, displayBars, bars, specs),
 				openIndex, closeIndex, !bars.isEmpty(), anchorsMatched);
 	}
 
 	/**
 	 * 当下图表数据（入场断言用）：以当前时刻为终点向前取最近 N 根K线并重算指标。
 	 * 注意：仅包含已完成K线，正在形成中的未收盘K线不在序列内。
+	 * 指标重算在可见窗口之前额外加载暖机K线（见 {@link IndicatorSeriesCalculator#WARMUP_BARS}）参与计算但不下发，
+	 * 避免窗口首根K线恰好成为EMA类指标播种点，导致DIF/DEA归零爬坡的假象
 	 * @param contractId	合约
 	 * @param interval		K线周期
 	 * @param barCount		最近K线根数（<=0 取默认300，上限 {@value #MAX_RECENT_BARS}）
@@ -117,15 +120,18 @@ public class ChartContextService {
 		Assert.hasText(contractId, "合约ID不能为空");
 		Assert.notNull(interval, "K线周期不能为空");
 		int count = barCount > 0 ? Math.min(barCount, MAX_RECENT_BARS) : DEFAULT_RECENT_BARS;
-		List<Bar> bars = fetchRecentBars(contractId, interval, count);
+		List<Bar> bars = fetchRecentBars(contractId, interval, count + IndicatorSeriesCalculator.WARMUP_BARS);
 		Assert.notEmpty(bars, "历史行情不可用，无法生成图表数据");
+		int displaySize = Math.min(count, bars.size());
+		List<Bar> displayBars = bars.subList(bars.size() - displaySize, bars.size());
 		Contract contract = marketCenter.getContract(Identifier.of(contractId)).contract();
-		return assemble(contract, interval, bars, specs);
+		return assemble(contract, interval, displayBars, bars, specs);
 	}
 
-	/** 统一装配：K线转 BarVO + 指标重算为 IndicatorVO */
-	private ChartVO assemble(Contract contract, Interval interval, List<Bar> bars, List<IndicatorSpec> specs) {
-		List<BarVO> barVOs = bars.stream()
+	/** 统一装配：可见K线转 BarVO + 指标重算为 IndicatorVO（指标在含暖机前缀的完整序列上计算，只输出可见窗口） */
+	private ChartVO assemble(Contract contract, Interval interval, List<Bar> displayBars, List<Bar> indicatorBars,
+			List<IndicatorSpec> specs) {
+		List<BarVO> barVOs = displayBars.stream()
 				.map(bar -> BarVO.builder()
 						.timestamp(bar.actionTimestamp())
 						.open(bar.openPrice())
@@ -139,7 +145,8 @@ public class ChartContextService {
 						.interval(interval.getAlias())
 						.build())
 				.toList();
-		return new ChartVO(barVOs, indicatorCalculator.calculate(contract, interval, bars, specs));
+		Long indicatorCutoff = displayBars.isEmpty() ? null : displayBars.get(0).actionTimestamp();
+		return new ChartVO(barVOs, indicatorCalculator.calculate(contract, interval, indicatorBars, specs, indicatorCutoff));
 	}
 
 	/**

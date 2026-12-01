@@ -239,7 +239,7 @@ pnpm preview
 
 - `api`：按领域封装 `/northstar` REST 请求。
 - `views`：网关、模组、图表、策略探索、RL 训练、日志等页面。
-- `components/Chart`：KLineCharts 封装、实时/回放 DataFeed、画线扩展；图表指标一律由服务端按 IndicatorSpec 重算（`/marketdata/chart/{contractId}/{interval}`、`/playback/chart/{contractId}/{interval}`，与交易复盘共用 `IndicatorSeriesCalculator` 口径），前端只做透传渲染（`utils/indicatorSpecs.ts` 构建规格、`utils/serverIndicators.ts` 透传挂载），不再前端计算指标，也不再有前端自定义指标功能。
+- `components/Chart`：KLineCharts 封装、实时/回放 DataFeed、画线扩展；图表指标一律由服务端按 IndicatorSpec 重算（`/marketdata/chart/{contractId}/{interval}`、`/playback/chart/{contractId}/{interval}`，与交易复盘共用 `IndicatorSeriesCalculator` 口径），前端只做透传渲染（`utils/indicatorSpecs.ts` 构建规格、`utils/serverIndicators.ts` 透传挂载），不再前端计算指标，也不再有前端自定义指标功能。服务端重算统一在可见窗口之前加载暖机前缀（`IndicatorSeriesCalculator.WARMUP_BARS`，`ChartDataService` 按时间窗扩展、`ChartContextService` 按根数扩展），暖机段只参与计算不下发，避免窗口首根K线恰好成为 EMA 类指标播种点导致 DIF/DEA 归零爬坡的假象。指标线样式（颜色/线宽）在所有用到指标的图表（多图同列、交易复盘、模组运行时、回测明细）统一经 tooltip 设置图标调整：点击任意指标的设置图标即可在一个弹窗中设置当前图表全部指标线（`utils/indicatorStyleDialog.ts` + `utils/indicatorStyleSettings.ts`，本地缓存键 `indicatorStyle_<线名>`），模板默认色按线名散列取值（`utils/indicatorTemplate.ts`）。
 - `store`：Pinia 状态；`router`：静态/动态路由和守卫；`utils/http`：Axios 与 CSRF 头处理。
 - `lib/xyz/redtorch/pb`：proto 与生成的 TypeScript 文件。
 - `locales`：中英文资源；`types`：全局和领域类型。

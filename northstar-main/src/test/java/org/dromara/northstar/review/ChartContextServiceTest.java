@@ -23,6 +23,8 @@ import org.dromara.northstar.gateway.IContract;
 import org.dromara.northstar.gateway.mktdata.MarketCenter;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.mockito.ArgumentCaptor;
+import org.mockito.Mockito;
 import org.springframework.test.util.ReflectionTestUtils;
 
 import xyz.redtorch.pb.CoreEnum.DirectionEnum;
@@ -54,7 +56,7 @@ class ChartContextServiceTest {
 		when(iContract.contract()).thenReturn(Contract.builder()
 				.contractId(CONTRACT_ID).priceTick(1).multiplier(10).build());
 		when(marketCenter.getContract(any(Identifier.class))).thenReturn(iContract);
-		when(indicatorCalculator.calculate(any(), any(), any(), any())).thenReturn(List.of());
+		when(indicatorCalculator.calculate(any(), any(), any(List.class), any(), any())).thenReturn(List.of());
 	}
 
 	private static DealRecord dealOf(long openTs, long closeTs) {
@@ -134,5 +136,45 @@ class ChartContextServiceTest {
 				.thenReturn(List.of());
 		org.junit.jupiter.api.Assertions.assertThrows(IllegalArgumentException.class,
 				() -> service.recentChart(CONTRACT_ID, Interval.M1, 0, List.of()));
+	}
+
+	@Test
+	@SuppressWarnings("unchecked")
+	void recentChart_shouldWarmUpIndicatorsBeyondVisibleWindow() {
+		// 取回 450 根：可见窗口仍为最近 300 根，指标在含 150 根暖机前缀的完整序列上计算
+		List<Bar> bars = new ArrayList<>();
+		for(int i = 0; i < 450; i++) {
+			bars.add(barAt(60_000L * i));
+		}
+		when(marketDataService.getRangeBars(anyString(), any(Interval.class), anyLong(), anyLong()))
+				.thenReturn(bars);
+
+		service.recentChart(CONTRACT_ID, Interval.M1, 300, List.of());
+
+		ArgumentCaptor<List<Bar>> barsCaptor = ArgumentCaptor.forClass(List.class);
+		ArgumentCaptor<Long> cutoffCaptor = ArgumentCaptor.forClass(Long.class);
+		Mockito.verify(indicatorCalculator).calculate(any(), any(), barsCaptor.capture(), any(), cutoffCaptor.capture());
+		assertThat(barsCaptor.getValue()).hasSize(450);
+		// 指标输出截止为可见窗口首根（第150根，时间戳 60000*150）
+		assertThat(cutoffCaptor.getValue()).isEqualTo(60_000L * 150);
+	}
+
+	@Test
+	@SuppressWarnings("unchecked")
+	void chartContext_shouldComputeIndicatorsOverFullSeriesWithCutoff() {
+		// 锚点命中修剪显示窗口，但指标在完整取数序列上计算（修剪前的序列天然构成暖机前缀）
+		List<Bar> bars = List.of(barAt(60_000), barAt(120_000), barAt(180_000), barAt(240_000), barAt(300_000));
+		when(marketDataService.getRangeBars(any(String.class), any(Interval.class), any(), any())).thenReturn(bars);
+		when(noteService.findDeal(any(), any(), any(), any(), any()))
+				.thenReturn(Optional.of(dealOf(210_000, 270_000)));
+
+		service.chartContext("acc", "T1", "T2", Interval.M1, List.of(), 1, 1, null, null);
+
+		ArgumentCaptor<List<Bar>> barsCaptor = ArgumentCaptor.forClass(List.class);
+		ArgumentCaptor<Long> cutoffCaptor = ArgumentCaptor.forClass(Long.class);
+		Mockito.verify(indicatorCalculator).calculate(any(), any(), barsCaptor.capture(), any(), cutoffCaptor.capture());
+		assertThat(barsCaptor.getValue()).hasSize(5);
+		// 显示窗口首根为 180s，指标输出截止为该时间戳
+		assertThat(cutoffCaptor.getValue()).isEqualTo(180_000L);
 	}
 }

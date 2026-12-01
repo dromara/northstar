@@ -173,6 +173,31 @@ class IndicatorSeriesCalculatorTest {
 	}
 
 	@Test
+	void shouldTrimWarmupPrefixWhenVisibleFromGiven() {
+		List<Bar> allBars = bars(300);
+		long cutoff = allBars.get(201).actionTimestamp();
+		List<IndicatorSpec> specs = List.of(new IndicatorSpec("MACD", Map.of()));
+
+		// 暖机前缀参与计算但不下发：首个输出点落在 cutoff（可见窗口首根）
+		List<IndicatorVO> trimmed = calculator.calculate(CONTRACT, Interval.M1, allBars, specs, cutoff);
+		// 全量序列作为参照
+		List<IndicatorVO> full = calculator.calculate(CONTRACT, Interval.M1, allBars, specs);
+		assertThat(trimmed).hasSize(3);
+		for(int i = 0; i < 3; i++) {
+			List<org.dromara.northstar.common.model.TimeSeriesValue> trimmedData = trimmed.get(i).data();
+			assertThat(trimmedData).allSatisfy(v -> assertThat(v.getTimestamp()).isGreaterThanOrEqualTo(cutoff));
+			assertThat(trimmedData.getFirst().getTimestamp()).isEqualTo(allBars.get(201).actionTimestamp());
+			// 暖机收敛后，裁剪序列与同时间戳的全量序列完全一致（DIF不会在窗口首根归零）
+			assertThat(trimmedData).containsExactlyElementsOf(full.get(i).data().subList(201, 300));
+		}
+
+		// 对照：不带暖机前缀直接从窗口首根播种时，DIF/DEA 恰好为0（复现归零假象）
+		List<IndicatorVO> coldStart = calculator.calculate(CONTRACT, Interval.M1, allBars.subList(201, 300), specs);
+		assertThat(coldStart.get(0).data().getFirst().getValue()).isEqualTo(0);
+		assertThat(trimmed.get(0).data().getFirst().getValue()).isNotEqualTo(0);
+	}
+
+	@Test
 	void shouldCalculateZigZagAsSparseSeries() {
 		List<IndicatorVO> result = calculator.calculate(CONTRACT, Interval.M1, bars(30),
 				List.of(new IndicatorSpec("ZIGZAG", Map.of("p1", 1))));

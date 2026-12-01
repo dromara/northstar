@@ -40,6 +40,8 @@ public class ChartDataService {
 
 	/**
 	 * 实时渠道的图表数据（K线 + 服务端重算的指标序列）
+	 * 指标重算在请求窗口之前额外加载一段暖机K线（见 {@link IndicatorSeriesCalculator#WARMUP_BARS}）参与计算但不下发，
+	 * 避免窗口首根K线恰好成为EMA类指标播种点（如跨周末窗口样本过少），导致DIF/DEA归零爬坡的假象
 	 * @param contractId	合约
 	 * @param interval		K线周期
 	 * @param fromTime		起始时间戳（可空，缺省按周期回溯约300根）
@@ -53,8 +55,8 @@ public class ChartDataService {
 		long start = fromTime == null
 				? end - Math.max(TimeUnit.DAYS.toMillis(1), TimeUnit.MINUTES.toMillis(interval.getMinutes() * 300L))
 				: fromTime;
-		List<Bar> bars = marketDataService.getRangeBars(contractId, interval, start, end);
-		return assemble(contractId, interval, bars, specs);
+		List<Bar> bars = marketDataService.getRangeBars(contractId, interval, start - warmupMillis(interval), end);
+		return assemble(contractId, interval, start, bars, specs);
 	}
 
 	/**
@@ -68,15 +70,20 @@ public class ChartDataService {
 	public ChartVO playbackChart(String contractId, Interval interval, Long from, Long to, List<IndicatorSpec> specs) {
 		Assert.hasText(contractId, "合约ID不能为空");
 		Assert.notNull(interval, "K线周期不能为空");
-		List<Bar> bars = from == null || to == null
-				? playbackService.getPreloadBars(contractId, interval)
-				: playbackService.getRangeBars(contractId, interval, from, to);
-		return assemble(contractId, interval, bars, specs);
+		if(from == null || to == null) {
+			List<Bar> bars = playbackService.getPreloadBars(contractId, interval);
+			return assemble(contractId, interval, null, bars, specs);
+		}
+		List<Bar> bars = playbackService.getRangeBars(contractId, interval, from - warmupMillis(interval), to);
+		return assemble(contractId, interval, from, bars, specs);
 	}
 
-	/** 统一装配：K线转 BarVO + 指标重算为 IndicatorVO（与复盘图表同一口径） */
-	private ChartVO assemble(String contractId, Interval interval, List<Bar> bars, List<IndicatorSpec> specs) {
-		List<BarVO> barVOs = bars.stream()
+	/** 统一装配：K线转 BarVO（裁剪到可见窗口）+ 指标重算为 IndicatorVO（暖机段只算不出，与复盘图表同一口径） */
+	private ChartVO assemble(String contractId, Interval interval, Long visibleFrom, List<Bar> bars, List<IndicatorSpec> specs) {
+		List<Bar> displayBars = bars.stream()
+				.filter(bar -> visibleFrom == null || bar.actionTimestamp() > visibleFrom)
+				.toList();
+		List<BarVO> barVOs = displayBars.stream()
 				.map(bar -> BarVO.builder()
 						.timestamp(bar.actionTimestamp())
 						.open(bar.openPrice())
@@ -91,7 +98,13 @@ public class ChartDataService {
 						.build())
 				.toList();
 		Contract contract = marketCenter.getContract(Identifier.of(contractId)).contract();
-		return new ChartVO(barVOs, indicatorCalculator.calculate(contract, interval, bars, specs));
+		Long indicatorCutoff = displayBars.isEmpty() ? null : displayBars.get(0).actionTimestamp();
+		return new ChartVO(barVOs, indicatorCalculator.calculate(contract, interval, bars, specs, indicatorCutoff));
+	}
+
+	/** 指标暖机窗口：至少4天（覆盖周末）或约 {@value IndicatorSeriesCalculator#WARMUP_BARS} 根K线，取较大者 */
+	private static long warmupMillis(Interval interval) {
+		return Math.max(TimeUnit.DAYS.toMillis(4), TimeUnit.MINUTES.toMillis(interval.getMinutes() * IndicatorSeriesCalculator.WARMUP_BARS));
 	}
 
 	/**
