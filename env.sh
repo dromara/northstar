@@ -24,6 +24,12 @@
 #
 # 网络受限环境可在执行前自行 export https_proxy=http://<proxy>:<port>
 #
+# 被 POSIX sh（如 dash）调用时自动改用 bash 重跑：
+# 本脚本使用 bash 专有语法（数组、pipefail、BASH_SOURCE），放在最前面防止 sh 提前报错
+if [ -z "${BASH_VERSION:-}" ]; then
+    exec bash "$0" "$@"
+fi
+
 set -eEuo pipefail
 
 # ---------- 日志与错误处理 ----------
