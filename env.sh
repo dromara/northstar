@@ -312,6 +312,6 @@ main() {
 }
 
 # 允许被 source 以复用函数（如测试），直接执行时才进入主流程
-if [[ "${BASH_SOURCE[0]}" == "${0}" ]]; then
+if [[ "${BASH_SOURCE[0]:-$0}" == "$0" ]]; then
     main "$@"
 fi
