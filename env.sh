@@ -11,6 +11,7 @@
 #      并幂等写入 NS_RL_PYTHON 指向该虚拟环境解释器，
 #      应用启动时自动使用（未设置时默认的 python 为系统解释器，缺少依赖会导致训练失败）
 #      注意：venv 属于运行环境而非源码仓库，生产环境（northstar-dist）下没有 northstar-rl 目录
+#      不需要强化学习训练时可用 SKIP_RL=1 跳过本步骤（已有 rl-venv 时仍会复用并保留 NS_RL_PYTHON）
 #
 # 支持通过环境变量覆盖默认行为：
 #   JDK_MAJOR=25            目标 JDK 主版本号
@@ -21,6 +22,7 @@
 #   CURL_OPTS="<opts>"      透传给 curl 的额外参数（如 "-k" 忽略证书校验）
 #   PYTHON=<path>           用于创建 venv 的系统 Python（默认自动探测 python3 / python）
 #   PIP_INDEX_URL=<url>     pip 镜像地址（官方源不可达时，如 https://pypi.tuna.tsinghua.edu.cn/simple）
+#   SKIP_RL=1               跳过 RL 强化学习 Python 环境的安装（纯交易/行情场景不需要训练时可加速部署）
 #
 # 网络受限环境可在执行前自行 export https_proxy=http://<proxy>:<port>
 #
@@ -43,6 +45,7 @@ ENV_DIR="${ENV_DIR:-$HOME/northstar-env}"
 DIST_DIR="${DIST_DIR:-$HOME/northstar-dist}"
 JDK_HOME="$ENV_DIR/jdk-$JDK_MAJOR"
 CURL_OPTS="${CURL_OPTS:-}"
+SKIP_RL="${SKIP_RL:-0}"
 RL_VENV_PYTHON=""
 # RL 训练依赖已内置，无需 requirements.txt；新增依赖需同步 northstar-rl/training/requirements.txt
 RL_DEPS=(torch gymnasium numpy pytest)
@@ -286,7 +289,17 @@ main() {
     fi
 
     link_commands
-    setup_python_rl_env
+    if [[ "$SKIP_RL" == "1" ]]; then
+        # 不安装/更新，但若已有 rl-venv 仍保留 NS_RL_PYTHON 指向，避免破坏既有训练环境
+        if [[ -x "$ENV_DIR/rl-venv/bin/python" ]]; then
+            RL_VENV_PYTHON="$ENV_DIR/rl-venv/bin/python"
+            log "SKIP_RL=1，复用已有 RL 虚拟环境：$RL_VENV_PYTHON"
+        else
+            log "SKIP_RL=1，跳过 RL 训练 Python 环境准备。"
+        fi
+    else
+        setup_python_rl_env
+    fi
     configure_env
     hash -r 2>/dev/null || true
 
