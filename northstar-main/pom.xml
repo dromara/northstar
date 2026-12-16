@@ -172,6 +172,7 @@
     			<artifactId>spring-boot-maven-plugin</artifactId>
     			<configuration>
     				<outputDirectory>../northstar-dist</outputDirectory>
+    				<layout>ZIP</layout>
     				<!-- lombok 仅编译期使用，不打入产物 -->
     				<excludes>
     					<exclude>
