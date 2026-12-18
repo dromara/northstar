@@ -156,16 +156,17 @@ public class ModuleCheckingTask implements InitializingBean {
 			Logger logger = (Logger) ModuleLoggingFactory.getLogger(moduleName, ModuleLoggingFactory.ROOT);
 			FileAppender<ILoggingEvent> fileAppender = (FileAppender<ILoggingEvent>) logger.getAppender(ModuleLoggingFactory.ROOT);
 			File logFile = new File(fileAppender.getFile());
-			FileReader fr = new FileReader(logFile);
-			ExceptionLogChecker checker = new ExceptionLogChecker(fr);
-			LocalTime endTime = LocalTime.now();
-			LocalTime startTime = endTime.minusHours(1);
-			List<String> errorLines = checker.getExceptionLog(startTime, endTime);
-			if(!errorLines.isEmpty()) {
-				StringBuilder sb = new StringBuilder();
-				errorLines.forEach(line -> sb.append(line + "\n"));
-				doSmartSend(String.format("[模组异常日志警报] %s %d-%d时，%d条异常记录", module.getModuleContext().getModuleDescription().getName(),
-						startTime.getHour(), endTime.getHour(), errorLines.size()), sb.toString());
+			try (FileReader fr = new FileReader(logFile)) {
+				ExceptionLogChecker checker = new ExceptionLogChecker(fr);
+				LocalTime endTime = LocalTime.now();
+				LocalTime startTime = endTime.minusHours(1);
+				List<String> errorLines = checker.getExceptionLog(startTime, endTime);
+				if(!errorLines.isEmpty()) {
+					StringBuilder sb = new StringBuilder();
+					errorLines.forEach(line -> sb.append(line + "\n"));
+					doSmartSend(String.format("[模组异常日志警报] %s %d-%d时，%d条异常记录", module.getModuleContext().getModuleDescription().getName(),
+							startTime.getHour(), endTime.getHour(), errorLines.size()), sb.toString());
+				}
 			}
 		}
 	}
