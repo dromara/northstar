@@ -18,6 +18,16 @@ northstar:
   data-service:
     #baseUrl: http://127.0.0.1:443
     baseUrl: https://marketplace.quantit.tech
+  mcp:
+    clients-json: ${NS_MCP_CLIENTS_JSON:[]}
+    allowed-ips: ${NS_MCP_ALLOWED_IPS:127.0.0.1,::1}
+    allowed-origins: ${NS_MCP_ALLOWED_ORIGINS:}
+    allow-live-trading: ${NS_MCP_ALLOW_LIVE_TRADING:false}
+    confirmation-ttl: ${NS_MCP_CONFIRMATION_TTL:60s}
+    max-requests-per-minute: ${NS_MCP_MAX_REQUESTS_PER_MINUTE:120}
+    max-request-body-bytes: ${NS_MCP_MAX_REQUEST_BODY_BYTES:262144}
+    max-bars-per-response: ${NS_MCP_MAX_BARS_PER_RESPONSE:1000}
+    max-market-query-range-days: ${NS_MCP_MAX_MARKET_QUERY_RANGE_DAYS:92}
   rl:
     # RL 模型根目录（相对工作目录；不存在时自动回退 northstar-rl/models 等候选路径）
     models-root: ${NS_RL_MODELS_ROOT:models}
@@ -38,6 +48,20 @@ logging:
     path: logs/
   
 spring:
+  ai:
+    mcp:
+      server:
+        enabled: ${NS_MCP_ENABLED:false}
+        protocol: STREAMABLE
+        type: SYNC
+        name: northstar
+        streamable-http:
+          mcp-endpoint: /mcp
+        capabilities:
+          tool: true
+          resource: false
+          prompt: false
+          completion: false
   jackson:
     # 对齐 Jackson 2 时代的关键默认行为，避免破坏性变化
     mapper:

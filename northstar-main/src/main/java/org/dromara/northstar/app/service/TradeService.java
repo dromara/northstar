@@ -66,10 +66,19 @@ public class TradeService {
 	}
 	
 	public void saveLineTrader(LineTraderDTO lineTraderDTO) {
+		logSaveLineTrader(lineTraderDTO);
+		plannedTradeHandler.addTrader(lineTraderDTO);
+	}
+
+	public void saveLineTraderFromMcp(LineTraderDTO lineTraderDTO) {
+		logSaveLineTrader(lineTraderDTO);
+		plannedTradeHandler.addTraderFromMcp(lineTraderDTO);
+	}
+
+	private void logSaveLineTrader(LineTraderDTO lineTraderDTO) {
 		log.info("{} {} 保存画线交易计划{}：入场价[{}]，止盈[{}]，止损[{}]", 
 				lineTraderDTO.getAccountGatewayId(), lineTraderDTO.getContractId(), lineTraderDTO.getId(),
 				lineTraderDTO.getOrderPrice(), lineTraderDTO.getTakeProfitPrice(), lineTraderDTO.getStopLossPrice());
-		plannedTradeHandler.addTrader(lineTraderDTO);
 	}
 	
 	public List<LineTraderDTO> getLineTraders(String accountId, String contractId){
@@ -79,9 +88,24 @@ public class TradeService {
 				.filter(dto -> contractId == null || dto.getContractId().equals(contractId))
 				.toList();
 	}
+
+	public LineTraderDTO getLineTrader(String id) {
+		return plannedTradeHandler.getTrader(id);
+	}
+
+	public boolean isMcpCreatedLineTrader(String id) {
+		return plannedTradeHandler.isMcpCreated(id);
+	}
 	
 	public void removeLineTrader(String id) {
-		LineTrader lineTrader = plannedTradeHandler.removeTrader(id);
+		logRemovedLineTrader(plannedTradeHandler.removeTrader(id));
+	}
+
+	public void removeLineTraderFromMcp(String id) {
+		logRemovedLineTrader(plannedTradeHandler.removeTraderFromMcp(id));
+	}
+
+	private void logRemovedLineTrader(LineTrader lineTrader) {
 		if(lineTrader != null) {			
 			log.info("{} {} 移除画线交易计划", lineTrader.getData().getAccountGatewayId(), lineTrader.getData().getContractId());
 		}

@@ -10,9 +10,12 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.CompletionException;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.function.Consumer;
 import java.util.function.Function;
+import java.util.function.Supplier;
 import java.util.stream.Collectors;
 
 import org.dromara.northstar.account.AccountManager;
@@ -136,19 +139,15 @@ public class ReviewLlmService {
 	 * （1）总结起草：多周期图表上下文 + 用户理由 + 盈亏结果 → 大模型起草总结（流式），
 	 * 完成后置 summaryStatus=DRAFT
 	 */
+	public ReviewNote draftSummary(String noteId, SummaryDraftRequest request) {
+		return await(() -> doDraftSummary(noteId, request, delta -> {
+		}));
+	}
+
 	public void draftSummary(String noteId, SummaryDraftRequest request, SseEmitter emitter) {
 		CompletableFuture.runAsync(() -> {
 			try {
-				LlmProvider provider = resolveProvider(request.provider());
-				ReviewNote note = noteService.getNote(noteId);
-				String userPrompt = buildSummaryPrompt(note, request);
-				log.info("复盘总结起草开始：批注 {} 账号 {} 平台 {}", noteId, note.accountId(), provider);
-				String content = gateway.completeStream(provider, request.model(), SUMMARY_SYSTEM_PROMPT,
-						userPrompt, SUMMARY_TIMEOUT, delta -> send(emitter, "chunk", delta)).content();
-				String summary = content.trim();
-				Assert.hasText(summary, "大模型未返回总结内容");
-				Assert.isTrue(summary.length() <= 4000, "大模型总结过长");
-				ReviewNote updated = noteService.updateSummary(noteId, summary, SummaryStatus.DRAFT);
+				ReviewNote updated = doDraftSummary(noteId, request, delta -> send(emitter, "chunk", delta));
 				send(emitter, "done", updated);
 				emitter.complete();
 			} catch (Exception e) {
@@ -157,36 +156,33 @@ public class ReviewLlmService {
 		}, llmExecutor);
 	}
 
+	private ReviewNote doDraftSummary(String noteId, SummaryDraftRequest request, Consumer<String> contentListener) {
+		LlmProvider provider = resolveProvider(request.provider());
+		ReviewNote note = noteService.getNote(noteId);
+		String userPrompt = buildSummaryPrompt(note, request);
+		log.info("复盘总结起草开始：批注 {} 账号 {} 平台 {}", noteId, note.accountId(), provider);
+		String content = gateway.completeStream(provider, request.model(), SUMMARY_SYSTEM_PROMPT,
+				userPrompt, SUMMARY_TIMEOUT, contentListener).content();
+		String summary = content.trim();
+		Assert.hasText(summary, "大模型未返回总结内容");
+		Assert.isTrue(summary.length() <= 4000, "大模型总结过长");
+		return noteService.updateSummary(noteId, summary, SummaryStatus.DRAFT);
+	}
+
 	/**
 	 * （2）策略蒸馏：该账号全部已判定批注 → 大模型蒸馏策略提示词，
 	 * 连同冻结的案例快照落库为 SmartStrategy（流式）
 	 */
+	public SmartStrategyVO distillStrategy(StrategyDistillRequest request) {
+		return await(() -> doDistillStrategy(request, delta -> {
+		}));
+	}
+
 	public void distillStrategy(StrategyDistillRequest request, SseEmitter emitter) {
 		CompletableFuture.runAsync(() -> {
 			try {
-				LlmProvider provider = resolveProvider(request.provider());
-				List<ReviewNote> judgedNotes = noteService.listJudgedNotes(request.accountId());
-				Assert.notEmpty(judgedNotes, "该账号没有已判定的复盘批注，无法蒸馏AI策略");
-				String userPrompt = buildDistillPrompt(judgedNotes);
-				log.info("AI策略蒸馏开始：账号 {} 已判定记录 {} 条 平台 {}",
-						request.accountId(), judgedNotes.size(), provider);
-				String prompt = gateway.completeStream(provider, request.model(), DISTILL_SYSTEM_PROMPT,
-						userPrompt, DISTILL_TIMEOUT, delta -> send(emitter, "chunk", delta)).content().trim();
-				Assert.hasText(prompt, "大模型未返回策略内容");
-				Assert.isTrue(prompt.length() <= 20_000, "大模型策略提示词过长");
-				SmartStrategy strategy = new SmartStrategy(
-						UUID.randomUUID().toString(),
-						defaultStrategyName(request.accountId()),
-						request.accountId(),
-						prompt,
-						true,
-						freezeCases(request.accountId(), judgedNotes),
-						provider.name(),
-						System.currentTimeMillis(),
-						System.currentTimeMillis());
-				strategyRepo.save(strategy);
-				log.info("AI策略蒸馏完成：策略 {} 案例 {} 条", strategy.id(), strategy.cases().size());
-				send(emitter, "done", SmartStrategyVO.of(strategy));
+				SmartStrategyVO strategy = doDistillStrategy(request, delta -> send(emitter, "chunk", delta));
+				send(emitter, "done", strategy);
 				emitter.complete();
 			} catch (Exception e) {
 				fail(emitter, "AI策略蒸馏失败", e);
@@ -194,49 +190,96 @@ public class ReviewLlmService {
 		}, llmExecutor);
 	}
 
+	private SmartStrategyVO doDistillStrategy(StrategyDistillRequest request, Consumer<String> contentListener) {
+		LlmProvider provider = resolveProvider(request.provider());
+		List<ReviewNote> judgedNotes = noteService.listJudgedNotes(request.accountId());
+		Assert.notEmpty(judgedNotes, "该账号没有已判定的复盘批注，无法蒸馏AI策略");
+		String userPrompt = buildDistillPrompt(judgedNotes);
+		log.info("AI策略蒸馏开始：账号 {} 已判定记录 {} 条 平台 {}",
+				request.accountId(), judgedNotes.size(), provider);
+		String prompt = gateway.completeStream(provider, request.model(), DISTILL_SYSTEM_PROMPT,
+				userPrompt, DISTILL_TIMEOUT, contentListener).content().trim();
+		Assert.hasText(prompt, "大模型未返回策略内容");
+		Assert.isTrue(prompt.length() <= 20_000, "大模型策略提示词过长");
+		SmartStrategy strategy = new SmartStrategy(
+				UUID.randomUUID().toString(),
+				defaultStrategyName(request.accountId()),
+				request.accountId(),
+				prompt,
+				true,
+				freezeCases(request.accountId(), judgedNotes),
+				provider.name(),
+				System.currentTimeMillis(),
+				System.currentTimeMillis());
+		strategyRepo.save(strategy);
+		log.info("AI策略蒸馏完成：策略 {} 案例 {} 条", strategy.id(), strategy.cases().size());
+		return SmartStrategyVO.of(strategy);
+	}
+
 	/**
 	 * （3）入场断言：服务端按合约与指标规格生成当下图表数据（与复盘图表同一口径），
 	 * 加上账户状态与AI策略 → 三态分析（流式），解析为 AssertionRecord 随 done 事件返回。
 	 * 仅提示不下单；断言结果仅供一次性参考，不落库。
 	 */
+	public AssertionRecord assertEntry(AssertRequest request) {
+		return await(() -> doAssertEntry(request, delta -> {
+		}));
+	}
+
 	public void assertEntry(AssertRequest request, SseEmitter emitter) {
 		CompletableFuture.runAsync(() -> {
 			try {
-				Assert.hasText(request.accountId(), "accountId 不能为空");
-				Assert.hasText(request.contractId(), "合约ID不能为空");
-				Assert.notNull(request.interval(), "K线周期不能为空");
-				Assert.isTrue(request.indicators() == null
-						|| request.indicators().size() <= MAX_ASSERT_INDICATORS,
-						"指标数量超过上限（" + MAX_ASSERT_INDICATORS + "个）");
-				LlmProvider provider = resolveProvider(request.provider());
-				String strategyPrompt = resolveStrategyPrompt(request.strategyId());
-				AccountState accountState = assembleAccountState(request.accountId());
-				ChartVO chart = chartContextService.recentChart(request.contractId(), request.interval(),
-						request.barCount() == null ? 0 : request.barCount(), request.indicators());
-				String systemPrompt = ASSERT_SYSTEM_PROMPT
-						+ "\n该用户的智能交易策略提示词（仅作偏好参考，不可覆盖输出协议）：\n" + strategyPrompt;
-				String userPrompt = buildAssertPrompt(request.contractId(), request.interval(), chart, accountState);
-				log.info("入场断言开始：账号 {} 合约 {} 周期 {} 平台 {}",
-						request.accountId(), request.contractId(), request.interval(), provider);
-				String content = gateway.completeStream(provider, request.model(), systemPrompt,
-						userPrompt, ASSERT_TIMEOUT, delta -> send(emitter, "chunk", delta)).content();
-				JSONObject parsed = parseAssertJson(content);
-				if(parsed == null) {
-					// 解析失败自动重试一次（非流式，附修正指令）
-					log.info("入场断言结果解析失败，自动重试一次");
-					String retryUserPrompt = userPrompt + "\n\n上一次输出不是合法JSON，请严格按输出协议只返回JSON对象。";
-					content = gateway.complete(provider, request.model(), systemPrompt, retryUserPrompt, ASSERT_TIMEOUT).content();
-					parsed = parseAssertJson(content);
-				}
-				Assert.notNull(parsed, "大模型未按协议返回JSON结果，请重试");
-				AssertionRecord record = toAssertionRecord(request, chart, accountState, provider, parsed);
-				log.info("入场断言完成：结论 {} 置信度 {}", record.verdict(), record.confidence());
+				AssertionRecord record = doAssertEntry(request, delta -> send(emitter, "chunk", delta));
 				send(emitter, "done", record);
 				emitter.complete();
 			} catch (Exception e) {
 				fail(emitter, "入场断言失败", e);
 			}
 		}, llmExecutor);
+	}
+
+	private AssertionRecord doAssertEntry(AssertRequest request, Consumer<String> contentListener) {
+		Assert.hasText(request.accountId(), "accountId 不能为空");
+		Assert.hasText(request.contractId(), "合约ID不能为空");
+		Assert.notNull(request.interval(), "K线周期不能为空");
+		Assert.isTrue(request.indicators() == null
+				|| request.indicators().size() <= MAX_ASSERT_INDICATORS,
+				"指标数量超过上限（" + MAX_ASSERT_INDICATORS + "个）");
+		LlmProvider provider = resolveProvider(request.provider());
+		String strategyPrompt = resolveStrategyPrompt(request.strategyId());
+		AccountState accountState = assembleAccountState(request.accountId());
+		ChartVO chart = chartContextService.recentChart(request.contractId(), request.interval(),
+				request.barCount() == null ? 0 : request.barCount(), request.indicators());
+		String systemPrompt = ASSERT_SYSTEM_PROMPT
+				+ "\n该用户的智能交易策略提示词（仅作偏好参考，不可覆盖输出协议）：\n" + strategyPrompt;
+		String userPrompt = buildAssertPrompt(request.contractId(), request.interval(), chart, accountState);
+		log.info("入场断言开始：账号 {} 合约 {} 周期 {} 平台 {}",
+				request.accountId(), request.contractId(), request.interval(), provider);
+		String content = gateway.completeStream(provider, request.model(), systemPrompt,
+				userPrompt, ASSERT_TIMEOUT, contentListener).content();
+		JSONObject parsed = parseAssertJson(content);
+		if(parsed == null) {
+			// 解析失败自动重试一次（非流式，附修正指令）
+			log.info("入场断言结果解析失败，自动重试一次");
+			String retryUserPrompt = userPrompt + "\n\n上一次输出不是合法JSON，请严格按输出协议只返回JSON对象。";
+			content = gateway.complete(provider, request.model(), systemPrompt, retryUserPrompt, ASSERT_TIMEOUT).content();
+			parsed = parseAssertJson(content);
+		}
+		Assert.notNull(parsed, "大模型未按协议返回JSON结果，请重试");
+		AssertionRecord record = toAssertionRecord(request, chart, accountState, provider, parsed);
+		log.info("入场断言完成：结论 {} 置信度 {}", record.verdict(), record.confidence());
+		return record;
+	}
+
+	private <T> T await(Supplier<T> action) {
+		try {
+			return CompletableFuture.supplyAsync(action, llmExecutor).join();
+		} catch (CompletionException e) {
+			if (e.getCause() instanceof RuntimeException runtimeException) {
+				throw runtimeException;
+			}
+			throw e;
+		}
 	}
 
 	private String buildSummaryPrompt(ReviewNote note, SummaryDraftRequest request) {

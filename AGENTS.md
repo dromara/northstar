@@ -11,7 +11,8 @@
 - 网关、账户、持仓、订单、绩效、日志和通知管理；
 - Vue 监控台、多图表分析、画线交易与智能手工交易复盘；
 - Java/DJL 推理与 Python/PyTorch 训练分离的强化学习链路；
-- 基于 Spring AI 的 OpenAI 兼容大模型接入与工具调用能力。
+- 基于 Spring AI 的 OpenAI 兼容大模型接入与工具调用能力；
+- 通过同步 Streamable HTTP 向 Agent 开放核心 Service 的 MCP 服务层。
 
 关键事实：
 
@@ -33,7 +34,7 @@ northstar/
 ├── northstar-strategy-example/     # 普通策略与 RL 策略示例
 ├── northstar-rl/                   # DJL 推理、模型版本仓库、经验格式、Python 训练器
 ├── northstar-copilot/              # Spring AI 大模型工厂与工具动态加载
-├── northstar-main/                 # Spring Boot 主应用、REST、持久化、事件处理、模组运行时
+├── northstar-main/                 # Spring Boot 主应用、REST、MCP、持久化、事件处理、模组运行时
 ├── northstar-monitor-next/         # Vue 3 监控台，独立 Git 仓库/子模块
 ├── northstar-doc/                  # VitePress 用户文档站点
 ├── docs/                           # 独立设计稿，例如智能手工交易设计；不等同于已实现功能
@@ -42,7 +43,7 @@ northstar/
 
 根 `pom.xml` 聚合七个 Maven 模块：`northstar-api`、两个网关模块、`northstar-strategy-example`、`northstar-rl`、`northstar-copilot`、`northstar-main`。前端和文档站点不参与 Maven 聚合。
 
-`northstar-main` 依赖 API、RL、SIM、PLAYBACK、策略示例和 Copilot 模块；RL 训练的 AI 报告与指标问答复用 Copilot 的多平台大模型接入。
+`northstar-main` 依赖 API、RL、SIM、PLAYBACK、策略示例和 Copilot 模块，并通过 `spring-ai-starter-mcp-server-webmvc` 内嵌 MCP Server；RL 训练的 AI 报告与指标问答复用 Copilot 的多平台大模型接入。
 
 ### 后端根包
 
@@ -67,7 +68,7 @@ northstar/
 - OkHttp、Retrofit、Guava、Apache Commons、Hutool Crypto、Spring Retry。
 - `smart` Maven Profile 为 `northstar-main` 增加 TensorFlow Java 0.5.0，并改变产物名。
 - `northstar-rl` 使用 DJL 0.38.0、PyTorch Engine 和 CPU 原生库；原生库不打入运行时产物，由 DJL 首次推理时按平台自动下载到 `~/.djl.ai`（离线环境见 `northstar-rl/README.md`「PyTorch 原生库」一节）；仅 test scope 保留 win-x86_64 打包版供本模块单测使用。
-- `northstar-copilot` 使用 Spring AI 2.0.0，统一通过 OpenAI ChatModel 接入 Kimi、DeepSeek、MiniMax、GLM 和 OpenAI。
+- 后端共享 Spring AI 2.0.4 BOM；`northstar-copilot` 统一通过 OpenAI ChatModel 接入 Kimi、DeepSeek、MiniMax、GLM 和 OpenAI，`northstar-main` 使用同版本 MCP WebMVC Server。
 
 ### 前端与文档
 
@@ -84,8 +85,8 @@ northstar/
 | `pom.xml` | 后端版本、聚合模块、依赖管理、Surefire/Failsafe/JaCoCo 配置 |
 | `CHANGELOG.md` | 变更日志，由维护者手动更新，代理不要主动修改；仅在用户明确要求更新时，按第 7 节「变更日志」规则协助编写 |
 | `northstar-main/pom.xml` | 可执行 jar、前端资源复制、`smart` Profile、产物输出目录 |
-| `northstar-main/src/main/resources/application.yml` | Profile、端口、SSL、H2、虚拟线程、数据服务和 RL 配置 |
-| `northstar-main/src/main/resources/logback-spring.xml` | 主日志及分主题 DEBUG 日志 |
+| `northstar-main/src/main/resources/application.yml` | Profile、端口、SSL、H2、虚拟线程、数据服务、RL 和 MCP 配置 |
+| `northstar-main/src/main/resources/logback-spring.xml` | 主日志、分主题 DEBUG 日志和 MCP 审计日志 |
 | `northstar-monitor-next/package.json` | 前端依赖、测试、构建、lint 和 protobuf 脚本 |
 | `northstar-monitor-next/vite.config.ts` | 开发服务器、`/northstar` 代理与构建输出 |
 | `northstar-monitor-next/pnpm-workspace.yaml` | pnpm 10+ 的构建许可、提升安装和依赖规则 |
@@ -205,6 +206,7 @@ pnpm preview
 `northstar-main` 的主要包：
 
 - `app.restful`： `/northstar/**` REST 控制器，包括网关、模组、交易、行情、回放、策略探索、用户、SSE、多图表、日志、元数据、通知、合约配置、RL 和智能手工交易复盘（`ReviewController`，`/northstar/review/**`）。
+- `app.mcp`：通过 `/mcp` 的同步 Streamable HTTP 向 Agent 开放核心 Service；按 `config`、`security`、`tool`、`model`、`support` 分层，复用 Service 并集中处理 Bearer 认证、scope、限流、脱敏、确认和审计。
 - `app.service`：与上述领域对应的应用服务；RL 服务独立放在 `app.rl`。
 - `app.auth`、`app.security`：Session/CSRF 校验、登录锁定与恶意请求过滤。
 - `app.rl`：训练任务生命周期、CSV 数据加载、按轮 Runner、单合约交易环境、模组沙箱、执行器装配与 AI 分析。
@@ -272,6 +274,12 @@ RLTrainingService / RLTrainingRunner
 
 API Key 通过 `KIMI_API_KEY`、`DEEPSEEK_API_KEY`、`MINIMAX_API_KEY`、`GLM_API_KEY`、`OPENAI_API_KEY` 配置，模型可用对应 `*_MODEL` 覆盖。真实密钥不得写入源码。
 
+### MCP
+
+`app.mcp` 将元数据、网关、行情、账户、模组、回放、手工交易、交易复盘、AI 策略和大模型分析 Service 显式注册为 50 个 MCP 工具。网关创建、配置更新和删除只能通过人工维护；交易计划的 MCP 修改/删除仅适用于 MCP 创建的计划；`northstar_market_chart` 复用前端 `ChartDataService` 返回 K 线与服务端重算指标序列；复盘总结、策略蒸馏与入场分析复用 `ReviewLlmService` 的同步方法及专用 LLM 线程池，原 REST SSE 接口保留，大模型不直接下单。图表类工具通过 `McpIndicatorSemantics` 统一发布 `group`、`specType`、组内指标线、时间戳及未收盘值的语义说明。`spring.ai.mcp.server.enabled` 与 `NS_MCP_ENABLED` 默认关闭；开启后必须配置 `NS_MCP_CLIENTS_JSON`，并通过 `NS_MCP_ALLOWED_IPS` 和 `NS_MCP_ALLOWED_ORIGINS` 限制来源。完整工具目录与接入示例见 `docs/MCP层设计.md`。
+
+权限分为 `read`、`write`、`trade:sim`、`trade:live`。SIM 与非 SIM 由实际网关渠道判定，PROD 模组单独识别；实盘还要求 `NS_MCP_ALLOW_LIVE_TRADING=true` 和一次性确认 token。下单必须提供 `originOrderId`，用于客户端级防重。新增工具必须使用专用输入模型、脱敏输出和统一 `McpToolExecutor`，不得绕过权限、确认和审计。
+
 ## 6. 运行时配置
 
 主配置：`northstar-main/src/main/resources/application.yml`。默认 Profile 由环境变量 `env` 决定：`spring.profiles.active=${env:prod}`，也可用 JVM 参数覆盖。
@@ -305,6 +313,23 @@ API Key 通过 `KIMI_API_KEY`、`DEEPSEEK_API_KEY`、`MINIMAX_API_KEY`、`GLM_AP
 | `northstar.rl.data-root` | `NS_RL_DATA_ROOT` | `data/rl-training` |
 
 `stub` 不产生真实模型，生产环境不得使用。
+
+### MCP 配置
+
+| 配置 | 环境变量 | 默认值/行为 |
+|---|---|---|
+| `spring.ai.mcp.server.enabled` | `NS_MCP_ENABLED` | `false` |
+| `northstar.mcp.clients-json` | `NS_MCP_CLIENTS_JSON` | `[]`；启用时至少一个带 32 字节以上随机 token 的客户端 |
+| `northstar.mcp.allowed-ips` | `NS_MCP_ALLOWED_IPS` | `127.0.0.1,::1` |
+| `northstar.mcp.allowed-origins` | `NS_MCP_ALLOWED_ORIGINS` | 空；请求存在 Origin 时必须精确匹配 |
+| `northstar.mcp.allow-live-trading` | `NS_MCP_ALLOW_LIVE_TRADING` | `false` |
+| `northstar.mcp.confirmation-ttl` | `NS_MCP_CONFIRMATION_TTL` | `60s` |
+| `northstar.mcp.max-requests-per-minute` | `NS_MCP_MAX_REQUESTS_PER_MINUTE` | `120` |
+| `northstar.mcp.max-request-body-bytes` | `NS_MCP_MAX_REQUEST_BODY_BYTES` | `262144` |
+| `northstar.mcp.max-bars-per-response` | `NS_MCP_MAX_BARS_PER_RESPONSE` | `1000` |
+| `northstar.mcp.max-market-query-range-days` | `NS_MCP_MAX_MARKET_QUERY_RANGE_DAYS` | `92` |
+
+MCP 审计日志位于 `logs/MCP/Audit_yyyy-MM-dd.<序号>.log`，采用单行 JSON 格式，保留 30 天，单文件上限 100MB、总量上限 2GB，认证失败日志按来源限频。静态 Bearer 配置只通过环境变量注入，不能写入源码或日志。
 
 ## 7. 开发约定
 
@@ -361,12 +386,13 @@ API Key 通过 `KIMI_API_KEY`、`DEEPSEEK_API_KEY`、`MINIMAX_API_KEY`、`GLM_AP
 
 ### REST 集成测试
 
-`northstar-main/src/test/java/org/dromara/northstar/app/restful/it/` 当前有六条流程：认证、网关生命周期、模组生命周期、交易、回放和 RL 训练。
+`northstar-main/src/test/java/org/dromara/northstar/app/restful/it/` 当前有七条流程：认证、网关生命周期、模组生命周期、交易、回放、RL 训练和 MCP 核心操作。
 
 - 统一继承 `RestE2ESupport`，使用 `e2e` Profile、真实 Spring Context 和 MockMvc，不启动真实 SSL 连接。
 - 会注册认证拦截器并启用 `ResetController`，通过真实登录获取 Session + CSRF Token，再调用 Controller。
 - 测试事件引擎是异步的，沿用支撑类的条件轮询，不要随意加固定长时间 `sleep`。
 - RL 全链路测试使用数据源与训练执行器替身，不要求真实 PyTorch 训练。
+- `McpFlowIT` 启用独立测试客户端，以 Bearer 和真实 JSON-RPC 完成 initialize、tools/list、tools/call，并在 SIM 中验证开平仓和防重；不连接真实交易账户。
 
 ```bash
 mvn failsafe:integration-test
@@ -432,6 +458,8 @@ mvn -pl northstar-copilot -am test -DskipTests=false
 - `/h2-console` 不在 `/northstar/**` 范围内，**不受此 CSRF 拦截器保护**。
 
 `ResetController` 仅在 `dev`、`e2e` Profile 注册，`DELETE /northstar/reset` 无认证即可清空模组、网关、指标、合约配置和 RL 任务，绝不能在不受控环境开放。
+
+`/mcp` 使用独立的预注册 Bearer 客户端认证，每个请求校验 token、来源 IP 和可选 Origin，并限制请求体大小和频率。浏览器 Session/CSRF 不能替代 MCP 凭据。工具执行前还会检查 scope、demo 写保护、实际交易渠道、实盘总开关和一次性确认 token；网关 settings 与认证 token 均不得进入工具输出或审计日志。
 
 ### 失败锁定与请求过滤
 

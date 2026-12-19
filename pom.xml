@@ -22,6 +22,7 @@
     <maven.compiler.target>${java.version}</maven.compiler.target>
     <revision>${northstar-version}</revision>
     <lombok-version>1.18.46</lombok-version>
+    <spring-ai-version>2.0.4</spring-ai-version>
     <commons-lang3-version>3.17.0</commons-lang3-version>
     <commons-io-version>2.15.1</commons-io-version>
     <commons-math-version>3.6.1</commons-math-version>
@@ -50,6 +51,13 @@
   </modules>
   <dependencyManagement>
     <dependencies>
+      <dependency>
+        <groupId>org.springframework.ai</groupId>
+        <artifactId>spring-ai-bom</artifactId>
+        <version>${spring-ai-version}</version>
+        <type>pom</type>
+        <scope>import</scope>
+      </dependency>
       <dependency>
         <groupId>org.dromara.northstar.pro</groupId>
         <artifactId>northstar-api</artifactId>

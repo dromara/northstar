@@ -1,8 +1,10 @@
 package org.dromara.northstar.review.llm;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import java.util.List;
+import java.util.function.Supplier;
 
 import org.dromara.northstar.common.constant.Interval;
 import org.dromara.northstar.common.model.review.ReviewNote;
@@ -62,6 +64,21 @@ class ReviewLlmServiceTest {
 		assertThat(ReviewLlmService.parseAssertJson("不是JSON")).isNull();
 		assertThat(ReviewLlmService.parseAssertJson("{\"confidence\":50}")).isNull();
 		assertThat(ReviewLlmService.parseAssertJson("{\"verdict\":\"UNKNOWN\"}")).isNull();
+	}
+
+	@Test
+	void awaitShouldReturnResultAndPreserveBusinessException() {
+		ReviewLlmService service = new ReviewLlmService();
+		try {
+			Object result = ReflectionTestUtils.invokeMethod(service, "await", (Supplier<Object>) () -> "ok");
+			assertThat(result).isEqualTo("ok");
+			IllegalArgumentException error = new IllegalArgumentException("invalid");
+			assertThatThrownBy(() -> ReflectionTestUtils.invokeMethod(service, "await", (Supplier<Object>) () -> {
+				throw error;
+			})).isSameAs(error);
+		} finally {
+			service.shutdown();
+		}
 	}
 
 	@Test

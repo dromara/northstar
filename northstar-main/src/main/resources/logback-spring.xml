@@ -73,6 +73,18 @@
 			<charset>UTF-8</charset>
 		</encoder>
 	</appender>
+	<appender name="MCP_AUDIT_FILE" class="ch.qos.logback.core.rolling.RollingFileAppender">
+		<rollingPolicy class="ch.qos.logback.core.rolling.SizeAndTimeBasedRollingPolicy">
+			<FileNamePattern>${LOG_PATH}MCP/Audit_%d{yyyy-MM-dd}.%i.log</FileNamePattern>
+			<MaxHistory>30</MaxHistory>
+			<MaxFileSize>100MB</MaxFileSize>
+			<TotalSizeCap>2GB</TotalSizeCap>
+		</rollingPolicy>
+		<encoder class="ch.qos.logback.classic.encoder.PatternLayoutEncoder">
+			<pattern>%d{yyyy-MM-dd HH:mm:ss.SSS} %-5level %msg%n</pattern>
+			<charset>UTF-8</charset>
+		</encoder>
+	</appender>
 	<logger name="org.dromara.northstar" additivity="true">
 		<appender-ref ref="FILE"/>
 	</logger>
@@ -84,5 +96,8 @@
 	</logger>
 	<logger name="org.dromara.northstar.event.KlineDispatcher" additivity="false">
 		<appender-ref ref="KlineData"/>
+	</logger>
+	<logger name="MCP_AUDIT" level="INFO" additivity="false">
+		<appender-ref ref="MCP_AUDIT_FILE"/>
 	</logger>
 </configuration>  

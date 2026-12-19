@@ -1,6 +1,7 @@
 package org.dromara.northstar.event;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatCode;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
@@ -422,6 +423,59 @@ class PlannedTradeHandlerTest {
 
 		verify(emitterHolder, times(2)).send(any());	// LINE_TRADERS 列表广播 + COMS_WARN 警告广播
 		assertThat(handler.has(dto.getId())).isTrue();
+	}
+
+	@Test
+	void shouldRejectMcpUpdatingHumanCreatedPlan() {
+		LineTraderDTO original = plan("long", 5000D, 4900D, 5100D);
+		handler.addTrader(original);
+		LineTraderDTO updated = updateOf(original, 5000D, 4800D, 5150D);
+
+		assertThatThrownBy(() -> handler.addTraderFromMcp(updated))
+				.isInstanceOf(IllegalStateException.class)
+				.hasMessageContaining("MCP 创建");
+		assertThat(handler.getTrader(original.getId())).isSameAs(original);
+	}
+
+	@Test
+	void shouldAllowMcpUpdatingItsOwnPlan() {
+		LineTraderDTO original = plan("long", 5000D, 4900D, 5100D);
+		handler.addTraderFromMcp(original);
+		original.setState(State.RUNNING);
+		LineTraderDTO updated = updateOf(original, 5000D, 4800D, 5150D);
+
+		handler.addTraderFromMcp(updated);
+
+		assertThat(updated.getStopLossPrice()).isEqualTo(4800D);
+		assertThat(updated.getTakeProfitPrice()).isEqualTo(5150D);
+		assertThat(handler.isMcpCreated(original.getId())).isTrue();
+	}
+
+	@Test
+	void shouldKeepMcpOwnershipWhenHumanUpdatesPlan() {
+		LineTraderDTO original = plan("long", 5000D, 4900D, 5100D);
+		handler.addTraderFromMcp(original);
+		original.setState(State.RUNNING);
+		handler.addTrader(updateOf(original, 5000D, 4850D, 5150D));
+
+		assertThatCode(() -> handler.addTraderFromMcp(updateOf(original, 5000D, 4800D, 5200D)))
+				.doesNotThrowAnyException();
+		assertThat(handler.isMcpCreated(original.getId())).isTrue();
+	}
+
+	@Test
+	void shouldEnforceOwnershipWhenRemovingPlans() {
+		LineTraderDTO humanPlan = plan("long", 5000D, 4900D, 5100D);
+		handler.addTrader(humanPlan);
+		LineTraderDTO mcpPlan = plan("short", 5000D, 5100D, 4900D);
+		handler.addTraderFromMcp(mcpPlan);
+
+		assertThatThrownBy(() -> handler.removeTraderFromMcp(humanPlan.getId()))
+				.isInstanceOf(IllegalStateException.class);
+		assertThat(handler.has(humanPlan.getId())).isTrue();
+		assertThat(handler.removeTraderFromMcp(mcpPlan.getId())).isNotNull();
+		assertThat(handler.has(mcpPlan.getId())).isFalse();
+		assertThat(handler.isMcpCreated(mcpPlan.getId())).isFalse();
 	}
 
 	/* ==================== 测试工具 ==================== */

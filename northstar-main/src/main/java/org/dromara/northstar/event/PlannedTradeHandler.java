@@ -2,6 +2,7 @@ package org.dromara.northstar.event;
 
 import java.util.EnumSet;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.Iterator;
 import java.util.List;
 import java.util.Map;
@@ -42,6 +43,7 @@ public class PlannedTradeHandler extends AbstractEventHandler implements Generic
 	private ExecutorService exec;
 	
 	private Map<String, LineTrader> traderMap = new HashMap<>();
+	private Set<String> mcpTraderIds = new HashSet<>();
 	
 	private static final Set<NorthstarEventType> TARGET_TYPE = EnumSet.of(
 			NorthstarEventType.TICK, 
@@ -64,6 +66,15 @@ public class PlannedTradeHandler extends AbstractEventHandler implements Generic
 	}
 	
 	public synchronized void addTrader(LineTraderDTO lineTraderDTO) {
+		addTrader(lineTraderDTO, false);
+	}
+
+	public synchronized void addTraderFromMcp(LineTraderDTO lineTraderDTO) {
+		addTrader(lineTraderDTO, true);
+	}
+
+	private synchronized void addTrader(LineTraderDTO lineTraderDTO, boolean fromMcp) {
+		assertMcpModificationAllowed(lineTraderDTO.getId(), fromMcp);
 		validateRunningTraderUpdate(lineTraderDTO);
 		Double op = lineTraderDTO.getOrderPrice();
 		Double sp = lineTraderDTO.getStopLossPrice();
@@ -87,6 +98,9 @@ public class PlannedTradeHandler extends AbstractEventHandler implements Generic
 					.stateChangeCallback(stateChangeCallback)
 					.build();
 			traderMap.put(lineTraderDTO.getId(), trader);
+			if(fromMcp) {
+				mcpTraderIds.add(lineTraderDTO.getId());
+			}
 		}
 		emitterHolder.send(SseEmitter.event().name("LINE_TRADERS").data(traderMap.values().stream().map(LineTrader::getData).toList()));
 		
@@ -96,6 +110,12 @@ public class PlannedTradeHandler extends AbstractEventHandler implements Generic
 		}
 	}
 	
+	private void assertMcpModificationAllowed(String id, boolean fromMcp) {
+		if(fromMcp && traderMap.containsKey(id) && !mcpTraderIds.contains(id)) {
+			throw new IllegalStateException("MCP 仅允许修改由 MCP 创建的交易计划");
+		}
+	}
+
 	// 运行中的交易计划仅允许调整止盈止损价：原委托价在严格小于一个最小变动价位的误差内保持不变，
 	// 方向、合约、账户、手数等关键字段一并冻结，防止同ID重保存篡改
 	private void validateRunningTraderUpdate(LineTraderDTO lineTraderDTO) {
@@ -128,13 +148,28 @@ public class PlannedTradeHandler extends AbstractEventHandler implements Generic
 	public synchronized List<LineTraderDTO> getTraders(){
 		return traderMap.values().stream().map(LineTrader::getData).toList();
 	}
+
+	public synchronized LineTraderDTO getTrader(String id) {
+		LineTrader trader = traderMap.get(id);
+		return trader == null ? null : trader.getData();
+	}
+
+	public synchronized boolean isMcpCreated(String id) {
+		return mcpTraderIds.contains(id);
+	}
 	
-	public boolean has(String id) {
+	public synchronized boolean has(String id) {
 		return traderMap.containsKey(id);
+	}
+
+	public synchronized LineTrader removeTraderFromMcp(String id) {
+		assertMcpModificationAllowed(id, true);
+		return removeTrader(id);
 	}
 	
 	public synchronized LineTrader removeTrader(String id) {
 		LineTrader removal = traderMap.remove(id);
+		mcpTraderIds.remove(id);
 		emitterHolder.send(SseEmitter.event().name("LINE_TRADERS").data(traderMap.values().stream().map(LineTrader::getData).toList()));
 		return removal;
 	}
@@ -166,6 +201,7 @@ public class PlannedTradeHandler extends AbstractEventHandler implements Generic
 			LineTrader trader = itTrader.next();
 			if(trader.getData().getState() == State.COMPLETED) {
 				itTrader.remove();
+				mcpTraderIds.remove(trader.getData().getId());
 			}
 		}
 	}
