@@ -1,1 +1,0 @@
-import{H as o}from"./index-CowC4u_9.js";const n={class:"dark:!text-white"},m=Vue.defineComponent({name:"Reset",__name:"index",setup(u){const t=VueRouter.useRouter();let e;return Vue.onMounted(()=>{e=setTimeout(()=>{t.push("/welcome")},3e3),o()}),Vue.onUnmounted(()=>{clearTimeout(e)}),(r,s)=>(Vue.openBlock(),Vue.createElementBlock("h1",n,"正在重置系统..."))}});export{m as default};
