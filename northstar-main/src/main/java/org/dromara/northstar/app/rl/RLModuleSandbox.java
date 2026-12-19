@@ -96,10 +96,10 @@ public class RLModuleSandbox {
 		positionTbl.put(contract, PositionDirectionEnum.PD_Short,
 				new AccountPosition(moduleName, contract, PositionDirectionEnum.PD_Short, accountRepo));
 
+		RLModuleMarketCenter mktCenter = new RLModuleMarketCenter(List.of(contract), dataSource);
 		RLModuleAccount account = new RLModuleAccount(moduleName, initBalance, 0, 0,
-				positionTbl, Map.of(contract, new RLDummyAccount()));
-		PlaybackModuleContext ctx = new PlaybackModuleContext(strategy, md, account,
-				new RLModuleMarketCenter(List.of(contract), dataSource), null);
+				positionTbl, Map.of(contract, new RLDummyAccount()), mktCenter);
+		PlaybackModuleContext ctx = new PlaybackModuleContext(strategy, md, account, mktCenter, null);
 		strategy.setContext(ctx);
 		strategy.setStoreObject(new JSONObject());
 		return new RLModuleSandbox(strategy, ctx, account, accountRepo, contract);

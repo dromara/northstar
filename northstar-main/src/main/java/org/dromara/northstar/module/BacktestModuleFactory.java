@@ -110,7 +110,7 @@ public class BacktestModuleFactory {
 			positionTbl.put(contract, PositionDirectionEnum.PD_Short, new AccountPosition(moduleName, contract, PositionDirectionEnum.PD_Short, accountRepo));
 			
 			ModuleAccount moduleAccount = new ModuleAccount(md.getName(), md.getInitBalance(), 0, 0, 
-					positionTbl, Map.of(contract, new DummyAccount()));
+					positionTbl, Map.of(contract, new DummyAccount()), mktCenter);
 			TradeStrategy strategy;
 			try {
 				strategy = resolveComponent(strategyComponent);

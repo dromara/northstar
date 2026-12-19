@@ -18,6 +18,7 @@ import org.dromara.northstar.common.model.core.SubmitOrderReq;
 import org.dromara.northstar.common.model.core.Trade;
 import org.dromara.northstar.common.utils.FieldUtils;
 import org.dromara.northstar.common.utils.OrderUtils;
+import org.dromara.northstar.gateway.IMarketCenter;
 import org.dromara.northstar.gateway.TradeGateway;
 import org.dromara.northstar.strategy.IAccount;
 import org.springframework.util.StringUtils;
@@ -41,6 +42,7 @@ import xyz.redtorch.pb.CoreEnum.PositionDirectionEnum;
 public class TradeAccount implements IAccount {
 	
 	private TradeGateway gateway;
+	private final OrderCostEstimator costEstimator;
 
 	/* 持仓信息 */
 	private Table<PositionDirectionEnum, Contract, Position> posTable = HashBasedTable.create();
@@ -61,8 +63,9 @@ public class TradeAccount implements IAccount {
 	protected Map<String, SubmitOrderReq> pendingOrderReqMap = new HashMap<>();
 	protected Map<SubmitOrderReq, Double> pendingSubmitReqMap = new HashMap<>();
 	
-	public TradeAccount(TradeGateway gateway) {
+	public TradeAccount(TradeGateway gateway, IMarketCenter mktCenter) {
 		this.gateway = gateway;
+		this.costEstimator = new OrderCostEstimator(mktCenter);
 	}
 
 	@Override
@@ -113,10 +116,10 @@ public class TradeAccount implements IAccount {
 	}
 
 	private void checkIfHasSufficientAmount(SubmitOrderReq submitOrder) {
-		double margin = submitOrder.contract().contractDefinition().marginRatio();
-		double cost = submitOrder.price() * submitOrder.volume() * submitOrder.contract().multiplier() * margin;
-		if(availableBalance() < cost) {
-			log.warn("[{}] 资金不足。可用资金为：{}，开仓成本为：{}", getId(), availableBalance(), cost);
+		double cost = costEstimator.estimateOpenCost(submitOrder);
+		double available = availableBalance();
+		if(!Double.isFinite(available) || available < cost) {
+			log.warn("[{}] 资金不足。可用资金为：{}，开仓成本为：{}", getId(), available, cost);
 			throw new IllegalOrderRequestException();
 		}
 		
@@ -145,7 +148,7 @@ public class TradeAccount implements IAccount {
 	public synchronized double availableBalance() {
 		if(Objects.isNull(accountState))
 			return 0;
-		return accountBalance() - totalLocalFrozen();
+		return accountState.available() - totalLocalFrozen();
 	}
 	
 	private double totalLocalFrozen() {

@@ -112,7 +112,7 @@ public class GatewayService implements CommandLineRunner {
 		gateway = factory.newInstance(gatewayDescription);
 		gatewayMgr.add(Identifier.of(gateway.getDescription().getGatewayId()), gateway);
 		if (gatewayDescription.getGatewayUsage() == GatewayUsage.TRADE) {
-			TradeAccount account = new TradeAccount((TradeGateway)gateway);
+			TradeAccount account = new TradeAccount((TradeGateway)gateway, mktCenter);
 			accountMgr.add(Identifier.of(account.getId()), account);
 		}
 		if (gatewayDescription.getGatewayUsage() == GatewayUsage.MARKET_DATA

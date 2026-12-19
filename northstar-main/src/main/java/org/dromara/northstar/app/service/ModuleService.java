@@ -249,7 +249,7 @@ public class ModuleService implements CommandLineRunner {
 		double accRealizedProfit = dealRecords.stream().mapToDouble(DealRecord::getDealProfit).sum();
 		double accCommission = dealRecords.stream().mapToDouble(DealRecord::getTransactionFee).sum();
 		
-		return new ModuleAccount(md.getName(), md.getInitBalance(), accRealizedProfit, accCommission, positionTbl, contractAccountMap);
+		return new ModuleAccount(md.getName(), md.getInitBalance(), accRealizedProfit, accCommission, positionTbl, contractAccountMap, mktCenter);
 	}
 	
 	private TradeModule loadModule(ModuleDescription md, ModuleRuntimeDescription mrd) throws Exception {

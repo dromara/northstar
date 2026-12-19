@@ -4,6 +4,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 
+import org.dromara.northstar.account.OrderCostEstimator;
 import org.dromara.northstar.common.ModuleLoggerAware;
 import org.dromara.northstar.common.exception.IllegalOrderRequestException;
 import org.dromara.northstar.common.exception.TradeException;
@@ -15,6 +16,7 @@ import org.dromara.northstar.common.model.core.SubmitOrderReq;
 import org.dromara.northstar.common.model.core.Tick;
 import org.dromara.northstar.common.model.core.Trade;
 import org.dromara.northstar.common.utils.FieldUtils;
+import org.dromara.northstar.gateway.IMarketCenter;
 import org.dromara.northstar.gateway.TradeGateway;
 import org.dromara.northstar.gateway.sim.trade.AccountPosition;
 import org.dromara.northstar.strategy.IAccount;
@@ -48,15 +50,18 @@ public class ModuleAccount implements IAccount, ModuleLoggerAware {
 	@Getter
 	private final Map<Contract, IAccount> contractAccountMap;
 	private final Table<Contract, PositionDirectionEnum, AccountPosition> positionTbl;
+	private final OrderCostEstimator costEstimator;
 
 	public ModuleAccount(String moduleName, double initBalance, double initRealizedProfit, double initCommission,
-			Table<Contract, PositionDirectionEnum, AccountPosition> positionTbl, Map<Contract, IAccount> contractAccountMap) {
+			Table<Contract, PositionDirectionEnum, AccountPosition> positionTbl, Map<Contract, IAccount> contractAccountMap,
+			IMarketCenter mktCenter) {
 		this.moduleName = moduleName;
 		this.initBalance = initBalance;
 		this.initCommission = initCommission;
 		this.initRealizedProfit = initRealizedProfit;
 		this.contractAccountMap = contractAccountMap;
 		this.positionTbl = positionTbl;
+		this.costEstimator = new OrderCostEstimator(mktCenter);
 	}
 	
 	@Override
@@ -76,10 +81,10 @@ public class ModuleAccount implements IAccount, ModuleLoggerAware {
 
 	
 	private void checkIfHasSufficientAmount(SubmitOrderReq submitOrder) {
-		double margin = submitOrder.contract().contractDefinition().marginRatio();
-		double cost = submitOrder.price() * submitOrder.volume() * submitOrder.contract().multiplier() * margin;
-		if(availableBalance() < cost) {
-			logger.warn("[{}] 资金不足。可用资金为：{}，开仓成本为：{}", getId(), availableBalance(), cost);
+		double cost = costEstimator.estimateOpenCost(submitOrder);
+		double available = availableBalance();
+		if(!Double.isFinite(available) || available < cost) {
+			logger.warn("[{}] 资金不足。可用资金为：{}，开仓成本为：{}", getId(), available, cost);
 			throw new IllegalOrderRequestException();
 		}
 	}

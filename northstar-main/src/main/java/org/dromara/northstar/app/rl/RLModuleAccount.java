@@ -6,6 +6,7 @@ import java.util.Map;
 
 import org.dromara.northstar.common.model.core.Contract;
 import org.dromara.northstar.common.model.core.Trade;
+import org.dromara.northstar.gateway.IMarketCenter;
 import org.dromara.northstar.module.ModuleAccount;
 import org.dromara.northstar.strategy.IAccount;
 
@@ -23,8 +24,8 @@ public class RLModuleAccount extends ModuleAccount {
 
 	public RLModuleAccount(String moduleName, double initBalance, double initRealizedProfit, double initCommission,
 			Table<Contract, PositionDirectionEnum, org.dromara.northstar.gateway.sim.trade.AccountPosition> positionTbl,
-			Map<Contract, IAccount> contractAccountMap) {
-		super(moduleName, initBalance, initRealizedProfit, initCommission, positionTbl, contractAccountMap);
+			Map<Contract, IAccount> contractAccountMap, IMarketCenter mktCenter) {
+		super(moduleName, initBalance, initRealizedProfit, initCommission, positionTbl, contractAccountMap, mktCenter);
 	}
 
 	@Override
