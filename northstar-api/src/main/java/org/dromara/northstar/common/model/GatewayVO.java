@@ -18,4 +18,6 @@ public class GatewayVO {
 	private boolean active;
 	
 	private ConnectionState connection;
+
+	private boolean errorFlag;
 }

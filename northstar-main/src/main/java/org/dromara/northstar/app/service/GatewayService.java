@@ -127,26 +127,29 @@ public class GatewayService implements CommandLineRunner {
 
 	public GatewayVO updateGateway(GatewayDescription gd) {
 		Gateway gateway = gatewayMgr.get(Identifier.of(gd.getGatewayId()));
-		if (gateway == null) {
-			throw new NoSuchGatewayException(gd.getGatewayId());
-		}
-		if (gateway.getDescription().getGatewayUsage() != gd.getGatewayUsage()) {
+		GatewayDescription originalDescription = Objects.nonNull(gateway) ? gateway.getDescription()
+				: gatewayRepo.findById(gd.getGatewayId());
+		if (originalDescription.getGatewayUsage() != gd.getGatewayUsage()) {
 			throw new OperationException("error.not_matched_usage");
 		}
-		if (gateway.getDescription().getGatewayUsage() == GatewayUsage.TRADE
-				&& !gateway.getDescription().getBindedMktGatewayId().equals(gd.getBindedMktGatewayId())) {
-			checkModuleBinding(gateway.getDescription().getGatewayId());
+		if (originalDescription.getGatewayUsage() == GatewayUsage.TRADE
+				&& !Objects.equals(originalDescription.getBindedMktGatewayId(), gd.getBindedMktGatewayId())) {
+			checkModuleBinding(originalDescription.getGatewayId());
 		}
 
 		log.info("更新网关[{}]", gd.getGatewayId());
-		// 更新网关不能简单地用新的网关对象替换掉旧的网关对象。因为不排除个别网关的初始化成本比较高，比如CTP网关；又或者个别网关中包含状态信息，比如SIM网关的账户余额
-		// 直接粗暴地替换并不符合更新的语意
-		GatewayDescription gd0 = gatewayMetaProvider.getFactory(gd.getChannelType()).enhance(gd);
-		doSaveGatewayDescription(gd);
-		gateway.setDescription(gd0);
-		
-		if (gd.isAutoConnect()) {
-			gateway.connect();
+		if (Objects.isNull(gateway)) {
+			gateway = doCreateGateway(gd);
+			doSaveGatewayDescription(gd);
+		} else {
+			// 更新网关不能简单地用新的网关对象替换掉旧的网关对象。因为不排除个别网关的初始化成本比较高，比如CTP网关；又或者个别网关中包含状态信息，比如SIM网关的账户余额
+			// 直接粗暴地替换并不符合更新的语意
+			GatewayDescription gd0 = gatewayMetaProvider.getFactory(gd.getChannelType()).enhance(gd);
+			doSaveGatewayDescription(gd);
+			gateway.setDescription(gd0);
+			if (gd.isAutoConnect()) {
+				gateway.connect();
+			}
 		}
 		sseController.sendGatewayStatus();
 		return toVO(gateway);
@@ -166,7 +169,14 @@ public class GatewayService implements CommandLineRunner {
 	}
 
 	public List<GatewayVO> findAllGateway() {
-		return gatewayMgr.findAll().stream().map(this::toVO).toList();
+		return gatewayRepo.findAll().stream().map(gd -> {
+			Gateway gateway = gatewayMgr.get(Identifier.of(gd.getGatewayId()));
+			return Objects.nonNull(gateway) ? toVO(gateway) : GatewayVO.builder()
+					.description(gd)
+					.connection(ConnectionState.DISCONNECTED)
+					.errorFlag(true)
+					.build();
+		}).toList();
 	}
 
 	public GatewayVO toVO(Gateway gateway) {
@@ -181,17 +191,12 @@ public class GatewayService implements CommandLineRunner {
 	@Transactional
 	public void removeGateway(String gatewayId) {
 		log.info("移除网关[{}]", gatewayId);
-		Gateway gateway = null;
 		Identifier id = Identifier.of(gatewayId);
-		if (gatewayMgr.contains(id)) {
-			gateway = gatewayMgr.get(id);
-		} else {
-			throw new NoSuchGatewayException(gatewayId);
-		}
-		if (gateway.getConnection() == ConnectionState.CONNECTED) {
+		Gateway gateway = gatewayMgr.get(id);
+		GatewayDescription gd = gatewayRepo.findById(gatewayId);
+		if (Objects.nonNull(gateway) && gateway.getConnection() == ConnectionState.CONNECTED) {
 			throw new OperationException("非断开状态的网关不能删除");
 		}
-		GatewayDescription gd = gatewayRepo.findById(gatewayId);
 		if (gd.getGatewayUsage() == GatewayUsage.MARKET_DATA) {
 			for (GatewayDescription gwd : gatewayRepo.findAll()) {
 				if (StringUtils.equals(gwd.getBindedMktGatewayId(), gatewayId)) {

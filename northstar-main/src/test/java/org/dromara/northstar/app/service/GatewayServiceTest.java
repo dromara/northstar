@@ -13,6 +13,7 @@ import org.dromara.northstar.common.exception.NoSuchElementException;
 import org.dromara.northstar.common.model.GatewayDescription;
 import org.dromara.northstar.common.model.GatewayVO;
 import org.dromara.northstar.common.model.Identifier;
+import org.dromara.northstar.data.IGatewayRepository;
 import org.dromara.northstar.data.jdbc.GatewayDescriptionRepository;
 import org.dromara.northstar.gateway.Gateway;
 import org.dromara.northstar.strategy.IMessageSender;
@@ -37,6 +38,9 @@ class GatewayServiceTest {
 	@Autowired
 	GatewayDescriptionRepository repo;
 	
+	@Autowired
+	IGatewayRepository gatewayRepo;
+
 	GatewayDescription gd1 = GatewayDescription.builder()
 			.gatewayId("test")
 			.gatewayUsage(GatewayUsage.MARKET_DATA)
@@ -72,6 +76,7 @@ class GatewayServiceTest {
 	void testCreateGateway() {
 		GatewayVO gateway = service.createGateway(gd1);
 		assertThat(gateway.getDescription()).isEqualTo(gd1);
+		assertThat(gateway.isErrorFlag()).isFalse();
 		assertThat(gatewayMgr.marketGateways()).hasSize(1);
 	}
 
@@ -102,6 +107,31 @@ class GatewayServiceTest {
 	void testFindAllGateway() {
 		service.createGateway(gd1);
 		assertThat(gatewayMgr.findAll()).hasSize(1);
+	}
+
+	@Test
+	void testFindAllGatewayWithError() {
+		gatewayRepo.save(gd1);
+		assertThat(service.findAllGateway()).singleElement().satisfies(gateway -> {
+			assertThat(gateway.isErrorFlag()).isTrue();
+			assertThat(gateway.getConnection()).isEqualTo(ConnectionState.DISCONNECTED);
+		});
+	}
+
+	@Test
+	void testUpdateGatewayWithError() {
+		gatewayRepo.save(gd1);
+		GatewayVO gateway = service.updateGateway(gd1.toBuilder().description("fixed").build());
+		assertThat(gateway.isErrorFlag()).isFalse();
+		assertThat(gateway.getDescription().getDescription()).isEqualTo("fixed");
+		assertThat(gatewayMgr.marketGateways()).hasSize(1);
+	}
+
+	@Test
+	void testRemoveGatewayWithError() {
+		gatewayRepo.save(gd1);
+		service.removeGateway(gd1.getGatewayId());
+		assertThat(service.findAllGateway()).isEmpty();
 	}
 
 	@Test

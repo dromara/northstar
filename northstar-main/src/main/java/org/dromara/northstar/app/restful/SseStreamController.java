@@ -3,8 +3,12 @@ package org.dromara.northstar.app.restful;
 import java.util.List;
 
 import org.dromara.northstar.account.GatewayManager;
+import org.dromara.northstar.common.constant.ConnectionState;
 import org.dromara.northstar.common.model.GatewayVO;
+import org.dromara.northstar.common.model.Identifier;
 import org.dromara.northstar.common.model.ModuleVO;
+import org.dromara.northstar.data.IGatewayRepository;
+import org.dromara.northstar.gateway.Gateway;
 import org.dromara.northstar.gateway.MarketGateway;
 import org.dromara.northstar.module.ModuleManager;
 import org.dromara.northstar.support.utils.EventEmitterHolder;
@@ -31,6 +35,9 @@ public class SseStreamController {
 	GatewayManager gatewayMgr;
 	
 	@Autowired
+	IGatewayRepository gatewayRepo;
+
+	@Autowired
 	ModuleManager moduleMgr;
 	
 	@GetMapping(value = "stream", produces = MediaType.TEXT_EVENT_STREAM_VALUE)
@@ -53,13 +60,17 @@ public class SseStreamController {
 	}
 	
 	public void sendGatewayStatus() {
-		List<GatewayVO> gateways = gatewayMgr.findAll()
+		List<GatewayVO> gateways = gatewayRepo.findAll()
 				.stream()
-				.map(gw -> GatewayVO.builder()
-						.active(gw instanceof MarketGateway mkt && mkt.isActive())
-						.connection(gw.getConnection())
-						.description(gw.getDescription())
-						.build())
+				.map(gd -> {
+					Gateway gw = gatewayMgr.get(Identifier.of(gd.getGatewayId()));
+					return GatewayVO.builder()
+							.active(gw instanceof MarketGateway mkt && mkt.isActive())
+							.connection(gw != null ? gw.getConnection() : ConnectionState.DISCONNECTED)
+							.description(gw != null ? gw.getDescription() : gd)
+							.errorFlag(gw == null)
+							.build();
+				})
 				.toList();
 		holder.send(SseEmitter.event().name("GATEWAYS").data(gateways));
 	}
