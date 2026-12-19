@@ -21,6 +21,7 @@ class McpClientRegistryTest {
 		McpPrincipal principal = registry.authenticate("Bearer " + TOKEN).orElseThrow();
 		assertThat(principal.clientId()).isEqualTo("agent");
 		assertThat(principal.scopes()).containsExactlyInAnyOrder(McpScope.READ, McpScope.WRITE);
+		assertThat(registry.clientCount()).isEqualTo(2);
 		assertThat(registry.authenticate("bearer " + TOKEN2)).isPresent();
 		assertThat(registry.authenticate("Bearer invalid")).isEmpty();
 		assertThat(registry.authenticate(null)).isEmpty();

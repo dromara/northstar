@@ -53,6 +53,10 @@ public class McpClientRegistry {
 		}
 	}
 
+	public int clientCount() {
+		return clients.size();
+	}
+
 	public Optional<McpPrincipal> authenticate(String authorization) {
 		if (!StringUtils.hasText(authorization)) {
 			return Optional.empty();
