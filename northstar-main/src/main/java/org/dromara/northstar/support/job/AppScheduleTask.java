@@ -66,16 +66,17 @@ public class AppScheduleTask {
 			Logger logger = (Logger) log;
 			FileAppender<ILoggingEvent> fileAppender = (FileAppender<ILoggingEvent>) logger.getLoggerContext().getLogger("org.dromara.northstar").getAppender("FILE");
 			File logFile = new File(fileAppender.getFile());
-			FileReader fr = new FileReader(logFile);
-			ExceptionLogChecker checker = new ExceptionLogChecker(fr);
-			LocalTime endTime = LocalTime.now();
-			LocalTime startTime = endTime.minusHours(1);
-			List<String> errorLines = checker.getExceptionLog(startTime, endTime);
-			if(!errorLines.isEmpty()) {
-				StringBuilder sb = new StringBuilder();
-				errorLines.forEach(line -> sb.append(line + "\n"));
-				msgSender.send(String.format("[程序异常日志警报] %d-%d时，%d条异常记录", 
-						startTime.getHour(), endTime.getHour(), errorLines.size()), sb.toString());
+			try (FileReader fr = new FileReader(logFile)) {
+				ExceptionLogChecker checker = new ExceptionLogChecker(fr);
+				LocalTime endTime = LocalTime.now();
+				LocalTime startTime = endTime.minusHours(1);
+				List<String> errorLines = checker.getExceptionLog(startTime, endTime);
+				if(!errorLines.isEmpty()) {
+					StringBuilder sb = new StringBuilder();
+					errorLines.forEach(line -> sb.append(line + "\n"));
+					msgSender.send(String.format("[程序异常日志警报] %d-%d时，%d条异常记录", 
+							startTime.getHour(), endTime.getHour(), errorLines.size()), sb.toString());
+				}
 			}
 		}
 	}
