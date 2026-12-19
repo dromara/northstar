@@ -109,6 +109,14 @@ class ModuleLifecycleIT extends RestE2ESupport {
 				.andReturn().getResponse().getContentAsString();
 		assertThat(JSON.parseArray(listJson)).hasSize(1);
 
+		// 非重置更新：先完成新实例装配，再提交配置并替换旧实例
+		ModuleDescription updated = moduleDescription();
+		updated.setDefaultVolume(2);
+		mvc.perform(authed(auth, put("/northstar/module").param("reset", "false")
+					.contentType(MediaType.APPLICATION_JSON)
+					.content(JSON.toJSONString(updated))))
+				.andExpect(status().isOk());
+
 		// 启用模组
 		mvc.perform(authed(auth, get("/northstar/module/{name}/enable", MODULE_NAME)))
 				.andExpect(status().isOk());

@@ -100,7 +100,7 @@ public class BacktestRunner {
 		
 		CompletableFuture.runAsync(() -> {
 			try {
-		        doRun(preloadDate, fromDate);
+		        doRun(preloadDate, fromDate.minusDays(1));
 		        log.info("预热结束");
 		        // 图表只保留实测阶段的数据，预热数据仅用于指标与策略状态准备
 		        resetChartCache();

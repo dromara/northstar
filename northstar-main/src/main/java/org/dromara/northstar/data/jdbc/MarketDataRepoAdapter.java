@@ -3,8 +3,8 @@ package org.dromara.northstar.data.jdbc;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.LocalTime;
-import java.util.ArrayList;
 import java.util.Collections;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Objects;
 
@@ -17,6 +17,7 @@ import org.dromara.northstar.common.utils.CommonUtils;
 import org.dromara.northstar.data.IMarketDataRepository;
 import org.dromara.northstar.data.jdbc.entity.BarDO;
 import org.dromara.northstar.gateway.IContract;
+import org.springframework.dao.DataIntegrityViolationException;
 
 import com.google.protobuf.InvalidProtocolBufferException;
 
@@ -40,38 +41,44 @@ public class MarketDataRepoAdapter implements IMarketDataRepository{
 	@Override
 	public void insert(Bar bar) {
 		log.trace("持久化行情数据：{} {} {} {}", bar.contract().name(), bar.actionDay(), bar.actionTime(), bar.actionTimestamp());
-		delegate.save(BarDO.builder()
-				.unifiedSymbol(bar.contract().unifiedSymbol())
+		String unifiedSymbol = bar.contract().unifiedSymbol();
+		String barInterval = bar.interval().getAlias();
+		if(delegate.existsByUnifiedSymbolAndActionTimestampAndBarInterval(unifiedSymbol, bar.actionTimestamp(), barInterval)) {
+			log.trace("忽略重复行情数据：{} {}", unifiedSymbol, bar.actionTimestamp());
+			return;
+		}
+		BarDO entity = BarDO.builder()
+				.unifiedSymbol(unifiedSymbol)
 				.tradingDay(bar.tradingDay().format(DateTimeConstant.D_FORMAT_INT_FORMATTER))
+				.actionTimestamp(bar.actionTimestamp())
+				.barInterval(barInterval)
 				.expiredAt(CommonUtils.localDateTimeToMills(LocalDateTime.of(bar.tradingDay(), LocalTime.of(20, 0))))
 				.barData(bar.toBarField().toByteArray())
-				.build());
+				.build();
+		try {
+			delegate.save(entity);
+		} catch (DataIntegrityViolationException e) {
+			log.trace("忽略重复行情数据：{} {}", bar.contract().unifiedSymbol(), bar.actionTimestamp());
+		}
 	}
 
 	@Override
 	public List<Bar> loadBars(IContract contract, LocalDate startDate, LocalDate endDate) {
-		List<Bar> resultList = new ArrayList<>();
-		LocalDate date = startDate;
-		while(!date.isAfter(endDate)) {
-			resultList.addAll(findBarData(date, contract.contract()));
-			date = date.plusDays(1);
-		}
-		return resultList;
-	}
-	
-	private List<Bar> findBarData(LocalDate date, Contract contract){
-		String tradingDay = date.format(DateTimeConstant.D_FORMAT_INT_FORMATTER);
-		log.debug("加载 [{}] 本地行情数据：{}", contract.name(), tradingDay);
+		Contract model = contract.contract();
+		String start = startDate.format(DateTimeConstant.D_FORMAT_INT_FORMATTER);
+		String end = endDate.format(DateTimeConstant.D_FORMAT_INT_FORMATTER);
+		log.debug("加载 [{}] 本地行情数据：{} -> {}", model.name(), start, end);
 		try {
-			return delegate.findByUnifiedSymbolAndTradingDay(contract.unifiedSymbol(), tradingDay)
+			return delegate.findByUnifiedSymbolAndTradingDayBetween(model.unifiedSymbol(), start, end)
 					.stream()
 					.map(BarDO::getBarData)
 					.map(this::convertFrom)
 					.filter(Objects::nonNull)
-					.map(bar -> Bar.of(bar, contract))
+					.map(bar -> Bar.of(bar, model))
+					.sorted(Comparator.comparingLong(Bar::actionTimestamp))
 					.toList();
 		} catch (Exception e) {
-			log.error("数据转换异常", e);
+			log.error("数据加载或转换异常", e);
 			return Collections.emptyList();
 		}
 	}

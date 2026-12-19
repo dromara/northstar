@@ -1,14 +1,23 @@
 package org.dromara.northstar.module;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.atLeastOnce;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import java.time.LocalDate;
+import java.time.LocalTime;
+import java.time.ZoneId;
 import java.util.Arrays;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.atomic.AtomicBoolean;
 
+import org.dromara.northstar.common.constant.ChannelType;
 import org.dromara.northstar.common.constant.Interval;
 import org.dromara.northstar.common.model.BacktestModuleVO;
 import org.dromara.northstar.common.model.ContractChartDescription;
@@ -18,11 +27,20 @@ import org.dromara.northstar.common.model.ListValue;
 import org.dromara.northstar.common.model.ModuleChartDescription;
 import org.dromara.northstar.common.model.ModuleDescription;
 import org.dromara.northstar.common.model.TimeValues;
+import org.dromara.northstar.common.model.core.Bar;
 import org.dromara.northstar.common.model.core.Contract;
+import org.dromara.northstar.common.model.core.ContractDefinition;
+import org.dromara.northstar.common.model.core.Tick;
+import org.dromara.northstar.common.model.core.TimeSlot;
+import org.dromara.northstar.common.model.core.TradeTimeDefinition;
 import org.dromara.northstar.data.IAccountRepository;
+import org.dromara.northstar.gateway.mktdata.NorthstarDataSource;
 import org.dromara.northstar.strategy.IModule;
 import org.dromara.northstar.strategy.IModuleContext;
+import org.dromara.northstar.strategy.TradeStrategy;
 import org.junit.jupiter.api.Test;
+import org.mockito.ArgumentCaptor;
+import org.springframework.test.util.ReflectionTestUtils;
 
 class BacktestRunnerTest {
 
@@ -90,6 +108,97 @@ class BacktestRunnerTest {
 
 		assertThat(result.getProfitLossRatio()).isEqualTo(3.0);
 		assertThat(result.getWinRate()).isEqualTo(0.5);
+	}
+
+	@Test
+	void shouldFeedStartDateTicksOnlyOnceAfterPreload() throws Exception {
+		LocalDate preloadDate = LocalDate.of(2024, 1, 1);
+		LocalDate startDate = LocalDate.of(2024, 1, 2);
+		Contract contract = Contract.builder()
+				.contractId("rb0000@SHFE@FUTURES@PLAYBACK")
+				.unifiedSymbol("rb0000@SHFE@FUTURES")
+				.symbol("rb0000")
+				.name("螺纹钢指数")
+				.gatewayId("PLAYBACK")
+				.priceTick(1)
+				.channelType(ChannelType.PLAYBACK)
+				.contractDefinition(ContractDefinition.builder()
+						.tradeTimeDef(TradeTimeDefinition.builder()
+								.timeSlots(List.of(TimeSlot.builder()
+										.start(LocalTime.of(9, 0))
+										.end(LocalTime.of(15, 0))
+										.build()))
+								.build())
+						.build())
+				.build();
+		Bar preloadBar = backtestBar(contract, preloadDate);
+		Bar startBar = backtestBar(contract, startDate);
+		NorthstarDataSource dataSource = mock(NorthstarDataSource.class);
+		when(dataSource.getData(eq(contract), eq(Interval.M1), any(LocalDate.class), any(LocalDate.class)))
+				.thenAnswer(invocation -> {
+					LocalDate from = invocation.getArgument(2);
+					LocalDate to = invocation.getArgument(3);
+					return List.of(preloadBar, startBar).stream()
+							.filter(bar -> !bar.actionDay().isBefore(from) && !bar.actionDay().isAfter(to))
+							.sorted((left, right) -> Long.compare(right.actionTimestamp(), left.actionTimestamp()))
+							.toList();
+				});
+
+		IModule module = mock(IModule.class);
+		IModuleContext context = mock(IModuleContext.class);
+		TradeStrategy strategy = mock(TradeStrategy.class);
+		when(module.getModuleContext()).thenReturn(context);
+		when(context.getModuleDescription()).thenReturn(ModuleDescription.builder().name("test-module").build());
+		when(context.getStrategy()).thenReturn(strategy);
+		IAccountRepository accountRepo = mock(IAccountRepository.class);
+		Map<Contract, List<IModule>> contractModules = new HashMap<>();
+		contractModules.put(contract, List.of(module));
+		BacktestRunner runner = BacktestRunner.builder()
+				.dataSource(dataSource)
+				.contractModulesMap(contractModules)
+				.moduleList(List.of(module))
+				.accountRepo(accountRepo)
+				.preloadDate(preloadDate)
+				.fromDate(startDate)
+				.toDate(startDate)
+				.build();
+
+		runner.execute();
+		AtomicBoolean running = (AtomicBoolean) ReflectionTestUtils.getField(runner, "isRunning");
+		long deadline = System.currentTimeMillis() + 5000;
+		while (running.get() && System.currentTimeMillis() < deadline) {
+			Thread.sleep(10);
+		}
+		assertThat(running.get()).isFalse();
+
+		ArgumentCaptor<Tick> captor = ArgumentCaptor.forClass(Tick.class);
+		verify(context, atLeastOnce()).onTick(captor.capture());
+		List<Tick> startDateTicks = captor.getAllValues().stream()
+				.filter(tick -> tick.actionDay().equals(startDate))
+				.toList();
+		assertThat(startDateTicks).hasSize(4);
+		assertThat(startDateTicks).extracting(Tick::actionTimestamp).doesNotHaveDuplicates();
+	}
+
+	private static Bar backtestBar(Contract contract, LocalDate date) {
+		LocalTime actionTime = LocalTime.of(10, 1);
+		return Bar.builder()
+				.gatewayId("PLAYBACK")
+				.contract(contract)
+				.actionDay(date)
+				.actionTime(actionTime)
+				.tradingDay(date)
+				.actionTimestamp(date.atTime(actionTime).atZone(ZoneId.systemDefault()).toInstant().toEpochMilli())
+				.openPrice(3000)
+				.highPrice(3010)
+				.lowPrice(2990)
+				.closePrice(3005)
+				.volume(100)
+				.volumeDelta(100)
+				.openInterestDelta(4)
+				.interval(Interval.M1)
+				.channelType(ChannelType.PLAYBACK)
+				.build();
 	}
 
 	private BacktestRunner runnerWithDeals(List<DealRecord> deals) {

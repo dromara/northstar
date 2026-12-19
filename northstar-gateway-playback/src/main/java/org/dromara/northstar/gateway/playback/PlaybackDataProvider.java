@@ -13,6 +13,7 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.locks.LockSupport;
 import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicReference;
 
 import org.dromara.northstar.common.model.core.Bar;
 import org.dromara.northstar.common.utils.CommonUtils;
@@ -36,6 +37,7 @@ public class PlaybackDataProvider {
 	private final AtomicBoolean hasTerminated = new AtomicBoolean();
 	private final AtomicBoolean isLoadThreadActive = new AtomicBoolean();
 	private final AtomicBoolean preloadSupplyDone = new AtomicBoolean();
+	private final AtomicReference<Throwable> loadFailure = new AtomicReference<>();
 	
 	private static final int MAX_LOAD_RETRY = 3;
 	// 使用平台线程池（守护线程），避免虚拟线程无法被 jstack 排查，以及非守护线程阻塞 JVM 退出
@@ -55,6 +57,7 @@ public class PlaybackDataProvider {
 	public ArrayBlockingQueue<DataFrame<Bar>> loadPreloadData() {
 		ArrayBlockingQueue<DataFrame<Bar>> preloadBuffer = new ArrayBlockingQueue<>(1024);
 		preloadSupplyDone.set(false);
+		loadFailure.set(null);
 		exec.execute(() -> {
 			// 将预热时间段按3天一个窗口拆分，多线程并发加载数据，再按窗口的时间顺序依次写入缓冲区，保证预热数据按自然顺序回放
 			List<LocalDate> windowStartDates = new ArrayList<>();
@@ -88,10 +91,12 @@ public class PlaybackDataProvider {
 					}
 				}
 			} catch(InterruptedException e) {
+				loadFailure.set(e);
 				log.warn("加载中断", e);
 				Thread.currentThread().interrupt();
 			} catch(CompletionException e) {
-				log.warn("预热数据加载异常", e);
+				loadFailure.set(e);
+				log.error("预热数据加载异常", e);
 			} finally {
 				loadPool.shutdown();
 				preloadSupplyDone.set(true);
@@ -105,6 +110,10 @@ public class PlaybackDataProvider {
 	 * 启动数据供应，从当前回放状态的时间开始
 	 */
 	public void startSupply() {
+		if(loadFailure.get() != null) {
+			isRunning.set(false);
+			return;
+		}
 		hasTerminated.set(false);
 		isRunning.set(true);
 		startLoadThreadIfNeeded();
@@ -145,12 +154,17 @@ public class PlaybackDataProvider {
 	public boolean isPreloadSupplyDone() {
 		return preloadSupplyDone.get();
 	}
+
+	public boolean hasLoadFailure() {
+		return loadFailure.get() != null;
+	}
 	
 	/**
 	 * 设置运行时间
 	 */
 	public void setRunningTime(LocalDateTime runningDateTime) {
 		hasTerminated.set(true);
+		loadFailure.set(null);
 		dataLoadCursor = runningDateTime;
 		// 等待加载线程退出，避免忙等空转（虚拟线程空转会长时间占用载体线程）
 		while(isLoadThreadActive.get()) {
@@ -162,11 +176,11 @@ public class PlaybackDataProvider {
 	}
 	
 	/**
-	 * 带重试的数据加载。加载线程不能因异常退出，否则消费方会因缓冲区再无数据而永久卡住。
-	 * 重试多次仍失败时跳过当天数据，避免回放永久停滞在同一天。
+	 * 带重试的数据加载。持续失败时保留当前游标并抛出异常，不能把缺失数据当作正常空交易日。
 	 * @return 数据帧列表；返回 null 表示加载期间收到终止信号
 	 */
 	private List<DataFrame<Bar>> loadDataWithRetry(LocalDateTime cursor, long startTime, long endTime) throws InterruptedException {
+		Exception lastFailure = null;
 		for(int attempt = 1; attempt <= MAX_LOAD_RETRY; attempt++) {
 			if(hasTerminated.get()) {
 				return null;
@@ -176,12 +190,14 @@ public class PlaybackDataProvider {
 			} catch (InterruptedException e) {
 				throw e;
 			} catch (Exception e) {
+				lastFailure = e;
 				log.error("加载 [{}] 的回放数据异常（第{}/{}次）", cursor.toLocalDate(), attempt, MAX_LOAD_RETRY, e);
-				Thread.sleep(1000);
+				if(attempt < MAX_LOAD_RETRY) {
+					Thread.sleep(1000);
+				}
 			}
 		}
-		log.error("加载 [{}] 的回放数据多次失败，跳过当天数据继续回放", cursor.toLocalDate());
-		return List.of();
+		throw new IllegalStateException("加载 [" + cursor.toLocalDate() + "] 的回放数据多次失败", lastFailure);
 	}
 	
 	private void startLoadThreadIfNeeded() {
@@ -227,6 +243,11 @@ public class PlaybackDataProvider {
 					}
 				} catch(InterruptedException e) {
 					log.warn("数据加载线程被中断", e);
+					Thread.currentThread().interrupt();
+				} catch(Exception e) {
+					loadFailure.set(e);
+					isRunning.set(false);
+					log.error("回放数据加载失败，游标停留在 [{}]", dataLoadCursor, e);
 				} finally {
 					isLoadThreadActive.set(false);
 					// 仅在强制重置（setRunningTime）时清空缓冲区；正常加载完毕退出时，缓冲区内可能仍有待消费的帧，不能清理

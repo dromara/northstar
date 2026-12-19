@@ -209,6 +209,30 @@ class TimeFrameScopedRegistryTest {
 	}
 
 	@Test
+	void testStableBarWithSameTimestampFiltered() {
+		Indicator ind = mockIndicator("ind", true);
+		registry.registerIndicator(ind);
+
+		registry.onBar(barOf(2000L, false));
+		registry.onBar(barOf(2000L, false));
+
+		verify(ind, times(1)).update(any(Num.class));
+		verify(strategy, times(1)).onMergedBar(any(Bar.class));
+	}
+
+	@Test
+	void testStableBarCanFinalizeUnstableBarWithSameTimestamp() {
+		Indicator ind = mockIndicator("ind", true);
+		registry.registerIndicator(ind);
+
+		registry.onBar(barOf(2000L, true));
+		registry.onBar(barOf(2000L, false));
+
+		verify(ind, times(2)).update(any(Num.class));
+		verify(strategy, times(1)).onMergedBar(any(Bar.class));
+	}
+
+	@Test
 	void testUnstableBarUpdatesIndicatorButNotDispatched() {
 		Indicator ind = mockIndicator("ind", true);
 		registry.registerIndicator(ind);

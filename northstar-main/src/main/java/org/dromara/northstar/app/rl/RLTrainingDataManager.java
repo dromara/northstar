@@ -113,7 +113,7 @@ public class RLTrainingDataManager {
 	/**
 	 * 按周分页拉取 [startDate, endDate] 内且 actionTimestamp 大于 minTsExclusive 的 M1 数据并逐页写入 CSV。
 	 * 页内按时间排序（数据源不保证顺序）；各分页时间区间互不重叠且游标递增，
-	 * 排序后的分页顺序拼接即全局升序。连续 4 个空页视为无数据，终止翻页。
+	 * 排序后的分页顺序拼接即全局升序。请求截止日前连续 4 个空页会导致数据完整性不明，必须终止并报错。
 	 *
 	 * @param minTsExclusive 增量去重水位：只写入时间戳大于该值的 bar（复用旧数据补全尾部时滤掉重叠部分）
 	 * @return 写入的 bar 总数
@@ -144,9 +144,10 @@ public class RLTrainingDataManager {
 			cursor = cursor.plusWeeks(1);
 		}
 		if (emptyStreak >= 4 && !cursor.isAfter(endDate)) {
-			// 连续 4 个空页即终止翻页：长期停牌等真实数据空洞会导致尾部被静默截断，必须显式告警
-			log.warn("RL 合约 {} 数据拉取在连续 4 个空页后提前终止（{} 起无数据），尾部数据可能存在空洞",
-					ic.contract().unifiedSymbol(), cursor);
+			String message = "RL 合约 %s 在请求截止日 %s 前连续 4 个空页，数据完整性无法确认"
+					.formatted(ic.contract().unifiedSymbol(), endDate);
+			log.error(message);
+			throw new IllegalStateException(message);
 		}
 		return total;
 	}
@@ -317,6 +318,14 @@ public class RLTrainingDataManager {
 
 	/** 读取 CSV 还原为时间升序的 Bar 列表（interval=M1、channelType=PLAYBACK） */
 	public List<Bar> load(String taskId, Contract contract) throws IOException {
+		return load(taskId, contract, Integer.MAX_VALUE);
+	}
+
+	/** 按配额流式读取 CSV，超过上限时在分配更多列表元素前快速失败 */
+	public List<Bar> load(String taskId, Contract contract, int maxBars) throws IOException {
+		if(maxBars <= 0) {
+			throw new IllegalArgumentException("装载配额必须大于0");
+		}
 		Path csv = csvFile(taskId, contract.unifiedSymbol());
 		if (!Files.isRegularFile(csv)) {
 			throw new IllegalStateException("合约 %s 数据文件不存在，请先加载数据: %s".formatted(contract.unifiedSymbol(), csv));
@@ -326,6 +335,10 @@ public class RLTrainingDataManager {
 			String line = reader.readLine();	// 表头
 			while ((line = reader.readLine()) != null) {
 				if (!line.isBlank()) {
+					if(bars.size() >= maxBars) {
+						throw new IllegalStateException("合约 %s 数据量超出装载上限 %d 根，请缩短训练时段或减少合约"
+								.formatted(contract.unifiedSymbol(), maxBars));
+					}
 					bars.add(fromCsvLine(line, contract));
 				}
 			}

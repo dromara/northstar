@@ -1,5 +1,6 @@
 package org.dromara.northstar.review;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.TimeUnit;
 
@@ -155,11 +156,12 @@ public class ChartContextService {
 	List<Bar> fetchRecentBars(String contractId, Interval interval, int count) {
 		long pageMs = pageMillis(interval, count);
 		long to = System.currentTimeMillis();
-		long from = to - pageMs;
-		List<Bar> bars = List.of();
+		List<Bar> bars = new ArrayList<>();
 		for(int page = 0; page < MAX_PAGES && bars.size() < count; page++) {
-			bars = marketDataService.getRangeBars(contractId, interval, from, to);
-			from -= pageMs;
+			long from = to - pageMs;
+			List<Bar> previousPage = marketDataService.getRangeBars(contractId, interval, from, to);
+			bars.addAll(0, previousPage);
+			to = from;
 		}
 		return bars.size() > count ? bars.subList(bars.size() - count, bars.size()) : bars;
 	}
@@ -172,22 +174,31 @@ public class ChartContextService {
 		long pageMs = pageMillis(interval, before + after);
 		long from = openTs - pageMs;
 		long to = closeTs + Math.max(TimeUnit.DAYS.toMillis(2), interval.getMinutes() * 60_000L * (after + 8));
-		List<Bar> bars = List.of();
+		List<Bar> bars = new ArrayList<>();
+		boolean beforeEnough = false;
+		boolean afterEnough = false;
 		for(int page = 0; page < MAX_PAGES; page++) {
-			bars = marketDataService.getRangeBars(contractId, interval, from, to);
+			if(page == 0) {
+				bars.addAll(marketDataService.getRangeBars(contractId, interval, from, to));
+			} else {
+				if(!beforeEnough) {
+					long newFrom = from - pageMs;
+					bars.addAll(0, marketDataService.getRangeBars(contractId, interval, newFrom, from));
+					from = newFrom;
+				}
+				if(!afterEnough) {
+					long newTo = to + pageMs;
+					bars.addAll(marketDataService.getRangeBars(contractId, interval, to, newTo));
+					to = newTo;
+				}
+			}
 			int openIndex = indexOfAnchorBar(bars, openTs);
 			int closeIndex = indexOfAnchorBar(bars, closeTs);
 			// 开仓锚点下标即其之前的K线根数；-1（序列完全晚于开仓时刻）视为前置不足
-			boolean beforeEnough = openIndex >= before;
-			boolean afterEnough = closeIndex >= 0 && bars.size() - closeIndex - 1 >= after;
+			beforeEnough = openIndex >= before;
+			afterEnough = closeIndex >= 0 && bars.size() - closeIndex - 1 >= after;
 			if(beforeEnough && afterEnough) {
 				break;
-			}
-			if(!beforeEnough) {
-				from -= pageMs;
-			}
-			if(!afterEnough) {
-				to += pageMs;
 			}
 		}
 		return bars;

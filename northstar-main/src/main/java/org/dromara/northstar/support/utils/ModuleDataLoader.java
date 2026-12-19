@@ -43,10 +43,11 @@ public class ModuleDataLoader {
 	 * 加载指定周数的历史分钟K线数据（精确到当前时间为止），并顺序推送到 KlineGenerator。
 	 * 
 	 * @param weeks 需要加载的周数；小于等于 0 时不加载
+	 * @return 已加载数据的最大时间戳；无数据时返回 {@link Long#MIN_VALUE}
 	 */
-	public void load(int weeks) {
+	public long load(int weeks) {
 		if (weeks <= 0) {
-			return;
+			return Long.MIN_VALUE;
 		}
 		IDataSource dataSource = icontract.dataSource();
 		if (dataSource == null) {
@@ -60,6 +61,7 @@ public class ModuleDataLoader {
 		List<long[]> windows = splitWeeklyWindows(startTime, endTime);
 		log.info("合约 [{}] 开始加载近 [{}] 周历史数据，共切分为 [{}] 个周窗口", icontract.name(), weeks, windows.size());
 		
+		long latestTimestamp = Long.MIN_VALUE;
 		try (ExecutorService exec = CommonUtils.newThreadPerTaskExecutor(ModuleDataLoader.class)) {
 			// 预取第一个窗口，随后每消费完一个窗口立即释放其内存，并预取下一个窗口
 			CompletableFuture<List<Bar>> prefetch = fetchAsync(dataSource, contract, windows.get(0), windows.size() == 1, exec);
@@ -68,9 +70,11 @@ public class ModuleDataLoader {
 				prefetch = i + 1 < windows.size() ? fetchAsync(dataSource, contract, windows.get(i + 1), i + 2 == windows.size(), exec) : null;
 				for (Bar bar : current.join()) {
 					klineGenerator.updateBar(bar);
+					latestTimestamp = Math.max(latestTimestamp, bar.actionTimestamp());
 				}
 			}
 		}
+		return latestTimestamp;
 	}
 	
 	/**

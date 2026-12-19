@@ -110,7 +110,7 @@ class MarketDataControllerTest {
 		assertThat(bars).isNotEmpty();
 		Set<String> dates = new HashSet<>();
 		bars.forEach(bar -> {
-			assertThat(dates.contains(bar.getTradingDay()));
+			assertThat(dates.contains(bar.getTradingDay())).isFalse();
 			dates.add(bar.getTradingDay());
 		});
 	}
@@ -129,7 +129,7 @@ class MarketDataControllerTest {
 		assertThat(bars).isNotEmpty();
 		Set<Long> times = new HashSet<>();
 		bars.forEach(bar -> {
-			assertThat(times.contains(bar.getTimestamp()));
+			assertThat(times.contains(bar.getTimestamp())).isFalse();
 			times.add(bar.getTimestamp());
 		});
 	}
@@ -148,7 +148,7 @@ class MarketDataControllerTest {
 		assertThat(bars).isNotEmpty();
 		Set<Long> times = new HashSet<>();
 		bars.forEach(bar -> {
-			assertThat(times.contains(bar.getTimestamp()));
+			assertThat(times.contains(bar.getTimestamp())).isFalse();
 			times.add(bar.getTimestamp());
 		});
 	}

@@ -154,10 +154,10 @@ class RLTrainingFlowIT extends RestE2ESupport {
 		reset();
 	}
 
-	/** 确定性合成行情：2024-01-01 ~ 2024-03-31，每日 100 根 M1（10:01 起），趋势+正弦波动 */
+	/** 确定性合成行情：2024-01-01 ~ 今天，每日 100 根 M1（10:01 起），趋势+正弦波动 */
 	private List<Bar> syntheticBars(LocalDate from, LocalDate to) {
 		List<Bar> result = new ArrayList<>();
-		LocalDate dataEnd = LocalDate.of(2024, 3, 31);
+		LocalDate dataEnd = LocalDate.now();
 		for (LocalDate day = from; !day.isAfter(to) && !day.isAfter(dataEnd); day = day.plusDays(1)) {
 			if (day.isBefore(LocalDate.of(2024, 1, 1))) {
 				continue;

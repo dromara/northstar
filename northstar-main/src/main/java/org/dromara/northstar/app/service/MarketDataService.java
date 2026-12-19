@@ -6,6 +6,7 @@ import java.util.Collections;
 import java.util.LinkedList;
 import java.util.List;
 import java.util.Set;
+import java.util.concurrent.TimeUnit;
 
 import org.dromara.northstar.common.IDataSource;
 import org.dromara.northstar.common.constant.Interval;
@@ -47,10 +48,15 @@ public class MarketDataService {
 	
 	private static final LocalDate SINCE_DATE = LocalDate.of(2021, 1, 1);
 	private static final LocalDate SINCE_DATE2 = LocalDate.of(2010, 1, 1);
+	private static final int MAX_QUERY_BARS = 150_000;
 	
 	public List<Bar> getRangeBars(String contractId, Interval interval, Long fromTime, Long toTime) {
 		Assert.notNull(fromTime, "开始时间不能为空");
 		Assert.notNull(toTime, "结束时间不能为空");
+		Assert.notNull(interval, "K线周期不能为空");
+		Assert.isTrue(fromTime >= 0 && toTime > fromTime, "开始时间必须大于等于0且早于结束时间");
+		long maxRangeMillis = TimeUnit.MINUTES.toMillis(interval.getMinutes()) * MAX_QUERY_BARS;
+		Assert.isTrue(toTime - fromTime <= maxRangeMillis, "查询时间跨度过大，请缩短时间窗或增大K线周期");
 		IContract ic = marketCenter.getContract(Identifier.of(contractId));
 		Contract contract = ic.contract();
 		

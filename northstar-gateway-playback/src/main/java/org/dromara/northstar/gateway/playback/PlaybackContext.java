@@ -308,6 +308,10 @@ public class PlaybackContext {
 					// 使用带超时的 poll 代替 take，确保暂停/重置后循环能及时退出，避免任务泄漏与重复消费
 					DataFrame<Bar> df = dataProvider.getBuffer().poll(100, TimeUnit.MILLISECONDS);
 					if(df == null) {
+						if(dataProvider.hasLoadFailure()) {
+							onDataLoadFailure();
+							return;
+						}
 						if(dataProvider.isExhausted()) {
 							if(dataProvider.hasMoreData()) {
 								// 加载线程异常退出但仍有数据未加载，重启数据供应，避免回放永久卡住
@@ -345,6 +349,18 @@ public class PlaybackContext {
 		});
 	}
 	
+	private void onDataLoadFailure() {
+		synchronized (this) {
+			playbackStatus.setState(State.ERROR);
+			gateway.setConnection(ConnectionState.DISCONNECTED);
+			isRunning.set(false);
+		}
+		feEngine.emitEvent(NorthstarEventType.NOTICE, Notice.builder()
+				.status(CommonStatusEnum.COMS_WARN)
+				.content("历史行情数据加载失败，请复位后重试")
+				.build());
+	}
+
 	/**
 	 * 逐K回放。
 	 * 注意：本方法不能声明为 synchronized，阻塞等待数据时绝不能持有实例锁，
@@ -368,6 +384,10 @@ public class PlaybackContext {
 				// 使用带超时的 poll 代替 take，避免无限期阻塞
 				DataFrame<Bar> df = dataProvider.getBuffer().poll(100, TimeUnit.MILLISECONDS);
 				if(df == null) {
+					if(dataProvider.hasLoadFailure()) {
+						onDataLoadFailure();
+						return;
+					}
 					if(dataProvider.isExhausted()) {
 						log.info("回放数据已耗尽，逐K回放结束");
 						return;
@@ -412,8 +432,10 @@ public class PlaybackContext {
 					DataFrame<Bar> df = preloadBuffer.poll(100, TimeUnit.MILLISECONDS);
 					if(df == null) {
 						if(dataProvider.isPreloadSupplyDone() && preloadBuffer.isEmpty()) {
-							// 预热数据已全部供应完毕，但运行时间未到达回放开始日（预热期内无更多数据），直接跳到回放开始时间
-							playbackStatus.setRunningDateTime(preloadEnd);
+							if(!dataProvider.hasLoadFailure()) {
+								// 正常完成但预热期内无更多数据（如节假日），直接跳到回放开始时间
+								playbackStatus.setRunningDateTime(preloadEnd);
+							}
 							break;
 						}
 						continue;
@@ -426,11 +448,16 @@ public class PlaybackContext {
 				Thread.currentThread().interrupt();
 			}
 			synchronized (PlaybackContext.this) {
-				playbackStatus.setState(State.PRELOADED);
+				boolean failed = dataProvider.hasLoadFailure();
+				playbackStatus.setState(failed ? State.ERROR : State.PRELOADED);
 				gateway.setConnection(ConnectionState.DISCONNECTED);
 				isRunning.set(false);
-				dataProvider.setRunningTime(playbackStatus.getRunningDateTime());
-				log.info("回放网关 [{}] 数据预热完毕：{}", gateway.getDescription().getGatewayId(), playbackStatus);
+				if(!failed) {
+					dataProvider.setRunningTime(playbackStatus.getRunningDateTime());
+					log.info("回放网关 [{}] 数据预热完毕：{}", gateway.getDescription().getGatewayId(), playbackStatus);
+				} else {
+					log.error("回放网关 [{}] 数据预热失败，请复位后重试", gateway.getDescription().getGatewayId());
+				}
 			}
 		});
 	}

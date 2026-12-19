@@ -32,7 +32,8 @@ public class PlaybackStatus {
 		PRELOADING,
 		PRELOADED,
 		PLAYING,
-		FINISHED
+		FINISHED,
+		ERROR
 	}
 
 	public void setState(State state) {

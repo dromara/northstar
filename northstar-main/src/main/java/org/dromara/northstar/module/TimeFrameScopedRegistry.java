@@ -60,6 +60,8 @@ public class TimeFrameScopedRegistry {
     private final Map<Indicator, String> indicatorGroupMap = new HashMap<>();
     
     private final Map<Contract, Long> barFilterMap = new HashMap<>();
+
+    private final Map<Contract, Boolean> barUnstableMap = new HashMap<>();
     
     private final Map<Contract, MergedBarListener> listenerMap = new HashMap<>();
 	
@@ -128,12 +130,15 @@ public class TimeFrameScopedRegistry {
 		if(bar.interval() != timeFrame) {
 			return;
 		}
-		// 过滤掉可能存在的重复数据
-		if(barFilterMap.containsKey(bar.contract()) && barFilterMap.get(bar.contract()) > bar.actionTimestamp()) {
-			logger.trace("Bar数据被过滤：当前 {} 最新K线的时间为 {}", bar.interval(), CommonUtils.millsToLocalDateTime(barFilterMap.get(bar.contract())));
+		Long latestTimestamp = barFilterMap.get(bar.contract());
+		Boolean latestUnstable = barUnstableMap.get(bar.contract());
+		if(latestTimestamp != null && (latestTimestamp > bar.actionTimestamp()
+				|| latestTimestamp == bar.actionTimestamp() && Boolean.FALSE.equals(latestUnstable))) {
+			logger.trace("Bar数据被过滤：当前 {} 最新K线的时间为 {}", bar.interval(), CommonUtils.millsToLocalDateTime(latestTimestamp));
 			return;
 		}
 		barFilterMap.put(bar.contract(), bar.actionTimestamp());
+		barUnstableMap.put(bar.contract(), bar.unstable());
 		
 		// 更新指标计算
 		if(indicatorHelperMap.containsKey(bar.contract())) {

@@ -1,6 +1,9 @@
 package org.dromara.northstar.event;
 
+import java.util.concurrent.ArrayBlockingQueue;
 import java.util.concurrent.ExecutorService;
+import java.util.concurrent.ThreadPoolExecutor;
+import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
 
 import org.dromara.northstar.common.constant.ChannelType;
@@ -25,6 +28,8 @@ import com.google.common.collect.Table;
  *
  */
 public class MarketDataPersistanceHandler extends AbstractEventHandler implements GenericEventHandler, InitializingBean, DisposableBean{
+
+	private static final int QUEUE_CAPACITY = 4096;
 
 	private IMarketDataRepository mdRepo;
 	
@@ -64,7 +69,8 @@ public class MarketDataPersistanceHandler extends AbstractEventHandler implement
 
 	@Override
 	public void afterPropertiesSet() throws Exception {
-		exec = CommonUtils.newThreadPerTaskExecutor(getClass());
+		exec = new ThreadPoolExecutor(1, 1, 0, TimeUnit.MILLISECONDS, new ArrayBlockingQueue<>(QUEUE_CAPACITY),
+				CommonUtils.platformThreadFactory(getClass()), new ThreadPoolExecutor.CallerRunsPolicy());
 	}
 	
 	@Override

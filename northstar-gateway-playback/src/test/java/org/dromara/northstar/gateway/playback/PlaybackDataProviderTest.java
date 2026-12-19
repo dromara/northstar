@@ -224,6 +224,23 @@ class PlaybackDataProviderTest {
 	}
 
 	@Test
+	void preloadFailureShouldNotMarkContextPreloaded() throws Exception {
+		when(mockLoader.loadData(anyLong(), anyLong())).thenThrow(new RuntimeException("模拟预热加载失败"));
+		setField(context, "dataProvider", provider);
+
+		context.preload();
+		long deadline = System.currentTimeMillis() + 2000;
+		while ((!provider.isPreloadSupplyDone()
+				|| context.getPlaybackStatus().getState() == PlaybackStatus.State.PRELOADING)
+				&& System.currentTimeMillis() < deadline) {
+			Thread.sleep(10);
+		}
+
+		assertThat(provider.isPreloadSupplyDone()).isTrue();
+		assertThat(context.getPlaybackStatus().getState()).isNotEqualTo(PlaybackStatus.State.PRELOADED);
+	}
+
+	@Test
 	void loadThreadShouldTerminateAfterPassingEndDate() throws Exception {
 		// 所有日期都返回空数据，加载线程应快速推进游标并在超过结束日后自行退出，而不是空转
 		when(mockLoader.loadData(anyLong(), anyLong())).thenReturn(Collections.emptyList());
@@ -260,14 +277,14 @@ class PlaybackDataProviderTest {
 	}
 
 	@Test
-	void loadThreadShouldSkipDayAfterPersistentFailure() throws Exception {
-		// 加载持续抛异常：重试多次后跳过当天继续推进游标，最终在超过结束日后正常退出，而不是卡死在某一天
+	void loadThreadShouldStopAtFailedDayInsteadOfSkippingData() throws Exception {
 		when(mockLoader.loadData(anyLong(), anyLong())).thenThrow(new RuntimeException("模拟数据源持续异常"));
+		provider.setRunningTime(LocalDateTime.of(2024, 1, 3, 0, 0));
 
 		provider.startSupply();
 
-		// 2024-01-01 至 2024-01-03 共 3 天，每天重试 3 次、间隔 1 秒
-		long deadline = System.currentTimeMillis() + 20000;
+		// 持续失败时应停止在失败日期，不能把缺数推进为正常完成
+		long deadline = System.currentTimeMillis() + 8000;
 		boolean exited = false;
 		while (System.currentTimeMillis() < deadline) {
 			if (!isLoadThreadActive(provider)) {
@@ -277,9 +294,8 @@ class PlaybackDataProviderTest {
 			Thread.sleep(100);
 		}
 		assertThat(exited).isTrue();
-		assertThat(provider.isExhausted()).isTrue();
-		// 失败的天已被跳过，游标推进到结束日之后
-		assertThat(provider.hasMoreData()).isFalse();
+		assertThat(provider.getBuffer()).isEmpty();
+		assertThat(provider.hasMoreData()).isTrue();
 	}
 
 	private boolean isLoadThreadActive(PlaybackDataProvider p) {

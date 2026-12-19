@@ -70,6 +70,8 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.CommandLineRunner;
 import org.springframework.core.annotation.Order;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.support.TransactionTemplate;
 import org.springframework.util.Assert;
 
 import com.alibaba.fastjson2.JSONObject;
@@ -112,7 +114,9 @@ public class ModuleService implements CommandLineRunner {
 	@Autowired
 	private SseStreamController sseController;
 
-	@Transactional
+	@Autowired
+	private PlatformTransactionManager transactionManager;
+
 	public ModuleVO createModule(ModuleDescription md) throws Exception {
 		validateSettings(md);
 		Identifier moduleID = Identifier.of(md.getName());
@@ -130,8 +134,10 @@ public class ModuleService implements CommandLineRunner {
 		
 		TradeModule module;
 		module = loadModule(md, mrd);
-		moduleRepo.saveSettings(md);
-		moduleRepo.saveRuntime(mrd);
+		new TransactionTemplate(transactionManager).executeWithoutResult(_ -> {
+			moduleRepo.saveSettings(md);
+			moduleRepo.saveRuntime(mrd);
+		});
 		moduleMgr.add(moduleID, module);
 		
 		log.info("模组创建成功");
@@ -143,7 +149,6 @@ public class ModuleService implements CommandLineRunner {
 				.build();
 	}
 
-	@Transactional
 	public ModuleVO updateModule(ModuleDescription md, boolean reset) throws Exception {
 		validateSettings(md);
 		if(reset) {
@@ -154,10 +159,10 @@ public class ModuleService implements CommandLineRunner {
 		log.info("更新模组 [{}]", md.getName());
 		TradeModule module;
 		validateChange(md);
-		unloadModule(md.getName());
 		module = loadModule(md, moduleRepo.findRuntimeByName(md.getName()));
+		new TransactionTemplate(transactionManager).executeWithoutResult(_ -> moduleRepo.saveSettings(md));
+		unloadModule(md.getName(), false);
 		moduleMgr.add(Identifier.of(md.getName()), module);
-		moduleRepo.saveSettings(md);
 		
 		log.info("模组更新成功");
 		sseController.sendModuleStatus();
@@ -211,6 +216,10 @@ public class ModuleService implements CommandLineRunner {
 	}
 	
 	private void unloadModule(String moduleName) {
+		unloadModule(moduleName, true);
+	}
+
+	private void unloadModule(String moduleName, boolean deleteSettings) {
 		// 卸载前给策略释放外部资源的机会（如 RL 推理模型句柄），失败不阻断卸载
 		IModule m = moduleMgr.get(Identifier.of(moduleName));
 		if (m != null) {
@@ -221,7 +230,9 @@ public class ModuleService implements CommandLineRunner {
 			}
 		}
 		moduleMgr.remove(Identifier.of(moduleName));
-		moduleRepo.deleteSettingsByName(moduleName);
+		if(deleteSettings) {
+			moduleRepo.deleteSettingsByName(moduleName);
+		}
 	}
 	
 	private ModuleAccount makeAccount(ModuleDescription md, ModuleRuntimeDescription mrd) throws InvalidProtocolBufferException {
@@ -311,13 +322,13 @@ public class ModuleService implements CommandLineRunner {
 	private void loadDataForInit(IContract c, int weeks, TradeModule module) {
 		KlineGenerator kg = new KlineGenerator(c.contract(), module.getModuleContext()::onBar);
 		ModuleDataLoader loader = new ModuleDataLoader(c, kg);
-		loader.load(weeks);
+		long remoteLatestTimestamp = loader.load(weeks);
 		
-		// 本地仅加载最近的数据
+		// 本地仅补充远端最新水位之后的数据，避免重叠区间重复预热
 		List<Bar> data = mdRepo.loadBars(c, LocalDate.now(), LocalDate.now().plusDays(3));
-		for(Bar bar : data) {
-			kg.updateBar(bar);
-		}
+		data.stream()
+				.filter(bar -> bar.actionTimestamp() > remoteLatestTimestamp)
+				.forEach(kg::updateBar);
 	}
 	
 	public List<ModuleVO> getModules() {
@@ -533,7 +544,6 @@ public class ModuleService implements CommandLineRunner {
 		return avgLoss == 0 ? null : avgProfit / avgLoss;
 	}
 
-	@Transactional
 	@Override
 	public void run(String... args) throws Exception {
 		log.info("开始加载模组");
@@ -547,10 +557,9 @@ public class ModuleService implements CommandLineRunner {
 				TradeModule module = loadModule(md, mrd);
 				moduleMgr.add(Identifier.of(md.getName()), module);
 			} catch (Exception e) {
-				log.error("模组 [{}] 加载失败。原因：{}", md.getName(), e.getMessage());
-				log.warn("模组将被自动移除");
-				removeModule(md.getName());
+				log.error("模组 [{}] 加载失败，已保留模组配置及交易历史。原因：{}", md.getName(), e.getMessage(), e);
 			}
+			sseController.sendModuleStatus();
 		}
 		log.info("模组加载完毕");
 	}

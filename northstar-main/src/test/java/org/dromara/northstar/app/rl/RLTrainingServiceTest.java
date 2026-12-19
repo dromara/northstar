@@ -907,7 +907,7 @@ class RLTrainingServiceTest {
 		// 全部 bar 早于验证起始日：验证段为空
 		List<org.dromara.northstar.common.model.core.Bar> bars = new ArrayList<>(barsOn("2024-01-15", 70));
 		bars.addAll(barsOn("2024-02-15", 30));
-		when(dataManager.load(eq(ready.getTaskId()), any())).thenReturn(bars);
+		when(dataManager.load(eq(ready.getTaskId()), any(), anyInt())).thenReturn(bars);
 
 		IllegalStateException e = assertThrows(IllegalStateException.class,
 				() -> rawService().buildRunner(ready));
@@ -932,11 +932,28 @@ class RLTrainingServiceTest {
 				return RLTrainingService.MAX_BARS_PER_CONTRACT + 1;
 			}
 		};
-		when(dataManager.load(eq(ready.getTaskId()), any())).thenReturn(oversized);
+		when(dataManager.load(eq(ready.getTaskId()), any(), anyInt())).thenReturn(oversized);
 
 		IllegalStateException e = assertThrows(IllegalStateException.class,
 				() -> rawService().buildRunner(ready));
 		assertTrue(e.getMessage().contains("单合约上限"), e.getMessage());
+	}
+
+	@Test
+	void buildRunnerRejectsKnownOversizedDatasetBeforeReadingCsv() throws Exception {
+		RLTrainingTaskRecord ready = readyRecord();
+		ready.setDataLoadedBars(RLTrainingService.MAX_BARS_TOTAL + 1);
+		IContract ic = mock(IContract.class);
+		when(ic.contract()).thenReturn(mock(org.dromara.northstar.common.model.core.Contract.class));
+		when(mktCenter.getContract(eq(ChannelType.PLAYBACK), anyString())).thenReturn(ic);
+		when(dataManager.load(eq(ready.getTaskId()), any(), anyInt())).thenReturn(List.of());
+
+		IllegalStateException e = assertThrows(IllegalStateException.class,
+				() -> rawService().buildRunner(ready));
+
+		assertTrue(e.getMessage().contains("上限"), e.getMessage());
+		verify(dataManager, never()).load(anyString(), any());
+		verify(dataManager, never()).load(anyString(), any(), anyInt());
 	}
 
 	/* ---------- 删除任务（runner 注册分支）与 resetAll ---------- */

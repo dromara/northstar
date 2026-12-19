@@ -5,7 +5,9 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.time.LocalTime;
+import java.time.ZoneId;
 import java.util.List;
 
 import org.dromara.northstar.common.IDataSource;
@@ -62,6 +64,7 @@ class MarketDataRepoAdapterTest {
 			.contract(c)
 			.actionDay(LocalDate.now())
 			.actionTime(LocalTime.of(21, 1))
+			.actionTimestamp(bar1.actionTimestamp() + 60_000)
 			.tradingDay(date)
 			.channelType(ChannelType.SIM)
 			.interval(Interval.M1)
@@ -71,6 +74,7 @@ class MarketDataRepoAdapterTest {
 			.contract(c)
 			.actionDay(LocalDate.now())
 			.actionTime(LocalTime.of(21, 2))
+			.actionTimestamp(bar1.actionTimestamp() + 120_000)
 			.tradingDay(date)
 			.channelType(ChannelType.SIM)
 			.interval(Interval.M1)
@@ -98,6 +102,43 @@ class MarketDataRepoAdapterTest {
 		assertThat(results.get(0)).isEqualTo(bar1);
 		assertThat(results.get(1)).isEqualTo(bar2);
 		assertThat(results.get(2)).isEqualTo(bar3);
+	}
+
+	@Test
+	void testLoadBarsReturnsChronologicalOrderForOutOfOrderInserts() {
+		IContract contract = mock(IContract.class);
+		when(contract.contract()).thenReturn(c);
+		Bar early = barAt(LocalTime.of(10, 1));
+		Bar middle = barAt(LocalTime.of(10, 2));
+		Bar late = barAt(LocalTime.of(10, 3));
+		repo.insert(late);
+		repo.insert(early);
+		repo.insert(middle);
+
+		List<Bar> results = repo.loadBars(contract, date, date);
+
+		assertThat(results).extracting(Bar::actionTimestamp)
+				.containsExactly(early.actionTimestamp(), middle.actionTimestamp(), late.actionTimestamp());
+	}
+
+	@Test
+	void testInsertIsIdempotentForSameContractAndTimestamp() {
+		IContract contract = mock(IContract.class);
+		when(contract.contract()).thenReturn(c);
+
+		repo.insert(bar1);
+		repo.insert(bar1);
+		List<Bar> results = repo.loadBars(contract, date, date);
+
+		assertThat(results).hasSize(1);
+	}
+
+	private Bar barAt(LocalTime actionTime) {
+		LocalDateTime actionDateTime = LocalDateTime.of(LocalDate.now(), actionTime);
+		return bar1.toBuilder()
+				.actionTime(actionTime)
+				.actionTimestamp(actionDateTime.atZone(ZoneId.systemDefault()).toInstant().toEpochMilli())
+				.build();
 	}
 
 }

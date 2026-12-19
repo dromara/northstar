@@ -809,6 +809,14 @@ public class RLTrainingService implements CommandLineRunner {
 
 	/** 构建 Runner：从本地 CSV 读取各合约全时段数据并缓存于各环境（之后所有 episode 零 I/O） */
 	RLTrainingRunner buildRunner(RLTrainingTaskRecord record) throws Exception {
+		if(record.getDataLoadedBars() > MAX_BARS_TOTAL) {
+			throw new IllegalStateException(String.format(
+					"全部合约数据总量 %d 根超出上限 %d 根，请减少合约数量或缩短训练时段", record.getDataLoadedBars(), MAX_BARS_TOTAL));
+		}
+		if(record.getContracts().size() == 1 && record.getDataLoadedBars() > MAX_BARS_PER_CONTRACT) {
+			throw new IllegalStateException(String.format(
+					"合约数据量 %d 根超出单合约上限 %d 根，请缩短训练时段", record.getDataLoadedBars(), MAX_BARS_PER_CONTRACT));
+		}
 		RLStrategy strategy = findRLStrategy(record.getStrategyClass());
 		modelStore.syncModel(strategy);	// metadata 可重建：启动训练前确保模型级 metadata 与现场 spec 一致
 		LocalDate trainStart = LocalDate.parse(record.getTrainStartDate(), DateTimeConstant.D_FORMAT_FORMATTER);
@@ -819,9 +827,14 @@ public class RLTrainingService implements CommandLineRunner {
 		int idx = 0;
 		long totalBars = 0;
 		for (String unifiedSymbol : record.getContracts()) {
+			long remaining = MAX_BARS_TOTAL - totalBars;
+			if(remaining <= 0) {
+				throw new IllegalStateException(String.format("全部合约数据总量已达到上限 %d 根，请减少合约数量或缩短训练时段", MAX_BARS_TOTAL));
+			}
 			IContract ic = mktCenter.getContract(ChannelType.PLAYBACK, unifiedSymbol);
-			List<Bar> bars = dataManager.load(record.getTaskId(), ic.contract());
-			// M1 数据全量驻留内存：装载前做总量护栏，超出快速失败并给出可操作的调整建议
+			int loadLimit = (int) Math.min(MAX_BARS_PER_CONTRACT, remaining);
+			List<Bar> bars = dataManager.load(record.getTaskId(), ic.contract(), loadLimit);
+			// M1 数据全量驻留内存：按剩余配额边读取边校验，并保留结果清单的二次校验
 			if (bars.size() > MAX_BARS_PER_CONTRACT) {
 				throw new IllegalStateException(String.format(
 						"合约 %s 数据量 %d 根超出单合约上限 %d 根，请缩短训练时段", unifiedSymbol, bars.size(), MAX_BARS_PER_CONTRACT));

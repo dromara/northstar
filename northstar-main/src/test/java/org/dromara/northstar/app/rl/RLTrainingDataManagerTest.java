@@ -61,7 +61,7 @@ class RLTrainingDataManagerTest {
 
 	/** 生成 [from, to] 与 [startDate, dataEnd] 交集内的 M1 bar（3 根/天，降序返回模拟数据源） */
 	private List<Bar> barsForRange(LocalDate from, LocalDate to) {
-		return barsForRange(from, to, LocalDate.now().minusDays(30).plusDays(4));
+		return barsForRange(from, to, LocalDate.now());
 	}
 
 	/** 生成 [from, to] 与 [startDate, dataEnd] 交集内的 M1 bar（3 根/天，降序返回模拟数据源） */
@@ -95,8 +95,8 @@ class RLTrainingDataManagerTest {
 		return bars;
 	}
 
-	/** 数据源只在首个分页周内有数据（降序返回），之后连续空页触发翻页终止 */
-	private void stubOneWeekOfBars(LocalDate startDate) {
+	/** 数据源持续返回到今天的数据，避免正常用例触发提前终止 */
+	private void stubBarsThroughToday() {
 		when(dataSource.getData(eq(contract), eq(Interval.M1), any(LocalDate.class), any(LocalDate.class)))
 				.thenAnswer(inv -> barsForRange(inv.getArgument(2), inv.getArgument(3)));
 	}
@@ -104,11 +104,12 @@ class RLTrainingDataManagerTest {
 	@Test
 	void fetchSaveLoadRoundTrip() throws IOException {
 		LocalDate startDate = LocalDate.now().minusDays(30);
-		stubOneWeekOfBars(startDate);
+		stubBarsThroughToday();
 
 		int written = manager.fetchAndSave(ic, startDate, TASK_ID, "test-task");
 
-		assertEquals(15, written, "5 天 × 3 根 bar");
+		int expectedBars = (int) (java.time.temporal.ChronoUnit.DAYS.between(startDate, LocalDate.now()) + 1) * 3;
+		assertEquals(expectedBars, written, "每天 3 根 bar");
 		assertTrue(manager.dataExists(TASK_ID, SYMBOL), "落盘后应判定数据存在");
 		assertFalse(Files.exists(dataRoot.resolve(TASK_ID).resolve(SYMBOL + ".tmp")), "临时文件应已原子改名");
 
@@ -146,8 +147,21 @@ class RLTrainingDataManagerTest {
 
 		int written = manager.fetchAndSave(ic, startDate, TASK_ID, "test-task");
 
-		assertEquals(15, written);
-		assertEquals(15, manager.load(TASK_ID, contract).size());
+		int expectedBars = (int) (java.time.temporal.ChronoUnit.DAYS.between(startDate, LocalDate.now()) + 1) * 3;
+		assertEquals(expectedBars, written);
+		assertEquals(expectedBars, manager.load(TASK_ID, contract).size());
+	}
+
+	@Test
+	void fetchFailsWhenEmptyPagesTruncateRequestedRange() {
+		LocalDate startDate = LocalDate.now().minusDays(60);
+		LocalDate dataEnd = startDate.plusDays(4);
+		when(dataSource.getData(eq(contract), eq(Interval.M1), any(LocalDate.class), any(LocalDate.class)))
+				.thenAnswer(inv -> barsForRange(inv.getArgument(2), inv.getArgument(3), dataEnd));
+
+		assertThrows(IllegalStateException.class,
+				() -> manager.fetchAndSave(ic, startDate, TASK_ID, "test-task"));
+		assertFalse(manager.dataExists(TASK_ID, SYMBOL), "提前截断的数据不能被标记为完整就绪");
 	}
 
 	@Test
@@ -165,19 +179,30 @@ class RLTrainingDataManagerTest {
 		assertTrue(e.getMessage().contains("数据文件不存在"));
 	}
 
+	@Test
+	void loadRejectsDataBeyondAssignedQuota() throws IOException {
+		LocalDate startDate = LocalDate.now().minusDays(7);
+		stubBarsThroughToday();
+		manager.fetchAndSave(ic, startDate, TASK_ID, "test-task");
+
+		IllegalStateException e = assertThrows(IllegalStateException.class,
+				() -> manager.load(TASK_ID, contract, 1));
+		assertTrue(e.getMessage().contains("装载上限"), e.getMessage());
+	}
+
 	/* ---------- 跨任务数据复用 ---------- */
 
 	@Test
 	void probeRangeReadsFirstAndLastDataLine() throws IOException {
 		LocalDate startDate = LocalDate.now().minusDays(30);
-		stubOneWeekOfBars(startDate);
+		stubBarsThroughToday();
 		manager.fetchAndSave(ic, startDate, TASK_ID, "test-task");
 
 		RLTrainingDataManager.CsvRange range = manager.probeRange(TASK_ID, SYMBOL);
 
 		assertNotNull(range);
 		assertEquals(startDate, range.firstDay());
-		assertEquals(startDate.plusDays(4), range.lastDay());
+		assertEquals(LocalDate.now(), range.lastDay());
 		List<Bar> bars = manager.load(TASK_ID, contract);
 		assertEquals(bars.get(bars.size() - 1).actionTimestamp(), range.lastTs(), "末行时间戳应取自最后一根 bar");
 	}
