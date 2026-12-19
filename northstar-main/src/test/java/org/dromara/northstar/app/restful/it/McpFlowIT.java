@@ -122,6 +122,29 @@ class McpFlowIT extends RestE2ESupport {
 	}
 
 	@Test
+	void unknownMarketContractReturnsInvalidArgument() throws Exception {
+		String unknownContract = "NOPE@SHFE@FUTURES@PLAYBACK";
+		for (String tool : List.of("northstar_market_range_bars", "northstar_market_chart")) {
+			Map<String, Object> arguments = new java.util.LinkedHashMap<>();
+			arguments.put("contractId", unknownContract);
+			arguments.put("interval", "1m");
+			arguments.put("fromTime", 1728348600000L);
+			arguments.put("toTime", 1728351900000L);
+			if (tool.equals("northstar_market_range_bars")) {
+				arguments.put("limit", 5);
+			} else {
+				arguments.put("indicators", List.of(Map.of("type", "EMA", "params", Map.of("period", 20))));
+			}
+
+			JsonNode result = client.callTool(tool, arguments);
+
+			assertThat(result.path("isError").asBoolean()).as(result.toString()).isTrue();
+			assertThat(result.path("structuredContent").path("code").asText()).isEqualTo("INVALID_ARGUMENT");
+			assertThat(result.path("structuredContent").path("message").asText()).contains(unknownContract);
+		}
+	}
+
+	@Test
 	void simOrderLifecycleUsesRealMcpCallsAndDeduplicates() throws Exception {
 		createSimGateways();
 		client.callSuccess("northstar_sim_money_io", Map.of("gatewayId", ACC_GW_ID, "amount", 1000000));

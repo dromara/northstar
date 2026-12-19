@@ -26,14 +26,28 @@ class McpChartViewTest {
 	}
 
 	@Test
-	void keepsFullChartWhenBelowLimit() {
-		ChartVO chart = chart(3);
+	void clipsIndicatorSeriesToBarsWhenBelowLimit() {
+		ChartVO chart = chart(1);
 
 		McpChartView view = McpChartView.of(chart, 3);
 
 		assertThat(view.bars()).hasSize(3);
-		assertThat(view.indicators().getFirst().data()).hasSize(4);
+		assertThat(view.indicators().getFirst().data())
+				.extracting(TimeSeriesValue::getTimestamp).containsExactly(1000L, 2000L, 3000L);
 		assertThat(view.total()).isEqualTo(3);
+		assertThat(view.truncated()).isFalse();
+	}
+
+	@Test
+	void omitsIndicatorsWhenChartHasNoBars() {
+		ChartVO chart = new ChartVO(List.of(),
+				List.of(new IndicatorVO(null, List.of(new TimeSeriesValue(1, 1000)))));
+
+		McpChartView view = McpChartView.of(chart, 3);
+
+		assertThat(view.bars()).isEmpty();
+		assertThat(view.indicators()).isEmpty();
+		assertThat(view.total()).isZero();
 		assertThat(view.truncated()).isFalse();
 	}
 

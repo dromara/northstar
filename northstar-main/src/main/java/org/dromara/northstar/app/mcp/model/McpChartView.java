@@ -16,11 +16,9 @@ public record McpChartView(
 	public static McpChartView of(ChartVO chart, int limit) {
 		List<BarVO> bars = chart.bars().stream().limit(limit).toList();
 		int total = chart.bars().size();
-		if (bars.size() == total) {
-			return new McpChartView(bars, chart.indicators(), total, false);
-		}
+		boolean truncated = bars.size() < total;
 		if (bars.isEmpty()) {
-			return new McpChartView(bars, List.of(), total, true);
+			return new McpChartView(bars, List.of(), total, truncated);
 		}
 		long from = bars.getFirst().getTimestamp();
 		long to = bars.getLast().getTimestamp();
@@ -29,6 +27,6 @@ public record McpChartView(
 						.filter(value -> value.getTimestamp() >= from && value.getTimestamp() <= to)
 						.toList()))
 				.toList();
-		return new McpChartView(bars, indicators, total, true);
+		return new McpChartView(bars, indicators, total, truncated);
 	}
 }

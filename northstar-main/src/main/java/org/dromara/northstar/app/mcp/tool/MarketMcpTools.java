@@ -1,6 +1,8 @@
 package org.dromara.northstar.app.mcp.tool;
 
+import java.math.BigDecimal;
 import java.util.List;
+import java.util.Map;
 import java.util.concurrent.TimeUnit;
 
 import org.dromara.northstar.app.mcp.config.McpComponent;
@@ -14,6 +16,7 @@ import org.dromara.northstar.app.mcp.support.McpIndicatorSemantics;
 import org.dromara.northstar.app.mcp.support.McpToolExecutor;
 import org.dromara.northstar.app.mcp.support.McpValidation;
 import org.dromara.northstar.app.service.ChartDataService;
+import org.dromara.northstar.app.service.IndicatorTypeService;
 import org.dromara.northstar.app.service.MarketDataService;
 import org.dromara.northstar.common.constant.ChannelType;
 import org.dromara.northstar.common.constant.DateTimeConstant;
@@ -36,14 +39,17 @@ public class MarketMcpTools {
 	private final MarketDataService marketDataService;
 	private final ChartDataService chartDataService;
 	private final MarketCenter marketCenter;
+	private final IndicatorTypeService indicatorTypeService;
 	private final McpToolExecutor executor;
 	private final McpProperties properties;
 
 	public MarketMcpTools(MarketDataService marketDataService, ChartDataService chartDataService,
-			MarketCenter marketCenter, McpToolExecutor executor, McpProperties properties) {
+			MarketCenter marketCenter, IndicatorTypeService indicatorTypeService, McpToolExecutor executor,
+			McpProperties properties) {
 		this.marketDataService = marketDataService;
 		this.chartDataService = chartDataService;
 		this.marketCenter = marketCenter;
+		this.indicatorTypeService = indicatorTypeService;
 		this.executor = executor;
 		this.properties = properties;
 	}
@@ -87,22 +93,12 @@ public class MarketMcpTools {
 			@McpToolParam(description = "周期别名，如 1m、15m、1h、1d") String interval,
 			@McpToolParam(description = "开始时间 epoch 毫秒") Long fromTime,
 			@McpToolParam(description = "结束时间 epoch 毫秒") Long toTime,
-			@McpToolParam(required = false, description = "完整指标规格列表，与前端 IndicatorSpec 一致；增减指标需提交完整新列表，空列表不返回指标") List<IndicatorSpec> indicators,
+			@McpToolParam(required = false, description = "完整指标规格列表，与前端 IndicatorSpec 一致；类型须来自 northstar_indicator_types，EMA.period 必须为正整数；增减指标需提交完整新列表，空列表不返回指标") List<IndicatorSpec> indicators,
 			@McpToolParam(required = false, description = "最大返回 K 线条数，指标序列按相同时间窗裁剪") Integer limit) {
 		String target = contractId == null ? "unknown" : contractId;
 		return executor.execute(context, "northstar_market_chart", McpScope.READ, target, () -> {
 			validateTimeRange(contractId, interval, fromTime, toTime);
-			if (indicators != null && indicators.size() > MAX_INDICATORS_PER_REQUEST) {
-				throw McpToolException.invalidArgument("单次最多查询 " + MAX_INDICATORS_PER_REQUEST + " 个指标");
-			}
-			if (indicators != null) {
-				indicators.forEach(spec -> {
-					if (spec == null) {
-						throw McpToolException.invalidArgument("指标规格不能为空");
-					}
-					McpValidation.requireText(spec.type(), "indicators.type");
-				});
-			}
+			validateIndicators(indicators);
 			int size = McpValidation.limit(limit, properties.getMaxBarsPerResponse(), properties.getMaxBarsPerResponse());
 			Interval barInterval = Interval.fromAlias(interval);
 			IContract contract = marketCenter.getContract(Identifier.of(contractId));
@@ -111,6 +107,47 @@ public class MarketMcpTools {
 					: chartDataService.chart(contractId, barInterval, fromTime, toTime, indicators);
 			return McpChartView.of(chart, size);
 		});
+	}
+
+	private void validateIndicators(List<IndicatorSpec> indicators) {
+		if (indicators == null) {
+			return;
+		}
+		if (indicators.size() > MAX_INDICATORS_PER_REQUEST) {
+			throw McpToolException.invalidArgument("单次最多查询 " + MAX_INDICATORS_PER_REQUEST + " 个指标");
+		}
+		for (int i = 0; i < indicators.size(); i++) {
+			IndicatorSpec spec = indicators.get(i);
+			if (spec == null) {
+				throw McpToolException.invalidArgument("指标规格不能为空");
+			}
+			String type = McpValidation.requireText(spec.type(), "indicators.type");
+			if (indicatorTypeService.of(type).isEmpty()) {
+				throw McpToolException.invalidArgument("不支持的指标类型[" + type + "]，可用类型请查询 northstar_indicator_types");
+			}
+			if ("EMA".equalsIgnoreCase(type.trim())) {
+				validateEmaPeriod(spec.params(), i);
+			}
+		}
+	}
+
+	private void validateEmaPeriod(Map<String, Object> params, int index) {
+		if (params == null) {
+			return;
+		}
+		String key = params.get("period") != null ? "period" : "p1";
+		Object value = params.get(key);
+		if (value == null) {
+			return;
+		}
+		String field = "indicators[" + index + "].params." + key;
+		try {
+			if (new BigDecimal(value.toString().trim()).intValueExact() < 1) {
+				throw McpToolException.invalidArgument(field + " 必须是正整数");
+			}
+		} catch (NumberFormatException | ArithmeticException e) {
+			throw McpToolException.invalidArgument(field + " 必须是正整数");
+		}
 	}
 
 	private void validateTimeRange(String contractId, String interval, Long fromTime, Long toTime) {

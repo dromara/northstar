@@ -1,7 +1,6 @@
 package org.dromara.northstar.app.mcp.support;
 
 import java.util.Map;
-import java.util.NoSuchElementException;
 import java.util.concurrent.Callable;
 import java.util.function.Supplier;
 
@@ -9,6 +8,8 @@ import org.dromara.northstar.app.mcp.config.McpComponent;
 import org.dromara.northstar.app.mcp.security.McpAuthorizationService;
 import org.dromara.northstar.app.mcp.security.McpPrincipal;
 import org.dromara.northstar.app.mcp.security.McpScope;
+import org.dromara.northstar.common.exception.NoSuchContractException;
+import org.dromara.northstar.common.exception.NoSuchElementException;
 import org.dromara.northstar.common.exception.TradeException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -82,7 +83,10 @@ public class McpToolExecutor {
 		if (error instanceof McpToolException mcpError) {
 			return mcpError.code();
 		}
-		if (error instanceof NoSuchElementException) {
+		if (error instanceof NoSuchContractException) {
+			return McpErrorCode.INVALID_ARGUMENT;
+		}
+		if (error instanceof NoSuchElementException || error instanceof java.util.NoSuchElementException) {
 			return McpErrorCode.NOT_FOUND;
 		}
 		if (error instanceof IllegalArgumentException) {

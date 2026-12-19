@@ -20,6 +20,7 @@ import org.dromara.northstar.app.mcp.security.McpScope;
 import org.dromara.northstar.app.mcp.support.McpAuditLogger;
 import org.dromara.northstar.app.mcp.support.McpToolExecutor;
 import org.dromara.northstar.app.service.ChartDataService;
+import org.dromara.northstar.app.service.IndicatorTypeService;
 import org.dromara.northstar.app.service.MarketDataService;
 import org.dromara.northstar.common.constant.ChannelType;
 import org.dromara.northstar.common.constant.Interval;
@@ -37,6 +38,7 @@ import org.springframework.test.util.ReflectionTestUtils;
 
 import io.modelcontextprotocol.common.McpTransportContext;
 import io.modelcontextprotocol.spec.McpSchema.CallToolResult;
+import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
 class MarketMcpToolsTest {
@@ -65,7 +67,7 @@ class MarketMcpToolsTest {
 		McpPrincipal principal = new McpPrincipal("reader", Set.of(McpScope.READ), "request");
 		McpAuthorizationService authorization = mock(McpAuthorizationService.class);
 		McpToolExecutor executor = new McpToolExecutor(authorization, mock(McpAuditLogger.class), new JsonMapper());
-		tools = new MarketMcpTools(marketDataService, chartDataService, marketCenter, executor, properties);
+		tools = new MarketMcpTools(marketDataService, chartDataService, marketCenter, new IndicatorTypeService(), executor, properties);
 		context = mock(McpSyncRequestContext.class);
 		when(context.transportContext()).thenReturn(McpTransportContext.create(
 				Map.of(McpAuthorizationService.PRINCIPAL_KEY, principal)));
@@ -86,6 +88,46 @@ class MarketMcpToolsTest {
 				.extracting(value -> value.getTimestamp())
 				.containsExactly(BASE + 120_000, BASE + 180_000, BASE + 240_000);
 		assertThat(chart.indicators().getFirst().metadata().getName()).isEqualTo("EMA2");
+	}
+
+	@Test
+	void chartReturnsNoIndicatorsWhenVisibleWindowHasNoBars() {
+		CallToolResult result = tools.chart(context, CONTRACT_ID, "1m", BASE + 300_000, BASE + 360_000,
+				List.of(new IndicatorSpec("EMA", Map.of("period", 2))), 100);
+
+		assertThat(result.isError()).isFalse();
+		McpChartView chart = (McpChartView) result.structuredContent();
+		assertThat(chart.bars()).isEmpty();
+		assertThat(chart.indicators()).isEmpty();
+		assertThat(chart.total()).isZero();
+		assertThat(chart.truncated()).isFalse();
+	}
+
+	@Test
+	void chartRejectsInvalidEmaPeriods() {
+		for (Object period : List.of(0, -1, "not-a-number")) {
+			CallToolResult result = tools.chart(context, CONTRACT_ID, "1m", 1728348600000L, 1728351900000L,
+					List.of(new IndicatorSpec("EMA", Map.of("period", period))), 100);
+
+			assertInvalidArgument(result, "period");
+		}
+	}
+
+	@Test
+	void chartRejectsUnsupportedIndicatorType() {
+		CallToolResult result = tools.chart(context, CONTRACT_ID, "1m", 1728348600000L, 1728351900000L,
+				List.of(new IndicatorSpec("ATR", Map.of("period", 14))), 100);
+
+		assertInvalidArgument(result, "ATR");
+		JsonNode error = new JsonMapper().valueToTree(result.structuredContent());
+		assertThat(error.path("message").asText()).contains("northstar_indicator_types");
+	}
+
+	private void assertInvalidArgument(CallToolResult result, String expectedMessagePart) {
+		assertThat(result.isError()).isTrue();
+		JsonNode error = new JsonMapper().valueToTree(result.structuredContent());
+		assertThat(error.path("code").asText()).isEqualTo("INVALID_ARGUMENT");
+		assertThat(error.path("message").asText()).contains(expectedMessagePart);
 	}
 
 	private List<Bar> bars(Contract contract) {

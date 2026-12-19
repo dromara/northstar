@@ -147,6 +147,23 @@ class ChartDataServiceTest {
 	}
 
 	@Test
+	void playbackRangeChartShouldNotReturnWarmupIndicatorsWhenVisibleWindowIsEmpty() {
+		List<Bar> warmupBars = bars(300);
+		long from = 1_733_801_460_000L;
+		long to = 1_733_808_600_000L;
+		when(playbackService.getRangeBars(eq(CONTRACT_ID), eq(Interval.M1), anyLong(), eq(to)))
+				.thenReturn(warmupBars);
+
+		ChartVO vo = service.playbackChart(CONTRACT_ID, Interval.M1, from, to, List.of(
+				new IndicatorSpec("EMA", Map.of("period", 20)),
+				new IndicatorSpec("MACD", Map.of("short", 12, "long", 26, "signal", 9)),
+				new IndicatorSpec("BOLL", Map.of("period", 20, "multiplier", 2))));
+
+		assertThat(vo.bars()).isEmpty();
+		assertThat(vo.indicators()).isEmpty();
+	}
+
+	@Test
 	void playbackPreloadChartUsesFullSeriesWithoutTrim() {
 		List<Bar> allBars = bars(60);
 		when(playbackService.getPreloadBars(CONTRACT_ID, Interval.M1)).thenReturn(allBars);

@@ -97,8 +97,11 @@ public class ChartDataService {
 						.interval(interval.getAlias())
 						.build())
 				.toList();
+		if (displayBars.isEmpty()) {
+			return new ChartVO(barVOs, List.of());
+		}
 		Contract contract = marketCenter.getContract(Identifier.of(contractId)).contract();
-		Long indicatorCutoff = displayBars.isEmpty() ? null : displayBars.get(0).actionTimestamp();
+		long indicatorCutoff = displayBars.getFirst().actionTimestamp();
 		return new ChartVO(barVOs, indicatorCalculator.calculate(contract, interval, bars, specs, indicatorCutoff));
 	}
 
