@@ -1,0 +1,24 @@
+{
+  "name": "northstar-dsh-mcp",
+  "version": "1.0.0",
+  "description": "Northstar MCP configuration bundle for DeepSeek Harness.",
+  "type": "module",
+  "license": "GPL-3.0-only",
+  "files": [
+    "cordis.patch.yml"
+  ],
+  "engines": {
+    "dsh": ">=0.1.5-rc.2 <0.4.0"
+  },
+  "keywords": [
+    "dsh-plugin",
+    "mcp",
+    "northstar",
+    "deepseek-harness"
+  ],
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    }
+  }
+}

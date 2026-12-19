@@ -187,6 +187,7 @@ token 一次性消费，跨 Agent、参数变化、过期或重复使用都会�
 - 工具成功返回 `structuredContent` 和 JSON 文本；业务失败以 `isError=true` 返回稳定错误码和安全消息。
 - `northstar_trade_plan_save` / `northstar_trade_plan_remove` 仅允许修改或删除由 MCP 创建的交易计划，人工创建的计划会被拒绝；来源校验与计划变更在同一同步边界内完成，已有计划按实际绑定账户判定交易权限。
 - 复盘批注、总结确认、AI 策略维护及所有外部大模型调用要求 `write`；总结起草仅生成 `DRAFT`，策略蒸馏保存策略及冻结案例，入场分析仅供一次性参考且不落库。模型目录与平台信息不包含 API Key。
+- 服务成功启动后，控制台与主日志输出 endpoint、协议、客户端数量、实盘开关及来源白名单，不包含 token 或客户端配置原文。
 - 审计文件为 `logs/MCP/Audit_yyyy-MM-dd.<序号>.log`，采用单行 JSON 记录 clientId、requestId、工具、目标、结果和耗时，动态字段中的换行与控制字符由序列化器转义；单文件上限 100MB、总量上限 2GB，认证失败日志按来源限频。敏感配置与 token 不写入审计。
 
 下单时 `originOrderId` 必填。以 `(clientId, originOrderId)` 防止并发和网络重试造成重复委托：相同参数返回首次 `ACCEPTED`，相同 ID 不同参数返回 `REQUEST_ID_CONFLICT`。`ACCEPTED` 表示请求已交给网关，成交状态需继续查询账户或订单。

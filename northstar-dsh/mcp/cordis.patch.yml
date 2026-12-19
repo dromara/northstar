@@ -1,0 +1,12 @@
+- insert:
+    - id: mcp-northstar
+      name: '@deepseek-ai/dsh-mcp-client'
+      disabled: !!js '!process.env.NORTHSTAR_MCP_TOKEN?.trim()'
+      config:
+        serverName: northstar
+        transport: streamable-http
+        url: !!js '(process.env.NORTHSTAR_MCP_URL?.trim() || "http://127.0.0.1/mcp")'
+        headers:
+          Authorization: !!js '`Bearer ${(process.env.NORTHSTAR_MCP_TOKEN || "").trim()}`'
+        toolCallTimeoutMs: 180000
+        failOnStartupError: false

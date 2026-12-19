@@ -37,11 +37,12 @@ northstar/
 ├── northstar-main/                 # Spring Boot 主应用、REST、MCP、持久化、事件处理、模组运行时
 ├── northstar-monitor-next/         # Vue 3 监控台，独立 Git 仓库/子模块
 ├── northstar-doc/                  # VitePress 用户文档站点
+├── northstar-dsh/                  # DeepSeek Harness 集成；mcp/ 为 Northstar MCP 配置型 bundle
 ├── docs/                           # 独立设计稿，例如智能手工交易设计；不等同于已实现功能
 └── northstar-dist/                 # 可执行 jar 输出目录，不是 Maven 模块
 ```
 
-根 `pom.xml` 聚合七个 Maven 模块：`northstar-api`、两个网关模块、`northstar-strategy-example`、`northstar-rl`、`northstar-copilot`、`northstar-main`。前端和文档站点不参与 Maven 聚合。
+根 `pom.xml` 聚合七个 Maven 模块：`northstar-api`、两个网关模块、`northstar-strategy-example`、`northstar-rl`、`northstar-copilot`、`northstar-main`。前端、文档站点和 dsh 集成插件不参与 Maven 聚合。
 
 `northstar-main` 依赖 API、RL、SIM、PLAYBACK、策略示例和 Copilot 模块，并通过 `spring-ai-starter-mcp-server-webmvc` 内嵌 MCP Server；RL 训练的 AI 报告与指标问答复用 Copilot 的多平台大模型接入。
 
@@ -329,7 +330,7 @@ API Key 通过 `KIMI_API_KEY`、`DEEPSEEK_API_KEY`、`MINIMAX_API_KEY`、`GLM_AP
 | `northstar.mcp.max-bars-per-response` | `NS_MCP_MAX_BARS_PER_RESPONSE` | `1000` |
 | `northstar.mcp.max-market-query-range-days` | `NS_MCP_MAX_MARKET_QUERY_RANGE_DAYS` | `92` |
 
-MCP 审计日志位于 `logs/MCP/Audit_yyyy-MM-dd.<序号>.log`，采用单行 JSON 格式，保留 30 天，单文件上限 100MB、总量上限 2GB，认证失败日志按来源限频。静态 Bearer 配置只通过环境变量注入，不能写入源码或日志。
+MCP 成功启动后会在控制台和主日志输出 endpoint、协议、客户端数量、实盘开关及来源白名单，不包含 token 或客户端配置原文。MCP 审计日志位于 `logs/MCP/Audit_yyyy-MM-dd.<序号>.log`，采用单行 JSON 格式，保留 30 天，单文件上限 100MB、总量上限 2GB，认证失败日志按来源限频。静态 Bearer 配置只通过环境变量注入，不能写入源码或日志。
 
 ## 7. 开发约定
 
