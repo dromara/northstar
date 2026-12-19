@@ -3,10 +3,9 @@ package org.dromara.northstar.gateway.mktdata;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.LocalTime;
+import java.util.Collections;
 import java.util.List;
 import java.util.Set;
-import java.util.concurrent.ConcurrentLinkedQueue;
-import java.util.concurrent.CountDownLatch;
 import java.util.function.Function;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -169,124 +168,134 @@ public class NorthstarDataSource implements IDataSource{
 
 	@Override
 	public List<Contract> getAllContracts() {
-		ConcurrentLinkedQueue<Contract> results = new ConcurrentLinkedQueue<>();
-		CountDownLatch cdl = new CountDownLatch(Integer.bitCount(defaultMode));
-		
-		if(has(CN_FUTURES)) {			
-			Thread.startVirtualThread(() -> {
-				try {
-					Function<ContractDTO, Contract> mapper = makeConvertFn(ProductClassEnum.FUTURES, CurrencyEnum.CNY);
-					List<Contract> result = dataMgr.getCnFutureContracts().stream().map(mapper).toList();
-					results.addAll(result);
-					log.info("加载国内期货合约：{}个", result.size());
-				} catch(Exception e) {
-					log.warn("国内期货合约加载失败：{}", e.getMessage());
-				} finally {
-					cdl.countDown();
-				}
-			});
-		}
-		
-		if(has(US_STOCKS)) {
-			Thread.startVirtualThread(() -> {
-				try {
-					Function<ContractDTO, Contract> mapper = makeConvertFn(ProductClassEnum.EQUITY, CurrencyEnum.USD);
-					List<Contract> result = dataMgr.getUsStocksContracts().stream().map(mapper).toList();
-					results.addAll(result);
-					log.info("加载美股合约：{}个", result.size());
-				} catch(Exception e) {
-					log.warn("美股合约加载失败：{}", e.getMessage());
-				} finally {
-					cdl.countDown();
-				}
-			});
-		}
-		
-		if(has(US_ETF)) {
-			Thread.startVirtualThread(() -> {
-				try {
-					Function<ContractDTO, Contract> mapper = makeConvertFn(ProductClassEnum.ETF, CurrencyEnum.USD);
-					List<Contract> result = dataMgr.getUsETFContracts().stream().map(mapper).toList();
-					results.addAll(result);
-					log.info("加载美股ETF合约：{}个", result.size());
-				} catch(Exception e) {
-					log.warn("美股ETF合约加载失败：{}", e.getMessage());
-				} finally {
-					cdl.countDown();
-				}
-			});
-		}
-		
-		if(has(FOREX)) {
-			Thread.startVirtualThread(() -> {
-				try {
-					Function<ContractDTO, Contract> mapper = makeConvertFn(ProductClassEnum.FOREX, CurrencyEnum.USD);
-					List<Contract> result = dataMgr.getForexContracts().stream().map(mapper).toList();
-					results.addAll(result);
-					log.info("加载外汇合约：{}个", result.size());
-				} catch(Exception e) {
-					log.warn("外汇合约加载失败：{}", e.getMessage());
-				} finally {
-					cdl.countDown();
-				}
-			});
-		}
-		
-		if(has(HK_STOCKS)) {
-			Thread.startVirtualThread(() -> {
-				try {
-					Function<ContractDTO, Contract> mapper = makeConvertFn(ProductClassEnum.EQUITY, CurrencyEnum.HKD);
-					List<Contract> result = dataMgr.getHkStocksContracts().stream().map(mapper).toList();
-					results.addAll(result);
-					log.info("加载港股合约：{}个", result.size());
-				} catch(Exception e) {
-					log.warn("港股合约加载失败：{}", e.getMessage());
-				} finally {
-					cdl.countDown();
-				}
-			});
-		}
-		
-		if(has(CN_STOCKS)) {
-			Thread.startVirtualThread(() -> {
-				try {
-					Function<ContractDTO, Contract> mapper = makeConvertFn(ProductClassEnum.EQUITY, CurrencyEnum.CNY);
-					List<Contract> result = dataMgr.getCnStocksContracts().stream().map(mapper).toList();
-					results.addAll(result);
-					log.info("加载A股合约：{}个", result.size());
-				} catch(Exception e) {
-					log.warn("A股合约加载失败：{}", e.getMessage());
-				} finally {
-					cdl.countDown();
-				}
-			});
-		}
-		
-		if(has(CRYPTO)) {
-			Thread.startVirtualThread(() -> {
-				try {
-					Function<ContractDTO, Contract> futMapper = makeConvertFn(ProductClassEnum.SWAP, CurrencyEnum.USDT);
-					List<Contract> swapResult = dataMgr.getCryptoContracts()
-							.stream()
-							.map(futMapper)
-							.toList();
-					results.addAll(swapResult);
-					log.info("加载加密货币合约：{}个", swapResult.size());
-				} catch(Exception e) {
-					log.warn("加密货币合约加载失败：{}", e.getMessage());
-				} finally {
-					cdl.countDown();
-				}
-			});
-		}
-		
 		try {
-			cdl.await();
-		} catch (InterruptedException e) {
-			log.warn("中断等待");
+			Function<ContractDTO, Contract> mapper = makeConvertFn(ProductClassEnum.FUTURES, CurrencyEnum.CNY);
+			List<Contract> result = dataMgr.getCnFutureContracts().stream().map(mapper).toList();
+			log.info("加载国内期货合约：{}个", result.size());
+			return result;
+		} catch(Exception e) {
+			log.warn("国内期货合约加载失败：{}", e.getMessage());
+			return Collections.emptyList();
 		}
 		
-		return results.stream().toList();
+//		ConcurrentLinkedQueue<Contract> results = new ConcurrentLinkedQueue<>();
+//		CountDownLatch cdl = new CountDownLatch(Integer.bitCount(defaultMode));
+//		
+//		if(has(CN_FUTURES)) {			
+//			Thread.startVirtualThread(() -> {
+//				try {
+//					Function<ContractDTO, Contract> mapper = makeConvertFn(ProductClassEnum.FUTURES, CurrencyEnum.CNY);
+//					List<Contract> result = dataMgr.getCnFutureContracts().stream().map(mapper).toList();
+//					results.addAll(result);
+//					log.info("加载国内期货合约：{}个", result.size());
+//				} catch(Exception e) {
+//					log.warn("国内期货合约加载失败：{}", e.getMessage());
+//				} finally {
+//					cdl.countDown();
+//				}
+//			});
+//		}
+//		
+//		if(has(US_STOCKS)) {
+//			Thread.startVirtualThread(() -> {
+//				try {
+//					Function<ContractDTO, Contract> mapper = makeConvertFn(ProductClassEnum.EQUITY, CurrencyEnum.USD);
+//					List<Contract> result = dataMgr.getUsStocksContracts().stream().map(mapper).toList();
+//					results.addAll(result);
+//					log.info("加载美股合约：{}个", result.size());
+//				} catch(Exception e) {
+//					log.warn("美股合约加载失败：{}", e.getMessage());
+//				} finally {
+//					cdl.countDown();
+//				}
+//			});
+//		}
+//		
+//		if(has(US_ETF)) {
+//			Thread.startVirtualThread(() -> {
+//				try {
+//					Function<ContractDTO, Contract> mapper = makeConvertFn(ProductClassEnum.ETF, CurrencyEnum.USD);
+//					List<Contract> result = dataMgr.getUsETFContracts().stream().map(mapper).toList();
+//					results.addAll(result);
+//					log.info("加载美股ETF合约：{}个", result.size());
+//				} catch(Exception e) {
+//					log.warn("美股ETF合约加载失败：{}", e.getMessage());
+//				} finally {
+//					cdl.countDown();
+//				}
+//			});
+//		}
+//		
+//		if(has(FOREX)) {
+//			Thread.startVirtualThread(() -> {
+//				try {
+//					Function<ContractDTO, Contract> mapper = makeConvertFn(ProductClassEnum.FOREX, CurrencyEnum.USD);
+//					List<Contract> result = dataMgr.getForexContracts().stream().map(mapper).toList();
+//					results.addAll(result);
+//					log.info("加载外汇合约：{}个", result.size());
+//				} catch(Exception e) {
+//					log.warn("外汇合约加载失败：{}", e.getMessage());
+//				} finally {
+//					cdl.countDown();
+//				}
+//			});
+//		}
+//		
+//		if(has(HK_STOCKS)) {
+//			Thread.startVirtualThread(() -> {
+//				try {
+//					Function<ContractDTO, Contract> mapper = makeConvertFn(ProductClassEnum.EQUITY, CurrencyEnum.HKD);
+//					List<Contract> result = dataMgr.getHkStocksContracts().stream().map(mapper).toList();
+//					results.addAll(result);
+//					log.info("加载港股合约：{}个", result.size());
+//				} catch(Exception e) {
+//					log.warn("港股合约加载失败：{}", e.getMessage());
+//				} finally {
+//					cdl.countDown();
+//				}
+//			});
+//		}
+//		
+//		if(has(CN_STOCKS)) {
+//			Thread.startVirtualThread(() -> {
+//				try {
+//					Function<ContractDTO, Contract> mapper = makeConvertFn(ProductClassEnum.EQUITY, CurrencyEnum.CNY);
+//					List<Contract> result = dataMgr.getCnStocksContracts().stream().map(mapper).toList();
+//					results.addAll(result);
+//					log.info("加载A股合约：{}个", result.size());
+//				} catch(Exception e) {
+//					log.warn("A股合约加载失败：{}", e.getMessage());
+//				} finally {
+//					cdl.countDown();
+//				}
+//			});
+//		}
+//		
+//		if(has(CRYPTO)) {
+//			Thread.startVirtualThread(() -> {
+//				try {
+//					Function<ContractDTO, Contract> futMapper = makeConvertFn(ProductClassEnum.SWAP, CurrencyEnum.USDT);
+//					List<Contract> swapResult = dataMgr.getCryptoContracts()
+//							.stream()
+//							.map(futMapper)
+//							.toList();
+//					results.addAll(swapResult);
+//					log.info("加载加密货币合约：{}个", swapResult.size());
+//				} catch(Exception e) {
+//					log.warn("加密货币合约加载失败：{}", e.getMessage());
+//				} finally {
+//					cdl.countDown();
+//				}
+//			});
+//		}
+//		
+//		try {
+//			cdl.await();
+//		} catch (InterruptedException e) {
+//			log.warn("中断等待");
+//		}
+//		
+//		return results.stream().toList();
 	}
 	
 	private Function<ContractDTO, Contract> makeConvertFn(ProductClassEnum productClass, CurrencyEnum currency){

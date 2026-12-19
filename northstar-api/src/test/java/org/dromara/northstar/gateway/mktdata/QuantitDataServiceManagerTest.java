@@ -34,13 +34,6 @@ class QuantitDataServiceManagerTest {
 	}
 	
 	@Test
-	void testGetCryptoContracts() {
-		List<ContractDTO> rs = mgr.getCryptoContracts();
-		assertThat(rs).isNotEmpty();
-		rs.forEach(c -> assertThat(c.getUsingStartTimeInBar()).isTrue());
-	}
-	
-	@Test
 	void testGetCalendarCN() {
 		List<HolidayDTO> rs = mgr.getHolidays(2024);
 		assertThat(rs).isNotNull();

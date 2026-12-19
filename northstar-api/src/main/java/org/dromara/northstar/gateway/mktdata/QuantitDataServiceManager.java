@@ -39,35 +39,35 @@ public class QuantitDataServiceManager {
 		return extract(restTemplate.exchange("/dataservice/contracts/pb/future/cn", HttpMethod.GET, null, GENIC_MSG_TYPE), ContractDTO.class);
 	}
 	
-	@Retryable(maxAttempts = 2, backoff = @Backoff(delay = 1000))
-	public List<ContractDTO> getForexContracts() {
-		return extract(restTemplate.exchange("/dataservice/contracts/pb/forex", HttpMethod.GET, null, GENIC_MSG_TYPE), ContractDTO.class);
-	}
-	
-	@Retryable(maxAttempts = 2, backoff = @Backoff(delay = 1000))
-	public List<ContractDTO> getCryptoContracts() {
-		return extract(restTemplate.exchange("/dataservice/contracts/pb/crypto", HttpMethod.GET, null, GENIC_MSG_TYPE), ContractDTO.class);
-	}
-	
-	@Retryable(maxAttempts = 2, backoff = @Backoff(delay = 1000))
-	public List<ContractDTO> getUsStocksContracts() {
-		return extract(restTemplate.exchange("/dataservice/contracts/pb/stocks/us", HttpMethod.GET, null, GENIC_MSG_TYPE), ContractDTO.class);
-	}
-	
-	@Retryable(maxAttempts = 2, backoff = @Backoff(delay = 1000))
-	public List<ContractDTO> getUsETFContracts() {
-		return extract(restTemplate.exchange("/dataservice/contracts/pb/etf/us", HttpMethod.GET, null, GENIC_MSG_TYPE), ContractDTO.class);
-	}
-	
-	@Retryable(maxAttempts = 2, backoff = @Backoff(delay = 1000))
-	public List<ContractDTO> getCnStocksContracts() {
-		return extract(restTemplate.exchange("/dataservice/contracts/pb/stocks/cn", HttpMethod.GET, null, GENIC_MSG_TYPE), ContractDTO.class);
-	}
-	
-	@Retryable(maxAttempts = 2, backoff = @Backoff(delay = 1000))
-	public List<ContractDTO> getHkStocksContracts() {
-		return extract(restTemplate.exchange("/dataservice/contracts/pb/stocks/hk", HttpMethod.GET, null, GENIC_MSG_TYPE), ContractDTO.class);
-	}
+//	@Retryable(maxAttempts = 2, backoff = @Backoff(delay = 1000))
+//	public List<ContractDTO> getForexContracts() {
+//		return extract(restTemplate.exchange("/dataservice/contracts/pb/forex", HttpMethod.GET, null, GENIC_MSG_TYPE), ContractDTO.class);
+//	}
+//	
+//	@Retryable(maxAttempts = 2, backoff = @Backoff(delay = 1000))
+//	public List<ContractDTO> getCryptoContracts() {
+//		return extract(restTemplate.exchange("/dataservice/contracts/pb/crypto", HttpMethod.GET, null, GENIC_MSG_TYPE), ContractDTO.class);
+//	}
+//	
+//	@Retryable(maxAttempts = 2, backoff = @Backoff(delay = 1000))
+//	public List<ContractDTO> getUsStocksContracts() {
+//		return extract(restTemplate.exchange("/dataservice/contracts/pb/stocks/us", HttpMethod.GET, null, GENIC_MSG_TYPE), ContractDTO.class);
+//	}
+//	
+//	@Retryable(maxAttempts = 2, backoff = @Backoff(delay = 1000))
+//	public List<ContractDTO> getUsETFContracts() {
+//		return extract(restTemplate.exchange("/dataservice/contracts/pb/etf/us", HttpMethod.GET, null, GENIC_MSG_TYPE), ContractDTO.class);
+//	}
+//	
+//	@Retryable(maxAttempts = 2, backoff = @Backoff(delay = 1000))
+//	public List<ContractDTO> getCnStocksContracts() {
+//		return extract(restTemplate.exchange("/dataservice/contracts/pb/stocks/cn", HttpMethod.GET, null, GENIC_MSG_TYPE), ContractDTO.class);
+//	}
+//	
+//	@Retryable(maxAttempts = 2, backoff = @Backoff(delay = 1000))
+//	public List<ContractDTO> getHkStocksContracts() {
+//		return extract(restTemplate.exchange("/dataservice/contracts/pb/stocks/hk", HttpMethod.GET, null, GENIC_MSG_TYPE), ContractDTO.class);
+//	}
 	
 	private <T> List<T> extract(ResponseEntity<List<String>> response, Class<T> clazz){
 		List<String> body = response.getBody();
