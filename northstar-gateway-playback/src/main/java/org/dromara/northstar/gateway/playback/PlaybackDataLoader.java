@@ -57,6 +57,7 @@ public class PlaybackDataLoader {
 		}
 		return timeDataMap.values().stream()
 				.filter(frame -> !frame.items().isEmpty())
+				.filter(frame -> frame.getTime().getEnd().isAfter(CommonUtils.millsToLocalDateTime(startTime)))
 				.sorted(Comparator.comparing((DataFrame<Bar> frame) -> frame.getTime().getStart()))
 				.toList();
 	}

@@ -153,7 +153,7 @@ public class ModuleService implements CommandLineRunner {
 		validateSettings(md);
 		if(reset) {
 			log.info("重置模组 [{}]", md.getName());
-			removeModule(md.getName());
+			new TransactionTemplate(transactionManager).executeWithoutResult(_ -> removeModule(md.getName()));
 			return createModule(md);
 		}
 		log.info("更新模组 [{}]", md.getName());

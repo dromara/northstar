@@ -1,5 +1,6 @@
 package org.dromara.northstar.gateway.playback;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.eq;
@@ -15,8 +16,10 @@ import java.util.concurrent.TimeUnit;
 
 import org.dromara.northstar.common.IDataSource;
 import org.dromara.northstar.common.constant.Interval;
+import org.dromara.northstar.common.model.core.Bar;
 import org.dromara.northstar.common.model.core.Contract;
 import org.dromara.northstar.gateway.IContract;
+import org.dromara.northstar.gateway.playback.model.DataFrame;
 import org.junit.jupiter.api.Test;
 
 class PlaybackDataLoaderTest {
@@ -52,6 +55,38 @@ class PlaybackDataLoaderTest {
 		} finally {
 			result.cancel(true);
 			caller.shutdownNow();
+		}
+	}
+
+	@Test
+	void shouldExcludeFramesAlreadyConsumedAtWindowStart() throws Exception {
+		for (boolean usingStartTime : new boolean[] { false, true }) {
+			IDataSource dataSource = mock(IDataSource.class);
+			IContract contract = mock(IContract.class);
+			Contract contractModel = Contract.builder()
+					.contractId("rb0000@SHFE@FUTURES@PLAYBACK")
+					.unifiedSymbol("rb0000@SHFE@FUTURES")
+					.usingStartTimeInBarTime(usingStartTime)
+					.build();
+			long cursor = 1725238860000L;
+			Bar processed = Bar.builder()
+					.contract(contractModel)
+					.actionTimestamp(usingStartTime ? cursor - 60_000 : cursor)
+					.build();
+			Bar next = Bar.builder()
+					.contract(contractModel)
+					.actionTimestamp(usingStartTime ? cursor : cursor + 60_000)
+					.build();
+			when(contract.contract()).thenReturn(contractModel);
+			when(contract.dataSource()).thenReturn(dataSource);
+			when(dataSource.getData(eq(contractModel), eq(Interval.M1), anyLong(), anyLong()))
+					.thenReturn(List.of(processed, next));
+			PlaybackDataLoader loader = new PlaybackDataLoader(List.of(contract));
+
+			List<DataFrame<Bar>> frames = loader.loadData(cursor, cursor + 86_400_000);
+
+			assertThat(frames).as("usingStartTimeInBarTime=%s", usingStartTime).hasSize(1);
+			assertThat(frames.get(0).items()).containsExactly(next);
 		}
 	}
 }

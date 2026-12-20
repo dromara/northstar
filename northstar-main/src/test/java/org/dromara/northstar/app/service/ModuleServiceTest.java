@@ -7,8 +7,12 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.atLeastOnce;
+import static org.mockito.Mockito.doNothing;
+import static org.mockito.Mockito.doReturn;
+import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.spy;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -18,17 +22,20 @@ import java.time.ZoneId;
 import java.util.List;
 
 import org.dromara.northstar.account.AccountManager;
-import org.dromara.northstar.app.restful.SseStreamController;
 import org.dromara.northstar.account.GatewayManager;
+import org.dromara.northstar.account.TradeAccount;
+import org.dromara.northstar.app.restful.SseStreamController;
 import org.dromara.northstar.common.IDataSource;
 import org.dromara.northstar.common.constant.ChannelType;
 import org.dromara.northstar.common.constant.Interval;
 import org.dromara.northstar.common.constant.ModuleType;
 import org.dromara.northstar.common.constant.ModuleUsage;
 import org.dromara.northstar.common.model.ContractSimpleInfo;
+import org.dromara.northstar.common.model.GatewayDescription;
 import org.dromara.northstar.common.model.Identifier;
 import org.dromara.northstar.common.model.ModuleDescription;
 import org.dromara.northstar.common.model.ModuleRuntimeDescription;
+import org.dromara.northstar.common.model.ModuleVO;
 import org.dromara.northstar.common.model.StrategyMetaInfo;
 import org.dromara.northstar.common.model.core.Bar;
 import org.dromara.northstar.common.model.core.Contract;
@@ -39,6 +46,7 @@ import org.dromara.northstar.data.IAccountRepository;
 import org.dromara.northstar.data.IMarketDataRepository;
 import org.dromara.northstar.data.IModuleRepository;
 import org.dromara.northstar.gateway.IContract;
+import org.dromara.northstar.gateway.TradeGateway;
 import org.dromara.northstar.gateway.mktdata.MarketCenter;
 import org.dromara.northstar.module.ModuleContext;
 import org.dromara.northstar.module.ModuleManager;
@@ -46,7 +54,10 @@ import org.dromara.northstar.module.TradeModule;
 import org.dromara.northstar.strategy.example.BeginnerExampleStrategy;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
+import org.mockito.InOrder;
 import org.springframework.test.util.ReflectionTestUtils;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.TransactionStatus;
 import org.springframework.web.client.ResourceAccessException;
 
 import com.alibaba.fastjson2.JSONObject;
@@ -110,6 +121,34 @@ class ModuleServiceTest {
 		verify(moduleRepo, never()).deleteRuntimeByName(MODULE_NAME);
 		verify(accountRepo, never()).removeDealRecords(MODULE_NAME);
 		verify(accountRepo, never()).removeHoldingTrades(MODULE_NAME);
+	}
+
+	@Test
+	void moduleResetShouldRemoveModuleWithinTransaction() throws Exception {
+		PlatformTransactionManager transactionManager = mock(PlatformTransactionManager.class);
+		TransactionStatus status = mock(TransactionStatus.class);
+		when(transactionManager.getTransaction(any())).thenReturn(status);
+		ModuleService service = spy(new ModuleService());
+		ReflectionTestUtils.setField(service, "transactionManager", transactionManager);
+		AccountManager accountMgr = mock(AccountManager.class);
+		TradeAccount account = mock(TradeAccount.class);
+		TradeGateway gateway = mock(TradeGateway.class);
+		when(accountMgr.get(any(Identifier.class))).thenReturn(account);
+		when(account.getTradeGateway()).thenReturn(gateway);
+		when(gateway.getDescription()).thenReturn(GatewayDescription.builder().channelType(ChannelType.CTP).build());
+		ReflectionTestUtils.setField(service, "accountMgr", accountMgr);
+		ModuleDescription description = moduleDescription();
+		description.setBindedAccounts(List.of("test-account"));
+		ModuleVO expected = ModuleVO.builder().description(description).build();
+		doNothing().when(service).removeModule(MODULE_NAME);
+		doReturn(expected).when(service).createModule(description);
+
+		assertThat(service.updateModule(description, true)).isSameAs(expected);
+
+		InOrder order = inOrder(transactionManager, service);
+		order.verify(transactionManager).getTransaction(any());
+		order.verify(service).removeModule(MODULE_NAME);
+		order.verify(transactionManager).commit(status);
 	}
 
 	@Test

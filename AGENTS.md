@@ -36,13 +36,14 @@ northstar/
 ├── northstar-copilot/              # Spring AI 大模型工厂与工具动态加载
 ├── northstar-main/                 # Spring Boot 主应用、REST、MCP、持久化、事件处理、模组运行时
 ├── northstar-monitor-next/         # Vue 3 监控台，独立 Git 仓库/子模块
+├── northstar-e2e/                  # Playwright 浏览器端 E2E，独立 pnpm 项目
 ├── northstar-doc/                  # VitePress 用户文档站点
 ├── northstar-dsh/                  # DeepSeek Harness 集成；mcp/ 为 Northstar MCP 配置型 bundle
 ├── docs/                           # 独立设计稿，例如智能手工交易设计；不等同于已实现功能
 └── northstar-dist/                 # 可执行 jar 输出目录，不是 Maven 模块
 ```
 
-根 `pom.xml` 聚合七个 Maven 模块：`northstar-api`、两个网关模块、`northstar-strategy-example`、`northstar-rl`、`northstar-copilot`、`northstar-main`。前端、文档站点和 dsh 集成插件不参与 Maven 聚合。
+根 `pom.xml` 聚合七个 Maven 模块：`northstar-api`、两个网关模块、`northstar-strategy-example`、`northstar-rl`、`northstar-copilot`、`northstar-main`。前端、浏览器端 E2E、文档站点和 dsh 集成插件不参与 Maven 聚合。
 
 `northstar-main` 依赖 API、RL、SIM、PLAYBACK、策略示例和 Copilot 模块，并通过 `spring-ai-starter-mcp-server-webmvc` 内嵌 MCP Server；RL 训练的 AI 报告与指标问答复用 Copilot 的多平台大模型接入。
 
@@ -75,7 +76,7 @@ northstar/
 
 - Vue 3、TypeScript、Vite 5、Vue Router、Pinia、Vue I18n。
 - Element Plus、Tailwind CSS、SCSS、ECharts、KLineCharts、Monaco Editor。
-- Axios、SSE、protobuf-ts；Vitest 单元测试与 Cypress E2E。
+- Axios、SSE、protobuf-ts；Vitest 单元测试，Playwright 浏览器端 E2E 位于独立的 `northstar-e2e/`。
 - Node 要求：`^18.18.0 || ^20.9.0 || >=21.1.0`；pnpm 引擎要求 `>=9`，`packageManager` 固定为 `pnpm@12.8.1`，安装脚本通过 `only-allow` 强制 pnpm。
 - `northstar-doc` 是独立的 VitePress 1.x 静态站点，其 package 版本 `9.1.0` 不代表主程序版本。
 
@@ -92,6 +93,7 @@ northstar/
 | `northstar-monitor-next/vite.config.ts` | 开发服务器、`/northstar` 代理与构建输出 |
 | `northstar-monitor-next/pnpm-workspace.yaml` | pnpm 10+ 的构建许可、提升安装和依赖规则 |
 | `northstar-monitor-next/AGENTS.md` | 更详细的前端目录、组件、状态、样式和 E2E 约定；其中版本号等事实以当前源码清单为准 |
+| `northstar-e2e/playwright.config.ts`、`northstar-e2e/support/northstar.ts` | Playwright 浏览器项目、执行配置与页面操作 fixture |
 | `northstar-rl/README.md`、`northstar-rl/DESIGN.md`、`northstar-rl/AI_ANALYSIS.md` | RL 模型目录、版本血缘、训练/推理契约，以及 AI 分析报告与指标问答的分离式设计 |
 | `northstar-rl/training/requirements.txt` | Python 训练与测试依赖：torch、gymnasium、numpy、pytest |
 | `northstar-copilot/README.md` | 大模型平台配置、工具调用与测试示例 |
@@ -166,10 +168,18 @@ pnpm build         # 先跑 Vitest，再输出 dist/
 pnpm build:staging # staging 构建，不隐式运行测试
 pnpm preview
 pnpm lint          # ESLint + Prettier + Stylelint
-pnpm e2e           # 依次运行 Chrome、Firefox、Edge Cypress 测试
 ```
 
-注意：`pnpm lint` 中各命令带 `--fix` 或 `--write`，会修改文件，不是只读检查。Vite 把 `/northstar` 代理到 `http://localhost`，本地联调需启动相应后端；Cypress 也需要可访问的被测前端、后端及浏览器。
+浏览器端 E2E 在 `northstar-e2e/` 下执行：
+
+```bash
+pnpm test
+pnpm test:chrome
+pnpm test:firefox
+pnpm test:edge
+```
+
+注意：`pnpm lint` 中各命令带 `--fix` 或 `--write`，会修改文件，不是只读检查。Vite 把 `/northstar` 代理到 `http://localhost`，本地联调需启动相应后端；Playwright 也需要可访问的被测前端、后端及浏览器。
 
 ### 文档站点
 
@@ -354,7 +364,7 @@ MCP 成功启动后会在控制台和主日志输出 endpoint、协议、客户�
 - 用户可见文案同时维护 `locales/zh-CN.yaml` 与 `locales/en.yaml`。
 - Prettier：2 空格、100 列、双引号、无尾逗号、单参数箭头省略括号。
 - Git hooks 使用 Husky、lint-staged 和 Conventional Commits；提交头最大长度 108。
-- Cypress 依赖大量固定元素 ID，重命名或删除前必须检查 E2E 选择器。
+- Playwright 依赖大量固定元素 ID，重命名或删除前必须检查 E2E 选择器。
 - 简单样式可使用 Tailwind，复杂样式沿用 SCSS 和 Element Plus CSS 变量。
 
 ### 生成代码、版本与子模块
@@ -432,9 +442,10 @@ mvn -pl northstar-copilot -am test -DskipTests=false
 
 ### 前端测试
 
-- `tests/**/*.spec.ts`：Vitest，Node 环境；`pnpm test`。
-- `cypress/e2e/*.cy.ts`：Cypress；可用 `pnpm e2e:cy` 打开界面，或用 `pnpm e2e:chrome` / `e2e:firefox` / `e2e:edge` 分浏览器运行。
-- `pnpm build` 已包含 Vitest，但不包含 Cypress 和 typecheck；交付前端改动时按改动范围分别执行。
+- `northstar-monitor-next/tests/**/*.spec.ts`：Vitest，Node 环境；在监控台目录运行 `pnpm test`。
+- `northstar-e2e/tests/*.spec.ts`：Playwright；在 `northstar-e2e/` 运行 `pnpm test`，或用 `pnpm test:chrome` / `test:firefox` / `test:edge` 分浏览器运行。
+- `pnpm build` 已包含 Vitest，但不包含 Playwright 和 typecheck；交付前端改动时按改动范围分别执行。
+- Playwright 默认使用 `https://localhost`，可通过 `E2E_BASE_URL`、`E2E_USERNAME`、`E2E_PASSWORD` 覆盖；运行前准备对应浏览器和后端 `e2e` 环境。
 
 仓库当前没有 GitHub Actions、Gitee CI 或 Jenkinsfile。`.github` 下只有 Java 升级辅助脚本，`.gitee` 下只有 Issue 模板，不能把它们当作自动 CI。
 
