@@ -1,0 +1,193 @@
+syntax = "proto3";
+
+import "core_enum.proto";
+
+package xyz.redtorch.pb;
+
+// 合约
+message ContractField {
+	string contractId = 1;  // ID，通常是  <合约代码@交易所代码@产品类型@网关ID>
+	string name = 2;  // 简称
+	string fullName = 3;  // 全称
+	string thirdPartyId = 4;  // 第三方ID
+	string unifiedSymbol = 7;  // 统一ID，通常是 <合约代码@交易所代码@产品类型>
+	string symbol = 8;  // 代码
+	ExchangeEnum exchange = 9;  // 交易所
+	ProductClassEnum productClass = 10;  // 产品类型
+	CurrencyEnum currency = 11;  // 币种
+	double multiplier = 12;  // 合约乘数
+	double priceTick = 13;  // 最小变动价位
+	double longMarginRatio = 14;  // 多头保证金率
+	double shortMarginRatio = 15;  // 空头保证金率
+	bool maxMarginSideAlgorithm = 16;  // 最大单边保证金算法
+	string underlyingSymbol = 17;  // 基础商品代码
+	double strikePrice = 18;  // 执行价
+	OptionsTypeEnum optionsType = 19;  // 期权类型
+	double underlyingMultiplier = 20;  // 合约基础商品乘数
+	string lastTradeDateOrContractMonth = 21;  // 最后交易日或合约月
+	int32 maxMarketOrderVolume = 22;  // 市价单最大下单量
+	int32 minMarketOrderVolume = 23;  // 市价单最小下单量
+	int32 maxLimitOrderVolume = 24;  // 限价单最大下单量
+	int32 minLimitOrderVolume = 25;  // 限价单最小下单量
+	CombinationTypeEnum combinationType = 26; // 组合类型
+	string gatewayId = 27;  // 网关
+	double commissionFee = 28;  // 手续费
+	double commissionRate = 29; // 手续费率
+	string channelType = 30;	// 渠道来源
+	sint32 pricePrecision = 31; // 价格精度 
+	sint32 quantityPrecision = 32; // 成交量精度
+}
+
+// 账户
+message AccountField {
+	string accountId = 1;  // ID，通常是 <账户代码@网关>
+	string code = 2;  // 代码
+	string name = 3;  // 名称
+	string holder = 4;  // 持有人
+	CurrencyEnum currency = 5;  // 币种
+	double preBalance = 6;  // 昨日权益
+	double balance = 7;  // 权益
+	double available = 8;  // 可用资金
+	double commission = 9;  // 手续费
+	double margin = 10;  // 保证金占用
+	double closeProfit = 11;  // 平仓盈亏
+	double positionProfit = 12;  // 持仓盈亏
+	double deposit = 13;  // 入金
+	double withdraw = 14;  // 出金
+	string gatewayId = 15;  // 网关ID
+}
+
+// 定单
+message OrderField {
+	string originOrderId = 1;  // 原始定单ID
+	string orderId = 2;  // 定单ID,通常是<网关ID@适配器定单ID>
+	DirectionEnum direction = 3;  // 方向
+	OffsetFlagEnum offsetFlag = 4;  // 开平
+	HedgeFlagEnum hedgeFlag = 5; // 投机套保标识
+	OrderPriceTypeEnum orderPriceType = 6; // 定单价格类型 
+	OrderStatusEnum orderStatus = 7;  // 状态
+	double price = 8;  // 价格
+	double totalVolume = 9;  // 数量
+	double tradedVolume = 10;  // 已成交数量
+	TimeConditionEnum timeCondition = 11;  // 时效
+	double stopPrice = 12; // 止损价
+	string tradingDay = 13;  // 交易日
+	string orderDate = 14;  // 定单日期
+	string orderTime = 15;  // 定单时间
+	string updateDate = 16;  // 更新日期
+	string updateTime = 17;  // 更新时间
+	string statusMsg = 18;  // 状态信息
+    ContractField contract = 19;  // 合约
+	string gatewayId = 20;  // 网关ID
+}
+
+// 成交
+message TradeField {
+	string tradeId = 1;  // 成交ID,通常是<网关ID@定单编号@方向@成交编号>，加入方向是因为部分交易所发生违规自成交后,成交ID相同
+	string originOrderId = 2;  // 原始定单ID
+	string orderId = 3;  // 定单ID,通常是<网关ID@定单ID>
+	DirectionEnum direction = 4;  // 方向
+	OffsetFlagEnum offsetFlag = 5;  // 开平
+	double price = 6;  // 价格
+	double volume = 7;  // 数量
+	string tradingDay = 8;  // 交易日
+	string tradeDate = 9;  // 成交日期
+	string tradeTime = 10;  // 成交时间(HHmmssSSS)
+	fixed64 tradeTimestamp = 11;  // 成交时间戳
+    ContractField contract = 12;  // 合约
+	string gatewayId = 13;  // 网关ID
+}
+
+// 持仓
+message PositionField {
+	string positionId = 1;  // 持仓在系统中的唯一代码,通常是<合约代码@交易所代码@产品类型@方向@投机套保标志@账户@币种@网关>
+	string accountId = 2;  // 账户ID
+	PositionDirectionEnum positionDirection = 3;  // 持仓方向
+	double position = 4;  // 持仓量
+	double frozen = 5;  // 冻结数量
+	double lastPrice = 6;  // 计算盈亏使用的行情最后价格
+	double openPrice = 7;  // 开仓均价
+	double openPriceDiff = 8;  // 开仓价格差
+	double positionProfit = 9;  // 持仓盈亏
+	double positionProfitRatio = 10;  // 持仓盈亏率
+	double useMargin = 11;  // 占用的保证金
+	HedgeFlagEnum hedgeFlag = 12; // 投机套保标识
+    ContractField contract = 13;  // 合约
+	string gatewayId = 14;  // 网关ID
+}
+
+// Tick
+message TickField {
+	string unifiedSymbol = 1;  // 统一合约标识
+	string gatewayId = 2; // 网关ID
+	string tradingDay = 3;  // 交易日
+	string actionDay = 4;  // 业务发生日
+	string actionTime = 5;  // 时间(HHmmssSSS)
+	fixed64 actionTimestamp = 6;  // 时间戳
+	int32 status = 7;  // 状态
+	double lastPrice = 8;  // 最新成交价
+	double avgPrice = 9;  // 均价
+	int32 totalBidVol = 10;  // 定单买入总量
+	int32 totalAskVol = 11;  // 定单卖出总量
+	double weightedAvgBidPrice = 12;  // 加权平均委买价格
+	double weightedAvgAskPrice = 13;  // 加权平均卖价格
+	double iopv = 14;  // 净值估值
+	double yieldToMaturity = 15;   // 到期收益率
+	double volumeDelta = 16;  // 成交量变化
+	double volume = 17;  // 总成交量
+	double turnover = 18;  // 成交总额
+	double turnoverDelta = 19;  // 成交总额变化
+	int32 numTrades = 20;  // 成交笔数
+	int32 numTradesDelta = 21;  // 成交笔数
+	fixed64 openInterest = 22;  // 持仓量
+	sint32 openInterestDelta = 23;  // 持仓量变化
+	fixed64 preOpenInterest = 24;// 昨持仓
+	double preClosePrice = 25;  // 前收盘价
+	double settlePrice = 26;  // 结算价
+	double preSettlePrice = 27;  // 昨结算价
+	double openPrice = 28;  // 开盘价
+	double highPrice = 29;  // 最高价
+	double lowPrice = 30;  // 最低价
+	double upperLimit = 31;  // 涨停价
+	double lowerLimit = 32;  // 跌停价
+	repeated double bidPrice = 33;  // 买价
+	repeated double askPrice = 34;  // 卖价
+	repeated fixed32 bidVolume = 35;  // 买量
+	repeated fixed32 askVolume = 36;  // 卖量
+	string channelType = 37;	// 渠道来源
+}
+
+// Bar
+message BarField {
+	string unifiedSymbol = 1;  // 统一合约标识
+	string gatewayId = 2; // 网关ID
+	string tradingDay = 3;  // 交易日
+	string actionDay = 4;  // 业务发生日
+	string actionTime = 5;  // 时间(HHmmssSSS)
+	fixed64 actionTimestamp = 6;  // 时间戳
+	double openPrice = 7;  // 开
+	double highPrice = 8;  // 高
+	double lowPrice = 9;  // 低
+	double closePrice = 10;  // 收
+	fixed64 openInterest = 11;  // 最后持仓量
+	sint32 openInterestDelta = 12;  // 持仓量（Bar）
+	double volume = 13;  // 最后总成交量
+	double volumeDelta = 14;  // 成交量（Bar）
+	double turnover = 15;  // 最后成交总额
+	double turnoverDelta = 16;  // 成交总额（Bar）
+	int32 numTrades = 17;  // 最新成交笔数
+	int32 numTradesDelta = 18;  // 成交笔数（Bar）
+	fixed64 preOpenInterest = 19;// 昨持仓
+	double preClosePrice = 20;  // 前收盘价
+	double preSettlePrice = 21;  // 昨结算价
+	string channelType = 22;	// 渠道来源
+	string interval = 23;	// K线周期
+	bool unstable = 24; 	// 未确定标识
+}
+
+message NoticeField {
+	CommonStatusEnum status = 1;
+	fixed64 timestamp = 2;
+	string content = 3;
+}
+

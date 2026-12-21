@@ -1,0 +1,24 @@
+import { registerOverlay } from "klinecharts";
+import Polyline from "./polyLine";
+import Circle from "./circle";
+import FibonacciSegment from "./fibonacciSegment";
+import Wave5 from "./fiveWaves";
+import ProfitLossRatio from "./profitLossRatio";
+import Rect from "./rect";
+import Wave3 from "./threeWaves";
+import RangeMeasure from "./rangeMeasure";
+import SimpleLineTrader from "./simpleLineTrader";
+import ComboLineTrader from "./comboLineTrader";
+import Text from "./text";
+
+registerOverlay(Polyline);
+registerOverlay(RangeMeasure);
+registerOverlay(Circle);
+registerOverlay(Wave3);
+registerOverlay(Wave5);
+registerOverlay(Rect);
+registerOverlay(FibonacciSegment);
+registerOverlay(ProfitLossRatio);
+registerOverlay(SimpleLineTrader);
+registerOverlay(ComboLineTrader);
+registerOverlay(Text);

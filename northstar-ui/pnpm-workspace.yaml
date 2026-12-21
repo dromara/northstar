@@ -1,0 +1,22 @@
+allowedDeprecatedVersions:
+  are-we-there-yet: "*"
+  sourcemap-codec: "*"
+  domexception: "*"
+  w3c-hr-time: "*"
+  inflight: "*"
+  npmlog: "*"
+  rimraf: "*"
+  stable: "*"
+  gauge: "*"
+  abab: "*"
+  glob: "*"
+peerDependencyRules:
+  allowedVersions:
+    eslint: "9"
+allowBuilds:
+  esbuild: true
+  vue-demi: true
+shamefullyHoist: true
+shellEmulator: true
+enablePrePostScripts: false
+strictPeerDependencies: false

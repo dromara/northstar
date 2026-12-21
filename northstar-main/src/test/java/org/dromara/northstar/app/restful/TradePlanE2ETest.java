@@ -49,7 +49,7 @@ import xyz.redtorch.pb.CoreEnum.PositionDirectionEnum;
 /**
  * 画线交易计划的 Controller 层端到端测试
  *
- * 与 Cypress 版本（northstar-monitor-next/cypress/e2e/07-trading.cy.ts 已移除的"画线交易计划测试"）的区别：
+ * 与 Cypress 版本（northstar-ui/cypress/e2e/07-trading.cy.ts 已移除的"画线交易计划测试"）的区别：
  * Cypress 版本依赖 SIM 行情网关产生的随机行情，价位不可控导致用例不稳定；
  * 本测试不连线行情网关，改为直接向事件引擎投递指定价格的 Tick（mock 行情数据），
  * 从而精确控制行情穿越、止盈止损触发等时序，操作全部通过 Controller 接口完成。

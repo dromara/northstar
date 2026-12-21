@@ -1,0 +1,1182 @@
+buttons:
+  pureLoginOut: Logout
+  pureLogin: Login
+  pureOpenSystemSet: Open System Configs
+  pureReload: Reload
+  pureCloseCurrentTab: Close CurrentTab
+  pureCloseLeftTabs: Close LeftTabs
+  pureCloseRightTabs: Close RightTabs
+  pureCloseOtherTabs: Close OtherTabs
+  pureCloseAllTabs: Close AllTabs
+  pureContentFullScreen: Content FullScreen
+  pureContentExitFullScreen: Content ExitFullScreen
+  pureClickCollapse: Collapse
+  pureClickExpand: Expand
+  pureConfirm: Confirm
+  pureSwitch: Switch
+  pureClose: Close
+  pureBackTop: BackTop
+  pureOpenText: Open
+  pureCloseText: Close
+search:
+  pureTotal: Total
+  pureHistory: History
+  pureCollect: Collect
+  pureDragSort: （Drag Sort）
+  pureEmpty: Empty
+  purePlaceholder: Search Menu
+panel:
+  pureSystemSet: System Configs
+  pureCloseSystemSet: Close System Configs
+  pureClearCacheAndToLogin: Clear cache and return to login page
+  pureClearCache: Clear Cache
+  pureOverallStyle: Overall Style
+  pureOverallStyleLight: Light
+  pureOverallStyleLightTip: Set sail freshly and light up the comfortable work interface
+  pureOverallStyleDark: Dark
+  pureOverallStyleDarkTip: Moonlight Overture, indulge in the tranquility and elegance of the night
+  pureOverallStyleSystem: Auto
+  pureOverallStyleSystemTip: Synchronize time, the interface naturally responds to morning and dusk
+  pureThemeColor: Theme Color
+  pureLayoutModel: Layout Model
+  pureVerticalTip: The menu on the left is familiar and friendly
+  pureHorizontalTip: Top menu, concise overview
+  pureMixTip: Mixed menu, flexible
+  pureStretch: Stretch Page
+  pureStretchFixed: Fixed
+  pureStretchFixedTip: Compact pages make it easy to find the information you need
+  pureStretchCustom: Custom
+  pureStretchCustomTip: Minimum 1280, maximum 1600
+  pureTagsStyle: Tags Style
+  pureTagsStyleSmart: Smart
+  pureTagsStyleSmartTip: Smart tags add fun and brilliance
+  pureTagsStyleCard: Card
+  pureTagsStyleCardTip: Card tags for efficient browsing
+  pureTagsStyleChrome: Chrome
+  pureTagsStyleChromeTip: Chrome style is classic and elegant
+  pureInterfaceDisplay: Interface Display
+  pureGreyModel: Grey Model
+  pureWeakModel: Weak Model
+  pureHiddenTags: Hidden Tags
+  pureHiddenFooter: Hidden Footer
+  pureMultiTagsCache: MultiTags Cache
+logView:
+  moduleName: Module Name
+  level: Log Level
+  refreshFreq: Refresh Freq.
+  visibleRows: Visible Rows
+  refreshNone: None
+  refreshPerNSec: "{n}s"
+menu:
+  pureHome: Home
+  pureLogin: Login
+  pureAbnormal: Abnormal Page
+  pureFourZeroFour: "404"
+  pureFourZeroOne: "403"
+  pureFive: "500"
+  purePermission: Permission Manage
+  purePermissionPage: Page Permission
+  purePermissionButton: Button Permission
+  gatewayManagement: Gateway Connection
+  tradingCenter: Trading Center
+  priceboard: Active Price Board
+  multicharts: Multi-Charts
+  mobileChart: Mobile Chart
+  optionsCalendar: Options Calendar
+  logViewer: Log
+  logRoot: Platform Logging
+  logModule: Module Logging
+  module: Trading Automation
+  moduleMgmt: Strategy Module
+  moduleRt: Module Runtime
+  strategyExplorer: Strategy Explorer
+  customIndicator: Custom Indicator
+  contractConfig: Contract Config
+  rlTraining: RL Training
+  rlTrainingDetail: Training Detail
+  tradeReview: Trade Review
+  smartStrategy: AI Strategy
+  smartAnalysis: AI Market Analysis
+status:
+  pureLoad: Loading...
+  pureMessage: Message
+  pureNotify: Notify
+  pureTodo: Todo
+  pureNoMessage: No Message
+  pureNoNotify: No Notify
+  pureNoTodo: No Todo
+login:
+  pureUsername: Username
+  purePassword: Password
+  pureRemember: Remember Me
+  pureLogin: Login
+  pureLoginSuccess: Login Success
+  pureLoginFail: Login Fail
+  pureUsernameReg: Please enter username
+  purePassWordReg: Please enter password
+  purePassWordRuleReg: The password format should be any combination of 8-18 digits
+accountPerf:
+  account: Account
+  dateRange: Date Range
+  category:
+    title: Catergory
+    netProfit: Net Profit
+    summaryByContract: Summary by Contract
+  table:
+    profitLossDistribution: P&L Distribution
+    trades: Num. of Trades
+    sumPnL: Sum P&L
+moduleRt:
+  title: Runtime of [{moduleName}]
+  btnTitles:
+    addIndicator: Add indicator
+    removeIndicator: Remove indicator
+    clearIndicator: Clear indicators
+    showHoldings: Show historical positions
+    hideHoldings: Hide historical positions
+    downloadChartData: Download chart data
+  tab:
+    present: Present Status
+    passed: Passed Performance
+  noFreePane: No free sub-pane available
+  auto-refreshing: Auto-refresh
+  pinPanel: Pin Panel
+  placeholder:
+    indicator: Indicator to +/-
+    constract: Item of chart
+    infos: Strategy info
+  overview:
+    title: Module Info
+    balance: Balance
+    available: Available
+    marginUtilized: Utilized
+    initBalance: Initial Balance
+    netProfitLoss: Net P&L
+    realizedProfitLoss: Realized P&L
+    unrealizedProfitLoss: Unrealized P&L
+    totalFees: Total Fees
+    trades: Trade Pairs
+    winRate: Win Rate
+    profitLossRatio: P&L Ratio
+    annualizedReturn: Annualized Return
+    maxDrawdown: Max Drawdown
+    maxDrawdownRate: Max Drawdown %
+  account: Positions
+  adjustment:
+    title: Manual Adjustment
+    bk: Buy Open
+    sk: Sell Open
+    bp: Buy Close
+    sp: Sell Close
+    submit: Submit
+  dealRecords:
+    title: Trade Records
+  performance: Performance
+module:
+  title:
+    create: Create Module
+    update: Edit Module
+  filterPlaceholder: Filtered by module name
+  name: Module Name
+  amount: Init. Balance
+  type: Category
+  usage: Usage
+  period: Trading Timeframe
+  strategy: Strategy
+  closingPolicy: Closing Policy
+  accounts: Accounts
+  contracts: Contracts
+  enabled: Enabled
+  state: Status
+  actions: Act
+  preloadDataset: Preloading
+  cacheDataset: Size of Chart
+  defaultVol: Default Volume
+  defaultVolDetail: This can be defined as volume per trade or max volume in the module which is defined in the code all by yourself
+  exceedingTick: Exceeding Tick
+  exceedingTickDetail: Exceeding tick is the number of ticks that added to limit price in order placement. A tick is the minimum movement in price
+  showDemoStrategy: Show demo strategies
+  bindStrategy: Bind Strategy
+  bindAccount: Bind Accounts
+  bindContract: Bind Contracts
+  contract:
+    name: Name
+    symbol: Symbol Used in Trading Algorithms
+  unit:
+    minute: min(s)
+    week: week(s)
+    tradeUnit: unit(s)
+    bar: bar(s)
+    tick: tick(s)
+  form:
+    settings: Infomation
+    strategy: Strategy
+    accountsAndContracts: Accounts
+    symbols: Contracts
+  holdingVal:
+    error: ERROR
+    empty: Empty
+    netEmpty: Net Empty
+    hedging: Hedging
+    long: Long
+    short: Short
+    pending: Pending
+  enableVal:
+    enabled: Enabled
+    disabled: Disabled
+  typeVal:
+    spec: Speculation
+    arbit: Abitrage
+  usageVal:
+    playback: TEST
+    uat: UAT
+    prod: PRD
+  closingPolicyVal:
+    FIFO: First in First out
+    FILO: First in Last out
+    CPHT: Close the passed Hedge today's
+gateway:
+  title:
+    create: Create Gateway
+    update: Edit Gateway
+    view: View Gateway
+  filterPlaceholder: Filtered by gateway name
+  ID: Gateway ID
+  channel: Channel
+  usage: Usage
+  connection: Connection
+  autoConnection: Auto Connection
+  description: Description
+  subscribedContracts: Subscribed
+  contracts: Contracts
+  settings: Settings
+  bindedMarketGateway: Binding
+  usageMarketData: Market data
+  usageTrade: Trading
+  noneContract: None
+  errorTip: Gateway error. Check the gateway settings.
+  deposit:
+    title: Money I/O for Sim Account
+    account: Account balance of [{name}]
+  amount: Amount
+  playback:
+    panelTitle: Playback Controller Panel
+    speed: Speed
+    controller: Controller
+    dateTimeState: Playing Time
+    stepSize: Step Interval
+    preload: Preload
+    pause: Pause playing
+    playNext: Step-playing
+    play: Start playing
+    reset: Reset state
+    speedBarHints: "{n} millisec interval per TICK"
+    fast: Fastest
+    slow: Natural
+multicharts:
+  numOfCharts: Charts
+  dataType: Data Type
+  playback: Playback
+  playbackSettingsFull: More
+  periods: Timeframes
+  items: Tickers
+  switchingPeriod: Switching timeframe
+  chartsToBeAdded: Charts to be added
+  candleInfo:
+    open: O
+    high: H
+    low: L
+    close: C
+    volume: V
+    openInterest: OI
+  overlayActionBar:
+    color: Color
+    fontSize: Size
+    lineWidth: Line Width
+    lineStyle: Line Style
+    lineStyleVal:
+      solid: Solid
+      dashed: Dashed
+    lock: Lock
+    unlock: Unlock
+    edit: Edit
+    clone: Clone
+    remove: Remove
+  preferenceForm:
+    title: Chart Perference
+    klineColor: K-Line Color
+    historicalPositions: Historical Positions
+    followLocale: By Language
+    greenUpRedDown: Green up/Rred down
+    redUpGreenDown: Red up/Green down
+    options: Options
+    chosens: Chosens
+    mainIndicator: Main Indicator Preference
+    subIndicator: Sub Indicator Preference
+    shortName: Short Name
+    description: Description
+    params: Params
+    paramsTip: Params of favorited indicators (comma-separated; MA/EMA/RSI/WR/BIAS support multiple periods); charts are recalculated by the server with new params after saving
+    favoriteSuccess: "Added to favorites"
+    unfavoriteSuccess: "Removed from favorites"
+  tour:
+    title: Hints
+    nextPage: Once there are more than 6 charts, use [Scroll Down] to view more
+    prevPage: Once there are more than 6 charts, use [Scroll Up] to view more
+    neverShow: Never show it again
+optionsCalendar:
+  selectMonth: Month of year
+  calendarDay: Due Date
+  dueDateItem: Items of Due Date
+  channel: Channel
+strategyExplorer:
+  title:
+    create: Create Task
+    update: Update Task
+  taskInfo: Task Info
+  taskName: Task Name
+  testContracts: Contracts
+  preloadFrom: Preload From
+  testStart: Test From
+  testEnd: Test To
+  strategy: Strategy
+  progress: Progress
+  moduleName: Module Name
+  contract: Contract
+  tradeSize: Trade Size
+  initBalance: Init. Balance
+  initBalanceDetail: Initial balance for backtesting by which half defines the initial trade size
+  status: Status
+  balance: Balance
+  unrealizedProfit: Unrealized P&L
+  realizedProfit: Realized P&L
+  maxDrawdown: Max Drawdown (%)
+  trades: Trades
+  fees: Fees
+  winRate: Win %
+  profitLossRatio: P/L Ratio
+  annualizedReturn: Annualized Return %
+  annualizedReturnDetail: Annualized Return Rate
+  actions: Actions
+  filterPlaceholder: Filtered by task name
+  action:
+    tradeDetails: Details
+    settings: Settings
+    preload: Preload
+    backtest: Backtest
+    remove: Remove
+    testReport: Result
+rl:
+  title:
+    createTask: New Training Task
+    detail: Training Detail
+    adjustParams: Adjust Hyperparameters
+  field:
+    strategy: Strategy
+    model: Model
+    strategyModel: Strategy/Model
+    baseVersion: Base Version
+    inheritWeights: Inherit Weights
+    inheritWeightsOn: Inherit
+    inheritWeightsOff: From Scratch
+    inheritWeightsHint: "Off: the new version trains from scratch but still inherits feature definitions and data config"
+    versionLineage: Version Lineage
+    fromScratch: From Scratch
+    contracts: Contracts
+    trainStart: Train Since
+    validationStart: Validate Since
+    totalRounds: Total Rounds
+    episodesPerRound: Episodes
+    initBalance: Init Balance
+    maxHoldingBars: Decision Timeout (bars)
+    ruinThreshold: Max Drawdown
+    maxEpisodeDays: Max Episode Days
+    defaultVolume: Default Volume
+    status: Status
+    progress: Progress
+    createdAt: Created At
+    optimizationObjective: Optimization Objective
+    testStart: Independent Test Since
+    testStartHint: Optional; must be after validation start
+    maxAcceptableDrawdown: Max Acceptable Drawdown(%)
+    minEvalTrades: Minimum Evaluation Trades
+    maxFeeToProfitRatio: Max Fee/Profit Ratio
+    experimentNote: Experiment Note
+    experimentNotePlaceholder: "Record the background, hypothesis, changes from the previous version, and what to observe. Example: Inherit weights from v3 and only reduce the learning rate to test whether the previous drawdown was caused by unstable updates."
+    strategySemanticVersion: Strategy Semantic Version
+  range:
+    train: Train Range
+    validation: Validation Range
+    openEnd: Latest Data
+  tab:
+    task: Task Parameters
+    sandbox: Sandbox Parameters
+    hyper: Hyperparameters
+    objective: Evaluation Contract
+  group:
+    training: Training Settings
+  hyperParams:
+    nextRoundEffective: Changes take effect from the next training round
+  statusOpt:
+    CREATED: Created
+    LOADING: Loading data
+    READY: Ready
+    RUNNING: Running
+    PAUSED: Paused
+    FINISHED: Finished
+    FAILED: Failed
+  action:
+    detail: Detail
+    loadData: Load Data
+    start: Start Training
+    pause: Pause
+    resume: Resume
+    retry: Retry
+    stop: Stop
+    delete: Delete
+  actions: Actions
+  confirmStop: Are you sure to stop this training task?
+  confirmRetry: Retry this task? Experience shards of the failed round will be discarded and re-sampled.
+  confirmDelete: Are you sure to remove this task?
+  createSuccess: Task created. Please load data.
+  dataProgress: Loaded {loaded}/{total} contracts
+  updateSuccess: Hyperparameters updated, effective from the next round
+  noModelForStrategy: No model available for this strategy
+  dateOrderInvalid: "Start dates must satisfy: train < validation < independent test (if set)"
+  metric:
+    round: Round
+    trainSet: Training
+    validSet: Validation
+    avgReward: Avg Reward
+    cumulativeReward: Cumulative Reward
+    loss: Loss
+    epsilon: Epsilon
+    lr: Learning Rate
+    evalWinRate: Win Rate
+    evalProfitFactor: Profit Factor
+    evalTrades: Trades
+    avgDecisionInterval: Avg Decision Interval
+    evalReturn: Return
+    evalProfit: Profit
+    evalFee: Fees
+    evalIntervalHint: Validation metrics are evaluated every {n} rounds (including the final round); other rounds show "-"
+    newTransitions: New Transitions
+    newSamples: Ingested Samples
+    trainedSteps: Actual/Requested Grad Steps
+    bufferSize: Buffer Size
+    effectiveGamma: Effective Gamma
+    episodeCount: Episodes
+    zeroSampleEpisodes: Zero-sample Episodes
+    zeroTradeEpisodes: Zero-trade Episodes
+    warmupIncompleteEpisodes: Warmup Incomplete
+    terminatedTruncated: Terminated/Truncated
+    avgEpisodeReward: Avg Episode Reward
+    avgRewardPerBar: Avg Reward per Bar
+    rewardDistribution: Reward Min/StdDev/Max
+    trainingDuration: Training Duration
+    qAndTarget: Q/Target Q Mean
+    tdErrorMean: Mean TD Error
+    lossDistribution: Loss StdDev/Max
+    gradNormMean: Grad Norm (Clipped)
+    evalStatus: Evaluation Status
+    evalMaxDrawdown: Max Drawdown
+    actionCounts: Round Action Distribution
+    bufferActionCounts: Buffer Action Distribution
+    feature: Feature
+    samples: Samples
+    invalidValues: Invalid Values
+    mean: Mean
+    stdDev: StdDev
+    minMax: Min/Max
+    avgEpisodeReturn: Avg Episode Return
+    evalExposure: Exposure
+    trainingTrades: Training Trades
+    evalAvgWinLoss: Avg Win/Loss
+    evalGrossProfitLoss: Gross Profit/Loss
+    evalTurnover: Turnover
+    evalAvgHoldingBars: Avg Holding Bars
+    evalMaxConsecutiveLosses: Max Consecutive Losses
+    evaluationDuration: Evaluation Duration
+    explorationActionCounts: Exploration Actions
+    exploitationActionCounts: Exploitation Actions
+    bufferContractCounts: Buffer Contracts/Terminated
+    bufferTerminatedRatio: Terminated Ratio
+    evalDrawdownPeriod: Drawdown Period
+    effectiveHyperParams: Effective Hyperparameters
+  chart:
+    reward: Reward Curve
+    loss: Loss Curve
+    epsilonLr: Epsilon & Learning Rate
+    eval: Validation Performance
+    winRate: Win Rate
+    profitFactor: Profit Factor
+  contract:
+    title: Define the evaluation criteria before training
+    description: The evaluation contract fixes the objective, risk constraints and independent test range for result evaluation and AI analysis. It does not change the network, reward function or training algorithm. Define it when creating the task to keep experiments comparable.
+  objective:
+    RETURN: Return First
+    STABILITY: Stability First
+    DRAWDOWN: Drawdown First
+    SAMPLE_EFFICIENCY: Sample Efficiency First
+  workspace:
+    tab: AI Analysis Workspace
+    title: AI Analysis Workspace
+    subtitle: Verify facts and analytical boundaries before reading conclusions and tuning advice
+    readiness:
+      READY: Ready for preliminary analysis
+      LIMITED: Limited evidence
+      INSUFFICIENT: Insufficient data
+    scope: Analysis Scope
+    dataGate: Data Readiness and Limitations
+    gateMetrics: Training Rounds
+    gateEvaluation: Validation Evaluation
+    gateSnapshot: Data Snapshot
+    gateRobustness: Robustness Samples
+    pass: Ready
+    wait: Pending
+    issueNoMetrics: No training metrics are available for analysis
+    issueNoEvaluation: No validation evaluation this round; only sampling and training can be analyzed
+    issueNoSnapshot: No actual data snapshot; strict version comparison is unavailable
+    issueDataQuality: "Data has {duplicates} duplicate timestamps and {invalidBars} invalid bars"
+    issueZeroSamples: "This round has {count} zero-sample episodes"
+    issueTrades: "Only {trades} evaluation trades, below the contract requirement of {requiredTrades}"
+    issueFeatures: Invalid feature values detected; inspect observation and preprocessing first
+    issueRobustness: Too few matching samples for reliable multi-seed inference
+    report: AI Analysis Report
+    reportReady: Generated
+    reportPending: Not generated
+    emptyReport: No AI report yet. Review the facts or select AI Analysis
+    stale: New rounds are available. This report uses a historical snapshot and may be stale
+    model: Analysis Model
+    findings: Findings and Evidence
+    category: Category
+    observation: Observation
+    evidence: Evidence
+    confidence: Confidence
+    severity: Severity
+    interpretation: Possible Explanation
+    suggestions: Tuning and Validation Suggestions
+    createFeedback: Create Feedback
+    reason: Reason
+    expectedMetric: Expected Validation Metric
+    risk: Risk
+    boundaries: Analysis Boundaries
+    facts: Facts
+    factsText: Derived from tasks, metrics and version snapshots, traceable to rounds and contracts
+    inference: Inference
+    inferenceText: Confidence must be stated; correlation is not presented as proven causation
+    advice: Advice
+    adviceText: Used only as input to the next experiment, subject to human confirmation and subsequent validation
+    drawdownBoundary: Global drawdown is currently the worst per-contract value, not time-aligned portfolio max drawdown
+    overfitBoundary: Exploration training and fixed validation differ; reward differences alone cannot prove overfitting
+    compareRound: Compare Round
+    comparePlaceholder: Select another round
+    comparisonMetric: Metric
+    robustnessCriteria: Robustness Matching Criteria
+    robustnessCriteriaText: Matches model, objective, latest params, train/validation dates, contracts, total rounds and data fingerprint; reference only with small samples
+    robustnessTasks: Included Tasks
+  trend:
+    title: Sampling and Buffer Trends
+    optimizerHealth: Optimizer Health Trends
+    riskHealth: Return and Drawdown Trends
+    sampleHealth: Samples and Buffer
+    optimizer: Gradient Steps and Norm
+    risk: Return and Max Drawdown
+  chat:
+    title: Metric Q&A
+    history: Chat History
+    contextRound: "Context round: {round}"
+    dataUpdated: Training data has changed. You decide whether subsequent questions use the new context
+    refreshContext: Refresh Context
+    empty: No messages yet. Ask about metrics directly without generating a report first
+    role:
+      USER: Me
+      ASSISTANT: AI
+    thinking: Analyzing…
+    reasoning: Reasoning
+    showReasoning: Show reasoning
+    hideReasoning: Hide reasoning
+    quickLoss: How should I interpret loss and TD error?
+    quickSamples: What should I check for zero-sample episodes?
+    quickParams: Which parameters should I validate in the next round?
+    placeholder: Enter a question. Enter to send, Shift+Enter for a new line
+    noAutoAction: AI does not change parameters or execute trades automatically
+    send: Send
+    tokens: "{count} tokens"
+    tokenDetail: "Prompt {prompt} · Completion {completion}"
+    totalTokens: "Total {count} tokens"
+  analysis:
+    reportAction: AI Analysis
+    generate: Generate Report
+    manualOnly: Reports are generated only after manual confirmation and are not rewritten by later rounds
+    provider: AI Provider
+    model: Model
+    modelSelection: Model Selection
+    selectionShared: Shared by AI Analysis, Metric Q&A and Create Feedback, saved automatically
+    history: Report History
+    reportStatus: Report Status
+    analysisId: Analysis ID
+    tokenUsage: Tokens Used
+    reasoningEffort: Reasoning Effort
+    effortDefault: Platform default
+    effortHint: Only some providers support the reasoning effort parameter; others may reject the request
+    effort:
+      minimal: Minimal
+      low: Low
+      medium: Medium
+      high: High
+    noProvider: No AI provider is configured. Set an API Key environment variable for any supported provider
+    noProviderHint: Supported keys are KIMI_API_KEY, DEEPSEEK_API_KEY, MINIMAX_API_KEY, GLM_API_KEY and OPENAI_API_KEY. History remains read-only
+    latestRoundOnly: only the latest round can be analyzed
+    roundAnalyzed: Latest round already has a report. Wait for a new training round
+    streaming: "Generating, {count} characters received…"
+    streamFailed: Streaming request failed. Please retry
+    title: AI Analysis Data
+    noMetrics: No training metrics yet
+    health: Training Health
+    contracts: Contract Performance
+    context: Experiment Context
+    dataSnapshots: Data Snapshots
+    dataSource: Data Source
+    actualRange: Actual Data Range
+    barCount: Bars
+    duplicates: Duplicate Timestamps
+    contentHash: Content Hash
+    parameterChanges: Parameter Changes
+    effectiveRound: Effective Round
+    source: Source
+    oldValues: Old Values
+    newValues: New Values
+    notComparable: Parent version is not directly comparable
+    parentRound: Parent Final Round
+    robustnessSamples: Matching Samples
+    returnMeanStd: Return Mean/StdDev
+    returnRange: Return Range
+    independentTests: Independent Tests
+    robustnessNote: Robustness Note
+    testStatus: Independent Test Status
+    feedback: Analysis Feedback
+    addFeedback: Record Suggestion
+    suggestion: Suggestion
+    parameter: Parameter
+    suggestedValue: Suggested Value
+    actualValue: Actual Value
+    decision: Decision
+    outcome: Outcome
+  feedback:
+    PENDING: Pending
+    ACCEPTED: Accepted
+    REJECTED: Rejected
+    MODIFIED: Modified
+action:
+  actions: Actions
+  create: Create
+  remove: Remove
+  edit: Edit
+  cancel: Cancel
+  confirm: Confirm
+  fullScreen: Full Screen
+  exitFullScreen: Exit Full Screen
+  enable: Enable
+  disable: Disable
+  back: Back
+  view: View
+  connect: Connect
+  disconnect: Disconnect
+  refresh: Refresh
+  preference: Preference
+  reset: Reset
+  test: Test
+  deposit: Deposit
+  playbackControl: Playback
+  continue: Continue
+  close: Close
+  save: Save
+  prev: Previous
+  next: Next
+  confirmApply: Confirm Apply
+  copy: Duplicate
+  runtime: Runtime
+  logging: Logging
+state:
+  active: Active
+  inactive: Inactive
+  connected: Connected
+  connecting: Connecting
+  disconnected: Disconnected
+  disconnecting: Disconnecting
+tradePanel:
+  modeOverlap: Overlapping
+  open: Open Trade Panel
+  close: Close Trade Panel
+  account: Account
+  balance: Balance：
+  available: Available：
+  usageRate: Usage Rate：
+  contract: Item
+  volume: Volume
+  priceType: Price Type
+  priceTypeOpt:
+    marketPrice: Any Price
+    oppPrice: Opponent Price
+    limitPrice: Limited Price
+    waitPrice: Waiting Price
+  direction:
+    buy: Buy
+    sell: Sell
+    long: Long
+    short: Short
+    open: Open
+    close: Close
+  price: Price
+  action:
+    buyOpen: Buy Open
+    sellOpen: Sell Open
+    closing: Close
+    FIFO: FIFO
+  accountPerformance:
+    title: Account Performance
+    tabDeals: Deals
+    tabSummary: Summary
+    tabProfitLoss: Net P&L
+  table:
+    tabHoldings: Holdings
+    tabPendingOrders: Ordering
+    tabOrders: Orders
+    tabDeals: Deals
+    tabTraders: Traders
+    itemName: Item Name
+    direction: Dir.
+    position: Total Pos
+    availablePosition: Avail. Pos
+    avgOpenPrice: Avg. Price
+    openPrice: OP Price
+    closePrice: CL Price
+    profit: Profit
+    realizedProfit: Realized P&L
+    transactionFee: Fee
+    action: Act.
+    orderAmount: Ordered
+    pendingAmount: Pending
+    state: State
+    details: Details
+    orderStatus: Status
+    orderTraded: Traded
+    orderWithdrawed: Quited
+    actionPrice: Price
+    actionVol: Vol.
+    openTime: OP Time
+    closeTime: CL Time
+    actionTime: Time
+    withdraw: Quit
+priceboard:
+  symbol: Symbol
+  name: Name
+  latestPrice: Price
+  dateTime: Tick time
+  priceChange: Chg
+  priceChangeRate: Chg %
+  volume: Vol
+  openInterest: OI
+  openInterestDelta: OIChg
+  openInterestDeltaRate: OIChg %
+  totalSharesOutstanding: TSO
+  marketCapitalization: MCAP
+  turnover: T/O
+  turnoverRate: T/O %
+  timeValue: TV
+  intrinsicValue: ITV
+  impliedVolatility: IV
+  delta: Delta
+  gamma: Gamma
+  vega: Vega
+  theta: Theta
+  rho: Rho
+  emptyDataText: No active market data
+  channelType: Channel
+  filterContract: Contract filtering
+  allGateways: All
+notification:
+  popupTitle: Notification settings
+  subEvents: Subscribing Events
+tradePlan:
+  entry: Entry
+  stopLoss: Stop loss
+  takeProfit: Take profit
+  profitLossRatio: Profit/Loss
+  confirmationTitle: Line Trader Change Confirmation
+contextmenu:
+  switchSymbol: Switch Item
+  fullScreen: Full Screen
+  exitFullScreen: Exit Full Screen
+  screenshot: Screenshot
+  drawingTools: Drawing Tools
+  hideLines: Hide Lines
+  showLines: Show Lines
+  keepDrawing: Keep Drawing
+  clearLines: Clear Lines
+  indicatorStyleSettings: Indicator Style
+  lineTrading: Line Trading
+  lineTrade:
+    longPosition: Long
+    shortPosition: Short
+    takeProfit: Take Profit
+    stopLoss: Stop Loss
+    tradingPlan: Trading Plan
+  drawingToolsOptions:
+    groups:
+      lines: Lines
+      shapes: Shapes
+      waves: Waves
+      measures: Measures
+    rangeMeasureTooltips:
+      bars: Bars Count
+      timeRange: Time Range
+      priceRange: Price Range
+      volumeTotal: Volume Total
+      netPriceDiff: Net Price Diff
+    straightLine: Straight Line
+    horizontalLine: Horizontal Line
+    verticalLine: Vertical Line
+    rayLine: Ray Line
+    lineSegment: Line Segment
+    priceLine: Price Line
+    priceTunnelLines: Price Tunnel Lines
+    parallelLines: Parallel Lines
+    circle: Circle
+    rectangle: Rectangle
+    wave3: 3 Waves
+    wave5: 5 Waves
+    polyline: Polyline
+    rangeMeasure: Range Measure
+    horizontalMeasure: Time Measure
+    verticalMeasure: Price Measure
+    profitLossRatio: Profit / Loss
+    positionDistribution: Position Distribution
+    fibonacciLine: Fibonacci Line
+    fibonacciSegment: Fibonacci Segment
+    text: Text
+  candleType: Candle Type
+  candleTypeVal:
+    area: Area
+    candle: Candle
+  mainIndicator: Main Indicator
+  subIndicator: Sub Indicator
+  pinLatest: Pin Latest Price
+  toLatest: Jump to Latest Price
+  sourceChart: Source Chart for Sync.
+  period: Timeframe of chart
+welcome:
+  shortcutCheatsheet: Shortcut Cheatsheet
+  cardTabSwitching: Tab Switching
+  cardPlaybackController: Playback Controller
+  terminologies: Terminologies
+  payedServices: Payed Services
+  dueDate: Due Date
+  terms:
+    gateway: Gateway, which represents a component that makes connections to external parties.
+    mktGateway: Market Gateway, which represents a gateway that particularly connects to the market data boardcaster.
+    tradeGateway: Trade Gateway, which represents a gateway that particularly connects to the trading platform, is also equivalent of a physical account.
+    contract: Contract, which represents an item or a symbol in the market, such as an item of stocks, futures, options, forex, cryptos, etc..
+    strategy: Strategy, which represents a component that defines the trading algorithms and the implementation of trading automation.
+    module: Module, which represents a realtime object of trading automation that defines which strategy is running on which account(s) with which contract(s).
+    moduleAccount: Module Account, which represents a statement of the module. Each module has its own module account. It doesn't have any direct relationship with the physical account. Only its balance and positions affects the openning and closing action of the trading algorithms.
+message:
+  warning: Warning
+  loadFailed: Load failed
+  loadSuccess: Load success
+  saveSuccess: Save success
+  saveFailed: Save failed
+  deleteSuccess: Delete success
+  deleteFailed: Delete failed
+  resetSuccess: Reset success
+  resetFailed: Reset failed
+  exportSuccess: Export success
+  exportFailed: Export failed
+  importSuccess: Import success
+  importFailed: Import failed
+  batchSuccess: "Batch operation success: {count}"
+  batchPartialSuccess: "Batch operation partial success: {success} success, {failed} failed"
+  batchFailed: Batch operation failed
+  applyFailed: Apply failed
+  submitted: Submitted
+  removed: Removed
+  confirmDelGateway: Are you sure to remove Gateway [{gatewayId}]?
+  confirmDelModule: Are you sure to remove [{moduleName}]?
+  confirmResetModule: Are you sure to reset [{moduleName}]?
+  confirmRemove: Are you sure to remove it？
+  duplicatedGateway: Gateway [{gatewayId}] exists, no duplication allowed
+  duplicatedModule: Module [{name}] exists, no duplication allowed
+  queryForContracts: Try keyword or symbol
+  tooManyRecords: Too many records to display, please refine your query
+  tooManyDealsToShow: Too many trade records to show. Download it to view all
+  nothingToDownload: No data for download
+  fieldIsRequired: Field [{field}] is required
+  numOfChartAutoAdjusted: Number of charts should not greater than contract and interval combinations, it was adjusted to {newNum} accordingly
+  pickDate: Pick a date
+  serverError: Server error
+  connectionFailure: Connection failure
+  connectionSuccess: Connection success
+  noSenderComponent: Notification is only available to VIPs
+  chooseAModuleFirst: Choose a module first before check out its runtime
+  setNumberOfMonthForBacktest: Backtest Period
+  moduleNameShouldNotBeEmpty: Module name should not be empty
+  moduleStrategyNotEmpty: Module strategy not defined
+  moduleAccountNotEmpty: Module account not defined
+  moduleContractsNotEmpty: Module contract not defined
+  notAllowToUpdateCharts: Preloading historical data, have a retry later
+  noSubscriptionForContract: No data subscription for [{contractName}], unable to proceed
+  selectAnAccountToTrade: Need to assign a trading account in the Trade Panel before you draw your trading plan
+  confirmTradePlan: Are you going to add the Line Trader in [{account}]?
+  updateTradePlan: Are you going to update the Line Trader?
+  removeTradePlan: Are you going to remove the Line Trader?
+productClass:
+  equity: Stocks
+  index: Index
+  etf: ETF
+  futures: Futures
+  options: Options
+  option: Option
+  forex: Forex
+  bond: Bond
+  spot: Spot
+  swap: Swap
+  future: Futures
+  perpetual: Perpetual
+  stock: Stock
+common:
+  yes: Yes
+  no: No
+
+contractConfig:
+  title: Contract Configuration
+  contract: Contract
+  contractId: Contract ID
+  unifiedSymbol: Unified Symbol
+  symbol: Symbol
+  exchange: Exchange
+  gatewayId: Channel
+  productClass: Product Type
+  name: Name
+  leverage: Leverage
+  leverageSetting: Leverage Setting
+  commission: Commission
+  commissionSetting: Commission Setting
+  tradeTime: Trading Hours
+  tradeTimeSetting: Trading Hours Setting
+  systemDefault: System Default
+  default: Default
+  custom: Custom
+  customized: Customized
+  hasCustom: Has Config
+  onlyCustom: Only Custom
+  allExchanges: All Exchanges
+  searchPlaceholder: Search symbol or name
+  import: Import Config
+  export: Export Config
+  batchOperations: Batch Operations
+  batchSetLeverage: Batch Set Leverage
+  batchSetCommission: Batch Set Commission
+  batchSetTradeTime: Batch Set Trading Hours
+  batchReset: Batch Reset to Default
+  selectContractsForBatch: Select contracts in table for batch operations
+  selectedContractsCount: "Selected {count} contract(s)"
+  selectConfirm: Selection Confirm
+  configSettings: Configuration
+  previewApply: Preview & Apply
+  configChanges: Configuration Changes
+  affectedContracts: Affected Contracts
+  andMore: "and {count} more"
+  willApplyBatchConfig: "Will apply the following batch configuration to {count} contract(s)"
+  editConfig: Edit Contract Config
+  editConfigFor: "Edit Config - {symbol}"
+  useCustomLeverage: Use Custom Leverage
+  useCustomCommission: Use Custom Commission
+  useCustomTradeTime: Use Custom Trading Hours
+  currentDefault: Current System Default
+  currentDefaultTimeSlots: Current Default Timeslots
+  pricePrecision: Price Precision
+  quantityPrecision: Qty Precision
+  marginRatio: Margin Ratio
+  about: about
+  equalToLeverage: Equals to Leverage
+  leverageTip: Lower margin ratio means higher leverage, less capital required, but higher risk
+  commissionType: Commission Type
+  fixedFee: Fixed Fee
+  rateFee: Rate Fee
+  openFee: Fixed Commission
+  openRate: Rate Commission
+  yuan: Yuan
+  yuanPerHand: Yuan/Lot
+  estimatedCommission: Est. Commission
+  estimateHint: Based on price {price}, multiplier {multiplier}
+  status: Status
+  tradeTimeSlots: Trading Timeslots
+  timeRange: Time Range
+  startTime: Start Time
+  endTime: End Time
+  presets: Presets
+  addTimeSlot: Add Timeslot
+  editTimeSlot: Edit Timeslot
+  noTimeSlots: No Trading Timeslots
+  weekendClosure: Weekend Closure
+  leverageTab: Leverage
+  commissionTab: Commission
+  tradeTimeTab: Trading Hours
+  confirmReset: Are you sure to reset config for [{symbol}] to system default?
+  confirmBatchReset: Are you sure to reset the selected {count} contract(s) to system default?
+  readonly: Read-only
+  playbackOnlyEdit: Only PLAYBACK gateway contracts support customization
+  futures: Futures
+  option: Option
+  stock: Stock
+  bond: Bond
+  fixed: Fixed
+  rate: Rate
+  marketOpen: Market Open
+  marketClosed: Market Closed
+  tradingTime: Trading Time
+  allDay: All Day
+  noCustomConfigToExport: No custom configurations to export
+  emptyFile: File is empty or format is incorrect
+  noValidData: No valid configuration data
+  missingContractId: Missing contract ID field
+  importResult: Import completed, {success} success, {failed} failed
+  importSuccess: Successfully imported {count} configurations
+  restartRequired: Configuration saved, restart server to take effect
+review:
+  account: Account
+  period: Period
+  selectAccountTip: Please select a trade account
+  selectRecordTip: Click a deal record on the left to start reviewing
+  noRecords: No deal records for this account
+  noKlineData: Historical kline data unavailable
+  long: Long
+  short: Short
+  win: Win
+  loss: Loss
+  breakeven: Breakeven
+  reviewed: Reviewed
+  unreviewed: Unreviewed
+  tab:
+    records: Deal History
+    note: Review Notes
+  verdict:
+    label: Verdict
+    positive: Positive
+    negative: Negative
+    pending: Pending
+    hint:
+      positive: Positive = an action worth repeating (a well-executed losing trade counts too)
+      negative: Negative = a specious opportunity to avoid
+  table:
+    closeTime: Close Time
+    symbol: Symbol
+    direction: Dir
+    volume: Vol
+    profit: Profit
+    status: Status
+  filter:
+    contract: Contract
+    outcome: Outcome
+    status: Status
+  detail:
+    profit: Profit
+    fee: Fee
+  note:
+    openReason: Open Reason
+    closeReason: Close Reason
+    openReasonPlaceholder: Why did you open this position? (rationale, expectation, mindset)
+    closeReasonPlaceholder: Why did you close it? (take-profit / stop-loss / signal invalidation)
+    tags: Tags
+    saveSuccess: Review note saved
+    verdictRequired: Please judge this trade as positive or negative first
+    openReasonRequired: Please fill in the open reason
+    closeReasonRequired: Please fill in the close reason
+  perspective:
+    add: "+ Period"
+    comment: Perspective Notes
+    commentPlaceholder: Trend, pattern, key levels and rationale under this period...
+  tag:
+    breakout: Breakout Entry
+    pullback: Pullback Add
+    impulse: Impulse Trade
+    trendFollow: Trend Following
+    stopLoss: Stop Loss Exit
+    takeProfit: Take Profit Exit
+    bottomFishing: Bottom Fishing
+  ai:
+    draftSummary: AI Draft Summary
+    saveFirstNote: Save the note before drafting a summary
+    summaryTitle: AI Summary
+    provider: LLM Provider
+    model: Model
+    unavailable: Not Configured
+    startDraft: Start Drafting
+    drafting: Drafting…
+    confirm: Confirm
+    confirmed: Summary confirmed
+    summaryPlaceholder: Click "Start Drafting" to generate a summary with LLM; edit and confirm it afterwards
+    statusNone: Not Drafted
+    statusDraft: Draft
+    statusConfirmed: Confirmed
+  distill:
+    entry: Smart Summary
+    title: Smart Summary (Generate AI Strategy)
+    account: Account
+    total: Reviewed Records
+    confirm: Generate Strategy
+    generating: Distilling…
+    created: AI strategy generated
+    localNote: An AI Strategy will be distilled by LLM from all judged review records of this account. Cases (original deal records) are frozen as a snapshot with the strategy; the prompt is distilled automatically.
+  preference:
+    entry: Chart Preference
+    title: Review Chart Preference
+    defaultPeriod: Default Period
+    autoByHolding: Auto by holding duration
+    contextBefore: Bars Before Position
+    contextAfter: Bars After Position
+    params: Params
+    paramsTip: Params of favorited indicators (comma-separated; MA/EMA/RSI support multiple periods); chart and AI analysis recalculate with new params after saving
+strategy:
+  total: Total Strategies
+  name: Name
+  account: Source Account
+  caseCount: Cases
+  status: Status
+  enabled: Enabled
+  disabled: Disabled
+  createdAt: Created At
+  updatedAt: Updated At
+  prompt: Strategy Prompt (LLM distilled, editable)
+  promptPlaceholder: Distilled by LLM from review records; edit directly to adjust
+  cases: Cases (frozen snapshot of original deal records; survives account/record removal)
+  emptyList: No AI strategies yet. Generate one via "Smart Summary" on the Trade Review page
+  selectTip: Select a strategy on the left to view details
+  delete: Delete Strategy
+  deleteConfirm: Delete strategy "{name}"? This cannot be undone.
+  deleted: Strategy deleted
+  saved: Strategy saved
+analysis:
+  strategy: AI Strategy
+  selectStrategy: Select an AI strategy
+  noStrategy: No AI strategies yet. Generate one via "Smart Summary" on the Trade Review page first
+  strategyPrompt: Strategy Prompt
+  selectContractTip: Select a market channel and contract
+  analyze: Analyze
+  analyzing: Analyzing…
+  openTradePanel: Open Trade Panel
+  confidence: Confidence
+  reasoning: Reasoning
+  keyLevels: Key Levels
+  entryZone: Entry Zone
+  stopLoss: Stop Loss
+  takeProfit: Take Profit
+  verdict:
+    favorable: Favorable
+    neutral: Neutral
+    unfavorable: Unfavorable
+  provider: LLM Provider
+  noProvider: No provider available
+  unavailable: Not Configured
+  disclaimer: For reference only, not investment advice. You decide whether to act; trade manually via the trade panel

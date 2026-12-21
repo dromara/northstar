@@ -1,0 +1,15 @@
+<svg width="22" height="22" viewBox="0 0 400 400" version="1.1" xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink">
+        
+  <rect fill="transparent" stroke="currentColor" x="52" y="37" width="304" height="253" stroke-width="15">
+  </rect>
+  <rect fill="transparent" stroke="currentColor" x="52" y="291" width="304" height="82" stroke-width="15">
+  </rect>
+  <rect fill="transparent" stroke="currentColor" x="38" y="151" width="259" height="0">
+  </rect>
+  <circle fill="currentColor" stroke="currentColor" cx="211.5" cy="36.5" r="29.5">
+  </circle>
+  <circle fill="currentColor" stroke="currentColor" cx="356.5" cy="291.5" r="29.5">
+  </circle>
+  <circle fill="currentColor" stroke="currentColor" cx="49.5" cy="364.5" r="29.5">
+  </circle>
+</svg>

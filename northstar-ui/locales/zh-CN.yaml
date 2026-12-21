@@ -1,0 +1,1180 @@
+buttons:
+  pureLoginOut: 退出系统
+  pureLogin: 登录
+  pureOpenSystemSet: 打开系统配置
+  pureReload: 重新加载
+  pureCloseCurrentTab: 关闭当前标签页
+  pureCloseLeftTabs: 关闭左侧标签页
+  pureCloseRightTabs: 关闭右侧标签页
+  pureCloseOtherTabs: 关闭其他标签页
+  pureCloseAllTabs: 关闭全部标签页
+  pureContentFullScreen: 内容区全屏
+  pureContentExitFullScreen: 内容区退出全屏
+  pureClickCollapse: 点击折叠
+  pureClickExpand: 点击展开
+  pureConfirm: 确认
+  pureSwitch: 切换
+  pureClose: 关闭
+  pureBackTop: 回到顶部
+  pureOpenText: 开
+  pureCloseText: 关
+search:
+  pureTotal: 共
+  pureHistory: 搜索历史
+  pureCollect: 收藏
+  pureDragSort: （可拖拽排序）
+  pureEmpty: 暂无搜索结果
+  purePlaceholder: 搜索菜单（支持拼音搜索）
+panel:
+  pureSystemSet: 系统配置
+  pureCloseSystemSet: 关闭配置
+  pureClearCacheAndToLogin: 清空缓存并返回登录页
+  pureClearCache: 清空缓存
+  pureOverallStyle: 整体风格
+  pureOverallStyleLight: 浅色
+  pureOverallStyleLightTip: 清新启航，点亮舒适的工作界面
+  pureOverallStyleDark: 深色
+  pureOverallStyleDarkTip: 月光序曲，沉醉于夜的静谧雅致
+  pureOverallStyleSystem: 自动
+  pureOverallStyleSystemTip: 同步时光，界面随晨昏自然呼应
+  pureThemeColor: 主题色
+  pureLayoutModel: 导航模式
+  pureVerticalTip: 左侧菜单，亲切熟悉
+  pureHorizontalTip: 顶部菜单，简洁概览
+  pureMixTip: 混合菜单，灵活多变
+  pureStretch: 页宽
+  pureStretchFixed: 固定
+  pureStretchFixedTip: 紧凑页面，轻松找到所需信息
+  pureStretchCustom: 自定义
+  pureStretchCustomTip: 最小1280、最大1600
+  pureTagsStyle: 页签风格
+  pureTagsStyleSmart: 灵动
+  pureTagsStyleSmartTip: 灵动标签，添趣生辉
+  pureTagsStyleCard: 卡片
+  pureTagsStyleCardTip: 卡片标签，高效浏览
+  pureTagsStyleChrome: 谷歌
+  pureTagsStyleChromeTip: 谷歌风格，经典美观
+  pureInterfaceDisplay: 界面显示
+  pureGreyModel: 灰色模式
+  pureWeakModel: 色弱模式
+  pureHiddenTags: 隐藏标签页
+  pureHiddenFooter: 隐藏页脚
+  pureMultiTagsCache: 页签持久化
+logView:
+  moduleName: 模组名称
+  level: 日志级别
+  refreshFreq: 刷新频率
+  visibleRows: 显示行数
+  refreshNone: 不刷新
+  refreshPerNSec: "{n}秒"
+menu:
+  pureHome: 首页
+  pureLogin: 登录
+  pureAbnormal: 异常页面
+  pureFourZeroFour: "404"
+  pureFourZeroOne: "403"
+  pureFive: "500"
+  purePermission: 权限管理
+  purePermissionPage: 页面权限
+  purePermissionButton: 按钮权限
+  gatewayManagement: 网关管理
+  tradingCenter: 交易中心
+  priceboard: 活跃行情报价
+  multicharts: 多图同列
+  mobileChart: 移动端图表
+  optionsCalendar: 期权日历
+  logViewer: 日志中心
+  logRoot: 平台日志
+  logModule: 模组日志
+  module: 交易自动化
+  moduleMgmt: 策略模组
+  moduleRt: 模组运行时
+  strategyExplorer: 策略探索
+  customIndicator: 自定义指标
+  contractConfig: 合约配置
+  rlTraining: 强化学习训练
+  rlTrainingDetail: 训练详情
+  tradeReview: 交易复盘
+  smartStrategy: AI策略
+  smartAnalysis: AI行情分析
+status:
+  pureLoad: 加载中...
+  pureMessage: 消息
+  pureNotify: 通知
+  pureTodo: 待办
+  pureNoMessage: 暂无消息
+  pureNoNotify: 暂无通知
+  pureNoTodo: 暂无待办
+login:
+  pureUsername: 账号
+  purePassword: 密码
+  pureRemember: 记住我
+  pureLogin: 登录
+  pureLoginSuccess: 登录成功
+  pureLoginFail: 登录失败
+  pureUsernameReg: 请输入账号
+  purePassWordReg: 请输入密码
+  purePassWordRuleReg: 密码格式应为8-18位数字、字母、符号的任意两种组合
+accountPerf:
+  account: 账户
+  dateRange: 统计范围
+  category:
+    title: 统计类型
+    netProfit: 净盈亏曲线
+    summaryByContract: 合约统计
+  table:
+    profitLossDistribution: 盈亏分布
+    trades: 交易笔数
+    sumPnL: 盈亏合计
+moduleRt:
+  title: 【{moduleName}】运行时状态
+  btnTitles:
+    addIndicator: 增加指标
+    removeIndicator: 移除指标
+    clearIndicator: 清空指标
+    showHoldings: 显示历史持仓线
+    hideHoldings: 隐藏历史持仓线
+    downloadChartData: 下载图表数据
+  tab:
+    present: 实时状态
+    passed: 历史表现
+  noFreePane: 副图窗格已满，无法添加副图指标
+  auto-refreshing: 自动刷新
+  pinPanel: 固定面板
+  placeholder:
+    indicator: 选择技术指标
+    constract: 选择图表品种
+    infos: 策略信息
+  overview:
+    title: 模组信息
+    balance: 当前余额
+    available: 可用金额
+    marginUtilized: 占用金额
+    initBalance: 初始金额
+    netProfitLoss: 总盈亏
+    realizedProfitLoss: 总平仓盈亏
+    unrealizedProfitLoss: 未平仓盈亏
+    totalFees: 总手续费
+    trades: 交易笔数
+    winRate: 胜率
+    profitLossRatio: 盈亏比
+    annualizedReturn: 年化收益率
+    maxDrawdown: 最大回撤
+    maxDrawdownRate: 最大回撤率
+  account: 模组持仓
+  adjustment:
+    title: 手工调仓
+    bk: 开多
+    sk: 开空
+    bp: 平空
+    sp: 平多
+    submit: 提交
+  dealRecords:
+    title: 模组交易历史
+  performance: 模组绩效
+module:
+  title:
+    create: 新建模组
+    update: 修改模组
+  filterPlaceholder: 通过模组名称筛选
+  name: 模组名称
+  amount: 分配金额
+  type: 模组类型
+  usage: 模组用途
+  period: 交易周期
+  strategy: 交易策略
+  closingPolicy: 平仓逻辑
+  accounts: 交易账户
+  contracts: 交易合约
+  enabled: 启停状态
+  state: 模组状态
+  actions: 操作
+  preloadDataset: 预热数据量
+  cacheDataset: 图表数据量
+  defaultVol: 默认下单量
+  defaultVolDetail: 这既可以是每次的开仓量，也可以是最大开仓量，具体由策略自行实现
+  exceedingTick: 超价
+  exceedingTickDetail: 超价是指在使用限价下单时，在原限价基础上优N个价位下单。价位是指交易品种的最小变动价位
+  showDemoStrategy: 显示示例策略
+  bindStrategy: 绑定策略
+  bindAccount: 绑定账户
+  bindContract: 绑定合约
+  contract:
+    name: 合约名称
+    symbol: 用于交易算法的合约编码
+  unit:
+    minute: 分钟
+    week: 周
+    tradeUnit: 单位
+    bar: K线
+    tick: 价位
+  form:
+    settings: 模组信息
+    strategy: 交易策略
+    accountsAndContracts: 账户与合约
+    symbols: 已关联合约
+  holdingVal:
+    error: 异常
+    empty: 无持仓
+    netEmpty: 对冲锁仓
+    hedging: 对冲持仓
+    long: 多头持仓
+    short: 空头持仓
+    pending: 等待中
+  enableVal:
+    enabled: 已启用
+    disabled: 已停用
+  typeVal:
+    spec: 投机
+    arbit: 套利
+  usageVal:
+    playback: 回测
+    uat: 模拟盘
+    prod: 实盘
+  closingPolicyVal:
+    FIFO: 先开先平
+    FILO: 平今优先
+    CPHT: 平昨锁今
+gateway:
+  title:
+    create: 新建网关
+    update: 修改网关
+    view: 查看网关
+  filterPlaceholder: 通过网关名称筛选
+  ID: 网关ID
+  channel: 网关渠道
+  usage: 网关用途
+  connection: 连线方式
+  autoConnection: 自动连线
+  description: 网关描述
+  subscribedContracts: 已订阅合约
+  contracts: 订阅合约
+  settings: 网关配置
+  bindedMarketGateway: 行情网关
+  usageMarketData: 行情
+  usageTrade: 交易
+  noneContract: 未订阅
+  errorTip: 网关异常，请检查网关配置
+  deposit:
+    title: 模拟账户出入金
+    account: 【{name}】账户余额
+  amount: 出入金额
+  playback:
+    panelTitle: 历史回放控制面板
+    speed: 回放速度
+    controller: 回放控制
+    dateTimeState: 当前时间线
+    stepSize: 逐K步长
+    preload: 数据预加载
+    pause: 暂停回放
+    playNext: 逐K回放
+    play: 开始回放
+    reset: 状态重置
+    speedBarHints: 每TICK间隔{n}毫秒
+    fast: 极速
+    slow: 正常
+multicharts:
+  numOfCharts: 图表数
+  dataType: 数据类型
+  playback: 回放
+  playbackSettingsFull: 更多
+  periods: 周期
+  items: 品种
+  switchingPeriod: 切换K线周期
+  chartsToBeAdded: 图表待添加
+  candleInfo:
+    open: 开
+    high: 高
+    low: 低
+    close: 收
+    volume: 量
+    openInterest: 仓
+  overlayActionBar:
+    color: 颜色
+    fontSize: 大小
+    lineWidth: 线宽
+    lineStyle: 线型
+    lineStyleVal:
+      solid: 实线
+      dashed: 虚线
+    lock: 锁定
+    unlock: 解锁
+    edit: 编辑
+    clone: 克隆
+    remove: 移除
+  preferenceForm:
+    title: 图表通用设定
+    klineColor: K线颜色
+    historicalPositions: 历史持仓线
+    followLocale: 跟随语言设置
+    greenUpRedDown: 绿涨红跌
+    redUpGreenDown: 红涨绿跌
+    options: 可选
+    chosens: 已选
+    mainIndicator: 主图指标设置
+    subIndicator: 副图指标设置
+    shortName: 简称
+    description: 描述
+    params: 参数
+    paramsTip: 收藏指标的参数（逗号分隔，MA/EMA/RSI/WR/BIAS 支持多周期）；保存后图表按新参数由服务端重算
+    favoriteSuccess: 收藏成功
+    unfavoriteSuccess: 取消收藏成功
+  tour:
+    title: 提示
+    nextPage: 当图表大于6个时，需要用该按钮进行翻页：【向下滚动】
+    prevPage: 当图表大于6个时，需要用该按钮进行翻页：【向上滚动】
+    neverShow: 不再提示
+optionsCalendar:
+  selectMonth: 选择年月
+  calendarDay: 到期日
+  dueDateItem: 到期合约
+  channel: 行情渠道
+strategyExplorer:
+  title:
+    create: 新建任务
+    update: 修改任务
+  taskInfo: 任务信息
+  testContracts: 测试合约
+  taskName: 任务名称
+  preloadFrom: 预热起始日
+  testStart: 测试开始日
+  testEnd: 测试结束日
+  strategy: 策略
+  progress: 进度
+  moduleName: 测试模组
+  contract: 交易合约
+  tradeSize: 交易量
+  initBalance: 分配金额
+  initBalanceDetail: 回测时的交易量会依据分配金额的一半来计算
+  status: 测试状态
+  balance: 当前余额
+  unrealizedProfit: 未平仓盈亏
+  realizedProfit: 总平仓盈亏
+  maxDrawdown: 最大回撤（%）
+  trades: 交易笔数
+  fees: 总手续费
+  winRate: 胜率
+  profitLossRatio: 盈亏比
+  annualizedReturn: 年化收益率
+  actions: 操作
+  filterPlaceholder: 通过任务名称筛选
+  action:
+    tradeDetails: 交易详情
+    settings: 详情
+    preload: 预热
+    backtest: 回测
+    remove: 移除
+    testReport: 回测报告
+rl:
+  title:
+    createTask: 新建训练任务
+    detail: 训练详情
+    adjustParams: 调整超参数
+  field:
+    strategy: 策略
+    model: 模型
+    strategyModel: 策略/模型
+    baseVersion: 基准版本
+    inheritWeights: 继承权重
+    inheritWeightsOn: 继承
+    inheritWeightsOff: 从零训练
+    inheritWeightsHint: 关闭后新版本不复制基准版本权重，但继承特征定义与数据配置
+    versionLineage: 版本演进
+    fromScratch: 从零训练
+    contracts: 合约
+    trainStart: 训练起始日
+    validationStart: 验证起始日
+    totalRounds: 总轮数
+    episodesPerRound: 每轮局数
+    initBalance: 初始资金
+    maxHoldingBars: 决策超时(根)
+    ruinThreshold: 最大回撤比例
+    maxEpisodeDays: 单局长度上限(天)
+    defaultVolume: 默认开仓数量
+    status: 状态
+    progress: 进度
+    createdAt: 创建时间
+    optimizationObjective: 优化目标
+    testStart: 独立测试起始日
+    testStartHint: 可选，须晚于验证起始日
+    maxAcceptableDrawdown: 最大可接受回撤(%)
+    minEvalTrades: 最低评估交易数
+    maxFeeToProfitRatio: 手续费/利润上限
+    experimentNote: 实验说明
+    experimentNotePlaceholder: 记录实验背景、验证假设、与上版差异及重点观察项。例如：基于 v3 继承权重，仅降低学习率，验证上轮回撤过大是否由更新不稳定导致。
+    strategySemanticVersion: 策略语义版本
+  range:
+    train: 训练范围
+    validation: 验证范围
+    openEnd: 数据末日
+  tab:
+    task: 任务参数
+    sandbox: 沙箱参数
+    hyper: 超参数
+    objective: 评价契约
+  group:
+    training: 训练设置
+  hyperParams:
+    nextRoundEffective: 调整将在下一轮训练生效
+  statusOpt:
+    CREATED: 待加载
+    LOADING: 数据加载中
+    READY: 待训练
+    RUNNING: 运行中
+    PAUSED: 已暂停
+    FINISHED: 已完成
+    FAILED: 失败
+  action:
+    detail: 详情
+    loadData: 加载数据
+    start: 开始训练
+    pause: 暂停
+    resume: 继续
+    retry: 重试
+    stop: 停止
+    delete: 删除
+  actions: 操作
+  confirmStop: 确定要停止此任务吗？
+  confirmRetry: 确定重试此任务吗？失败轮的经验数据将被清理后重新采样。
+  confirmDelete: 确定删除此任务吗？
+  createSuccess: 任务创建成功，请加载数据
+  dataProgress: 已加载 {loaded}/{total} 个合约
+  updateSuccess: 超参数已更新，将在下一轮训练生效
+  noModelForStrategy: 该策略暂无可用模型
+  dateOrderInvalid: 起始日期须满足：训练 < 验证 < 独立测试（如填写）
+  metric:
+    round: 轮次
+    trainSet: 训练集
+    validSet: 验证集
+    avgReward: 平均奖励
+    cumulativeReward: 累计回报
+    loss: Loss
+    epsilon: Epsilon
+    lr: 学习率
+    evalWinRate: 胜率
+    evalProfitFactor: 盈亏比
+    evalTrades: 交易笔数
+    avgDecisionInterval: 平均决策间隔
+    evalReturn: 收益率
+    evalProfit: 实际利润
+    evalFee: 手续费
+    evalIntervalHint: 验证集指标每 {n} 轮评估一次（含最后一轮），其余轮次的验证集数据为空，显示为 -
+    newTransitions: 新增决策样本
+    newSamples: 实际入库样本
+    trainedSteps: 实际/请求梯度步数
+    bufferSize: 经验池大小
+    effectiveGamma: 实际 Gamma
+    episodeCount: Episode 数
+    zeroSampleEpisodes: 零采样局数
+    zeroTradeEpisodes: 零交易局数
+    warmupIncompleteEpisodes: 预热未完成局数
+    terminatedTruncated: 终止/截断局数
+    avgEpisodeReward: 平均每局奖励
+    avgRewardPerBar: 每 Bar 平均奖励
+    rewardDistribution: 奖励 最小/标准差/最大
+    trainingDuration: 训练耗时
+    qAndTarget: Q 值/目标 Q 均值
+    tdErrorMean: 平均 TD 误差
+    lossDistribution: Loss 标准差/最大值
+    gradNormMean: 梯度范数(裁剪比例)
+    evalStatus: 评估状态
+    evalMaxDrawdown: 最大回撤
+    actionCounts: 本轮动作分布
+    bufferActionCounts: 经验池动作分布
+    feature: 特征
+    samples: 样本数
+    invalidValues: 非法值
+    mean: 均值
+    stdDev: 标准差
+    minMax: 最小值/最大值
+    avgEpisodeReturn: 平均每局收益
+    evalExposure: 持仓时间占比
+    trainingTrades: 训练交易数
+    evalAvgWinLoss: 平均盈利/亏损
+    evalGrossProfitLoss: 总盈利/总亏损
+    evalTurnover: 成交额
+    evalAvgHoldingBars: 平均持有 Bar 数
+    evalMaxConsecutiveLosses: 最大连续亏损
+    evaluationDuration: 评估耗时
+    explorationActionCounts: 探索动作分布
+    exploitationActionCounts: 利用动作分布
+    bufferContractCounts: 经验池合约分布/终止比例
+    bufferTerminatedRatio: 终止样本比例
+    evalDrawdownPeriod: 回撤区间
+    effectiveHyperParams: 本轮完整生效参数
+  chart:
+    reward: 回报曲线
+    loss: Loss 曲线
+    epsilonLr: Epsilon 与学习率
+    eval: 验证集表现
+    winRate: 胜率
+    profitFactor: 盈亏比
+  contract:
+    title: 在训练前明确本次实验的评价标准
+    description: 评价契约用于固定优化方向、风险约束和独立测试范围，供结果评估与 AI 分析使用；不会改变网络结构、奖励函数或训练算法。为保证实验可比性，请在创建任务时确定。
+  objective:
+    RETURN: 收益优先
+    STABILITY: 稳定性优先
+    DRAWDOWN: 回撤优先
+    SAMPLE_EFFICIENCY: 样本效率优先
+  workspace:
+    tab: AI 分析工作区
+    title: AI 分析工作区
+    subtitle: 先核验事实与分析边界，再阅读结论和调参建议
+    readiness:
+      READY: 可进行初步分析
+      LIMITED: 证据有限
+      INSUFFICIENT: 数据不足
+    scope: 分析范围
+    dataGate: 数据就绪度与限制
+    gateMetrics: 训练轮次
+    gateEvaluation: 验证评估
+    gateSnapshot: 数据快照
+    gateRobustness: 稳健性样本
+    pass: 已具备
+    wait: 待补充
+    issueNoMetrics: 尚无训练指标，不能形成分析结论
+    issueNoEvaluation: 当前轮没有验证评估，只能分析采样和训练过程
+    issueNoSnapshot: 缺少实际数据快照，暂不能做严格版本比较
+    issueDataQuality: 数据存在 {duplicates} 个重复时间戳、{invalidBars} 个非法 bar
+    issueZeroSamples: 当前轮有 {count} 个零采样 episode
+    issueTrades: 当前评估仅 {trades} 笔交易，低于契约要求的 {requiredTrades} 笔
+    issueFeatures: 存在非法特征值，需先排查观测与预处理逻辑
+    issueRobustness: 同配置样本不足，不能进行可靠的多种子统计推断
+    report: AI 分析报告
+    reportReady: 已生成
+    reportPending: 尚未生成
+    emptyReport: 尚未生成 AI 报告；可先查阅事实证据或点击“AI 分析”
+    stale: 任务已有新训练轮次，此报告基于历史快照，可能已过期
+    model: 分析模型
+    findings: 问题与证据
+    category: 类别
+    observation: 观察事实
+    evidence: 证据
+    confidence: 置信度
+    severity: 严重程度
+    interpretation: 可能解释
+    suggestions: 调参与验证建议
+    createFeedback: 生成反馈
+    reason: 理由
+    expectedMetric: 预期验证指标
+    risk: 风险
+    boundaries: 分析边界
+    facts: 事实
+    factsText: 来自任务、指标和版本快照，可回溯到轮次和合约
+    inference: 推测
+    inferenceText: 必须标明置信度，不把相关性描述为确定因果
+    advice: 建议
+    adviceText: 只作为下一轮实验输入，需人工确认并通过后续结果验证
+    drawdownBoundary: 当前全局回撤按最差单合约口径展示，不等同于时间对齐后的组合最大回撤
+    overfitBoundary: 训练探索与固定验证口径不同，不能仅凭奖励与验证收益差异直接判定过拟合
+    compareRound: 对比轮次
+    comparePlaceholder: 选择另一轮进行对比
+    comparisonMetric: 指标
+    robustnessCriteria: 稳健性匹配条件
+    robustnessCriteriaText: 当前按模型、评价目标、最新参数、训练/验证日期、合约、总轮数和数据指纹匹配；样本不足时仅供参考
+    robustnessTasks: 参与汇总的任务
+  trend:
+    title: 采样与经验池趋势
+    optimizerHealth: 优化器健康趋势
+    riskHealth: 收益与回撤趋势
+    sampleHealth: 样本与经验池
+    optimizer: 梯度更新与梯度范数
+    risk: 收益与最大回撤
+  chat:
+    title: 指标问答
+    history: 历史对话
+    contextRound: 上下文轮次：{round}
+    dataUpdated: 训练数据已更新，是否刷新后续问答使用的上下文由你决定
+    refreshContext: 刷新上下文
+    empty: 尚无对话，可直接询问指标含义，无需先生成报告
+    role:
+      USER: 我
+      ASSISTANT: AI
+    thinking: 正在分析…
+    reasoning: 思考过程
+    showReasoning: 查看思考过程
+    hideReasoning: 收起思考过程
+    quickLoss: 如何解读 loss 和 TD error？
+    quickSamples: 零采样 episode 应该排查什么？
+    quickParams: 下一轮应优先验证哪些参数？
+    placeholder: 输入问题，Enter 发送，Shift+Enter 换行
+    noAutoAction: AI 不会自动调参或执行交易
+    send: 发送
+    tokens: "{count} tokens"
+    tokenDetail: "输入 {prompt} · 输出 {completion}"
+    totalTokens: "累计 {count} tokens"
+  analysis:
+    reportAction: AI 分析
+    generate: 生成报告
+    manualOnly: 报告仅在手动确认后生成，不会随后续轮次自动改写
+    provider: 大模型平台
+    model: 模型
+    modelSelection: 模型选择
+    selectionShared: AI 分析、指标问答、生成反馈共用此选择，并自动保存
+    history: 历史报告
+    reportStatus: 报告状态
+    analysisId: 分析 ID
+    tokenUsage: 消耗 Tokens
+    reasoningEffort: 思考强度
+    effortDefault: 平台默认
+    effortHint: 仅部分平台支持推理强度参数，不支持的平台可能拒绝请求
+    effort:
+      minimal: 最低
+      low: 低
+      medium: 中
+      high: 高
+    noProvider: 未配置可用的大模型平台，请设置任一平台的 API Key 环境变量
+    noProviderHint: 支持 KIMI_API_KEY、DEEPSEEK_API_KEY、MINIMAX_API_KEY、GLM_API_KEY、OPENAI_API_KEY；历史内容仍可只读查看
+    latestRoundOnly: 仅允许分析最新轮次
+    roundAnalyzed: 最新轮次已生成报告，请等待新的训练轮次
+    streaming: "生成中，已接收 {count} 字符…"
+    streamFailed: 流式请求失败，请重试
+    title: AI 分析数据
+    noMetrics: 暂无训练指标，开始训练后可查看分析数据
+    health: 训练健康度
+    contracts: 合约表现
+    context: 实验上下文
+    dataSnapshots: 数据快照
+    dataSource: 数据源
+    actualRange: 实际数据范围
+    barCount: Bar 数
+    duplicates: 重复时间戳
+    contentHash: 内容指纹
+    parameterChanges: 参数变更历史
+    effectiveRound: 生效轮次
+    source: 来源
+    oldValues: 原值
+    newValues: 新值
+    notComparable: 父版本结果不可直接比较
+    parentRound: 父版本最终轮次
+    robustnessSamples: 同配置样本数
+    returnMeanStd: 收益均值/标准差
+    returnRange: 收益范围
+    independentTests: 独立测试数
+    robustnessNote: 稳健性说明
+    testStatus: 独立测试状态
+    feedback: 分析反馈
+    addFeedback: 记录建议
+    suggestion: 建议内容
+    parameter: 参数
+    suggestedValue: 建议值
+    actualValue: 实际值
+    decision: 采纳决策
+    outcome: 事后结果
+  feedback:
+    PENDING: 待处理
+    ACCEPTED: 已采纳
+    REJECTED: 已拒绝
+    MODIFIED: 修改后采纳
+action:
+  actions: 操作
+  create: 新建
+  remove: 移除
+  edit: 修改
+  cancel: 取消
+  confirm: 确定
+  fullScreen: 全屏
+  exitFullScreen: 退出全屏
+  enable: 启用
+  disable: 停用
+  back: 返回
+  view: 查看
+  connect: 连线
+  disconnect: 断开
+  refresh: 刷新
+  preference: 设置
+  reset: 重置
+  test: 测试
+  deposit: 出入金
+  playbackControl: 回放
+  continue: 继续
+  close: 关闭
+  save: 保存
+  prev: 上一步
+  next: 下一步
+  confirmApply: 确认应用
+  copy: 复制
+  runtime: 运行时状态
+  logging: 查看日志
+state:
+  active: 活跃
+  inactive: 不活跃
+  connected: 已连接
+  connecting: 连接中
+  disconnected: 已断开
+  disconnecting: 断开中
+tradePanel:
+  modeOverlap: 浮窗模式
+  open: 打开交易面板
+  close: 关闭交易面板
+  account: 交易账户
+  balance: 账户权益：
+  available: 可用金额：
+  usageRate: 资金使用率：
+  contract: 交易合约
+  volume: 交易量
+  priceType: 价格类型
+  priceTypeOpt:
+    marketPrice: 市价
+    oppPrice: 对手价
+    limitPrice: 限价
+    waitPrice: 排队价
+  direction:
+    buy: 买
+    sell: 卖
+    long: 多
+    short: 空
+    open: 开
+    close: 平
+  price: 价格
+  action:
+    buyOpen: 买开
+    sellOpen: 卖开
+    closing: 平仓
+    FIFO: 先开先平
+  accountPerformance:
+    title: 账户绩效
+    tabDeals: 交易记录
+    tabSummary: 交易统计
+    tabProfitLoss: 盈亏曲线
+  table:
+    tabHoldings: 持仓
+    tabPendingOrders: 挂单
+    tabOrders: 委托
+    tabDeals: 成交
+    tabTraders: 计划
+    itemName: 合约名称
+    direction: 方向
+    position: 总持仓
+    availablePosition: 可用持仓
+    avgOpenPrice: 开仓均价
+    openPrice: 开仓价
+    closePrice: 平仓价
+    profit: 持仓盈亏
+    realizedProfit: 平仓盈亏
+    transactionFee: 手续费
+    action: 开平
+    orderAmount: 委托量
+    pendingAmount: 挂单量
+    state: 状态
+    details: 详情
+    orderStatus: 状态
+    orderTraded: 已成交
+    orderWithdrawed: 已撤单
+    actionPrice: 价格
+    actionVol: 数量
+    openTime: 开仓时间
+    closeTime: 平仓时间
+    actionTime: 时间
+    withdraw: 撤单
+priceboard:
+  symbol: 代码
+  name: 名称
+  latestPrice: 最新价
+  dateTime: 报价时间
+  priceChange: 涨跌
+  priceChangeRate: 涨幅 %
+  volume: 成交量
+  openInterest: 持仓量
+  openInterestDelta: 日增仓
+  openInterestDeltaRate: 增仓比
+  totalSharesOutstanding: 总股本
+  marketCapitalization: 总市值
+  turnover: 成交额
+  turnoverRate: 换手率
+  timeValue: 时间价值
+  intrinsicValue: 内在价值
+  impliedVolatility: 隐含波动率
+  delta: Delta
+  gamma: Gamma
+  vega: Vega
+  theta: Theta
+  rho: Rho
+  emptyDataText: 没有活跃的合约行情
+  channelType: 行情网关
+  filterContract: 筛选合约
+  allGateways: 全部
+notification:
+  popupTitle: 消息报警配置
+  subEvents: 订阅事件
+tradePlan:
+  entry: 入场
+  stopLoss: 止损
+  takeProfit: 止盈
+  profitLossRatio: 盈亏比
+  confirmationTitle: 画线交易操作确认
+contextmenu:
+  switchSymbol: 切换品种
+  fullScreen: 全屏显示
+  exitFullScreen: 退出全屏
+  screenshot: 屏幕截图
+  drawingTools: 画线工具
+  hideLines: 隐藏画线
+  showLines: 显示画线
+  keepDrawing: 连续画线
+  clearLines: 清空画线
+  indicatorStyleSettings: 指标样式设置
+  lineTrading: 画线交易
+  lineTrade:
+    longPosition: 多头
+    shortPosition: 空头
+    takeProfit: 止盈
+    stopLoss: 止损
+    tradingPlan: 交易计划
+  drawingToolsOptions:
+    groups:
+      lines: 线
+      shapes: 形状
+      waves: 波浪
+      measures: 量具
+    rangeMeasureTooltips:
+      bars: K线数
+      timeRange: 时间范围
+      priceRange: 价格范围
+      volumeTotal: 总成交量
+      netPriceDiff: 净价差
+    straightLine: 直线
+    horizontalLine: 水平线
+    verticalLine: 垂直线
+    rayLine: 射线
+    lineSegment: 线段
+    priceLine: 价格线
+    priceTunnelLines: 价格通道线
+    parallelLines: 平行直线
+    circle: 圆型
+    rectangle: 矩形
+    wave3: 三浪
+    wave5: 五浪
+    polyline: 折线
+    rangeMeasure: 范围统计
+    horizontalMeasure: 时间尺
+    verticalMeasure: 价差尺
+    profitLossRatio: 盈亏比
+    positionDistribution: 持仓分布
+    fibonacciLine: 斐波那契直线
+    fibonacciSegment: 斐波那契线段
+    text: 文字
+  candleType: 蜡烛图类型
+  candleTypeVal:
+    area: 面积图
+    candle: 蜡烛图
+  mainIndicator: 主图指标
+  subIndicator: 副图指标
+  toLatest: 跳至最新价
+  sourceChart: 联动图源
+  period: 图表周期
+welcome:
+  shortcutCheatsheet: 快捷键参考
+  cardTabSwitching: 工作区切换
+  cardPlaybackController: 历史回放控制
+  terminologies: 术语解释
+  payedServices: 已购服务
+  dueDate: 服务到期日
+  terms:
+    gateway: 网关，代表一个能与外部接口建立连接的组件
+    mktGateway: 行情网关，代表一个能接收实时行情数据的网关
+    tradeGateway: 交易网关，代表一个能发送交易委托进行账户交易的网关，且对应着一个实际的交易账户
+    contract: 合约，泛指一个在市场中能被唯一识别的品种，包括但不限于某只股票、某对外汇对、某个期货合约或期权合约、某个加密货币的现货品种或合约品种
+    strategy: 交易策略，一个用于定义交易算法，并实现交易自动化的组件
+    module: 模组，代表一个自动化交易的运行单元，定义了哪个策略在哪个账户上对哪个品种进行交易
+    moduleAccount: 模组账户，每个模组内部都有一个模组账户，可视其为模组内部的一个逻辑账本，与实际交易账户没有映射关系。其账户余额与持仓记录会影响交易算法是否能正常开仓与平仓。
+message:
+  warning: 提示
+  loadFailed: 加载失败
+  loadSuccess: 加载成功
+  saveSuccess: 保存成功
+  saveFailed: 保存失败
+  deleteSuccess: 删除成功
+  deleteFailed: 删除失败
+  resetSuccess: 重置成功
+  resetFailed: 重置失败
+  exportSuccess: 导出成功
+  exportFailed: 导出失败
+  importSuccess: 导入成功
+  importFailed: 导入失败
+  batchSuccess: 批量操作成功 {count} 个
+  batchPartialSuccess: 批量操作部分成功，成功 {success} 个，失败 {failed} 个
+  batchFailed: 批量操作失败
+  applyFailed: 应用失败
+  submitted: 已提交
+  removed: 已移除
+  confirmDelGateway: 确定要移除网关【{gatewayId}】吗？
+  confirmDelModule: 确定要移除模组【{moduleName}】吗？
+  confirmResetModule: 确定要重置模组【{moduleName}】吗？
+  confirmRemove: 确定要移除吗？
+  duplicatedGateway: 网关【{gatewayId}】已经存在，不能重复创建
+  duplicatedModule: 模组【{name}】已经存在，不能重复创建
+  queryForContracts: 可用关键字或代码筛选
+  tooManyRecords: 数量过多，无法全部加载，可缩小查询范围
+  tooManyDealsToShow: 交易记录过多，无法全部显示，可下载到本地查阅
+  nothingToDownload: 没有可供下载的数量
+  fieldIsRequired: 【{field}】不能为空
+  numOfChartAutoAdjusted: 图表数不应大于合约与周期的组合数，已自动调整为 {newNum}
+  pickDate: 选择日期
+  serverError: 服务端异常
+  connectionFailure: 服务端连接失败
+  connectionSuccess: 服务端连接成功
+  noSenderComponent: 该功能仅对知识星球会员开放
+  chooseAModuleFirst: 请先指定一个模组，再查看模组运行时状态
+  setNumberOfMonthForBacktest: 设置回测时长
+  moduleNameShouldNotBeEmpty: 模组名称不能为空
+  moduleStrategyNotEmpty: 模组策略未设置
+  moduleAccountNotEmpty: 模组账户未设置
+  moduleContractsNotEmpty: 模组合约未设置
+  notAllowToUpdateCharts: 历史行情正在预热中，请稍后再试
+  noSubscriptionForContract: 没有订阅【{contractName}】行情，无法操作
+  selectAnAccountToTrade: 画线交易前，需要先在交易面板指定一个交易账户
+  confirmTradePlan: 是否在账户【{account}】中，新增【画线交易】？
+  updateTradePlan: 确定要更新该【画线交易】吗？
+  removeTradePlan: 是否要移除该【画线交易】？
+productClass:
+  equity: 股票
+  index: 指数
+  etf: ETF
+  futures: 期货
+  options: 期权
+  option: 期权
+  forex: 外汇
+  bond: 债券
+  spot: 现货
+  swap: 永续
+  future: 期货
+  perpetual: 永续
+  stock: 股票
+common:
+  yes: 是
+  no: 否
+
+contractConfig:
+  title: 合约配置管理
+  contract: 合约
+  contractId: 合约ID
+  unifiedSymbol: 统一代码
+  symbol: 合约代码
+  exchange: 交易所
+  gatewayId: 渠道
+  productClass: 产品类型
+  name: 合约名称
+  leverage: 杠杆
+  leverageSetting: 杠杆设置
+  commission: 手续费
+  commissionSetting: 手续费设置
+  tradeTime: 交易时间
+  tradeTimeSetting: 交易时间设置
+  systemDefault: 系统默认
+  default: 默认
+  custom: 自定义
+  customized: 已自定义
+  hasCustom: 有配置
+  onlyCustom: 仅看自定义
+  allExchanges: 全部交易所
+  searchPlaceholder: 搜索合约代码或名称
+  import: 导入配置
+  export: 导出配置
+  batchOperations: 批量操作
+  batchSetLeverage: 批量设置杠杆
+  batchSetCommission: 批量设置手续费
+  batchSetTradeTime: 批量设置交易时间
+  batchReset: 批量重置为默认
+  selectContractsForBatch: 在表格中选择合约进行批量操作
+  selectedContractsCount: 已选择 {count} 个合约
+  selectConfirm: 选择确认
+  configSettings: 配置设置
+  previewApply: 预览并应用
+  configChanges: 配置变更
+  affectedContracts: 受影响的合约
+  andMore: 等 {count} 个
+  willApplyBatchConfig: 将对 {count} 个合约批量应用以下配置
+  editConfig: 编辑合约配置
+  editConfigFor: "编辑配置 - {symbol}"
+  useCustomLeverage: 使用自定义杠杆
+  useCustomCommission: 使用自定义手续费
+  useCustomTradeTime: 使用自定义交易时间
+  currentDefault: 当前系统默认
+  currentDefaultTimeSlots: 当前默认时段
+  pricePrecision: 价格精度
+  quantityPrecision: 数量精度
+  marginRatio: 保证金率
+  about: 约
+  equalToLeverage: 对应杠杆
+  leverageTip: 保证金率越低，杠杆越高，占用资金越少，但风险也越大
+  commissionType: 手续费类型
+  fixedFee: 固定费用
+  rateFee: 比例费用
+  openFee: 固定手续费
+  openRate: 比例费率
+  yuan: 元
+  yuanPerHand: 元/手
+  estimatedCommission: 预估手续费
+  estimateHint: 按价格{price}，乘数{multiplier}估算
+  status: 状态
+  tradeTimeSlots: 交易时段
+  timeRange: 时段
+  startTime: 开始时间
+  endTime: 结束时间
+  presets: 预设模板
+  addTimeSlot: 添加时段
+  editTimeSlot: 编辑时段
+  noTimeSlots: 暂无交易时段
+  weekendClosure: 周末休市
+  leverageTab: 杠杆配置
+  commissionTab: 手续费配置
+  tradeTimeTab: 交易时段
+  confirmReset: 确定要将【{symbol}】的配置重置为系统默认吗？
+  confirmBatchReset: 确定要将选中的 {count} 个合约配置重置为系统默认吗？
+  readonly: 只读
+  playbackOnlyEdit: 仅 PLAYBACK 网关的合约支持自定义保证金与手续费配置
+  futures: 期货
+  option: 期权
+  stock: 股票
+  bond: 债券
+  fixed: 固定
+  rate: 比例
+  marketOpen: 开市
+  marketClosed: 休市
+  tradingTime: 交易时间
+  allDay: 全天
+  noCustomConfigToExport: 没有自定义配置可导出
+  emptyFile: 文件为空或格式不正确
+  noValidData: 没有有效的配置数据
+  missingContractId: 缺少合约ID字段
+  importResult: 导入完成，成功 {success} 个，失败 {failed} 个
+  importSuccess: 成功导入 {count} 个配置
+  restartRequired: 配置已保存，需要重启服务端后才生效
+review:
+  account: 交易账号
+  period: 周期
+  selectAccountTip: 请选择交易账号
+  selectRecordTip: 点击左侧交易记录开始复盘
+  noRecords: 该账号暂无交易记录
+  noKlineData: 历史行情数据不可用
+  long: 多
+  short: 空
+  win: 盈利
+  loss: 亏损
+  breakeven: 持平
+  reviewed: 已复盘
+  unreviewed: 未复盘
+  tab:
+    records: 成交历史
+    note: 复盘内容
+  verdict:
+    label: 判定
+    positive: 正例
+    negative: 反例
+    pending: 待判定
+    hint:
+      positive: 正例=值得重复的操作（过程正确的亏损单也算）
+      negative: 反例=似是而非、应当避开的机会
+  table:
+    closeTime: 平仓时间
+    symbol: 合约
+    direction: 方向
+    volume: 数量
+    profit: 盈亏
+    status: 复盘状态
+  filter:
+    contract: 合约
+    outcome: 结果
+    status: 状态
+  detail:
+    profit: 盈亏
+    fee: 手续费
+  note:
+    openReason: 开仓理由
+    closeReason: 平仓理由
+    openReasonPlaceholder: 当时为什么开仓？（依据、预期、心态）
+    closeReasonPlaceholder: 当时为什么平仓？（止盈/止损/信号失效）
+    tags: 标签
+    saveSuccess: 复盘批注已保存
+    verdictRequired: 请先判定该笔交易为正例还是反例
+    openReasonRequired: 请填写开仓理由
+    closeReasonRequired: 请填写平仓理由
+  perspective:
+    add: + 周期视角
+    comment: 本周期观察
+    commentPlaceholder: 该周期下的趋势、形态、关键价位与买卖依据…
+  tag:
+    breakout: 突破入场
+    pullback: 回调加仓
+    impulse: 冲动交易
+    trendFollow: 趋势跟随
+    stopLoss: 止损离场
+    takeProfit: 止盈离场
+    bottomFishing: 抄底摸顶
+  ai:
+    draftSummary: AI起草总结
+    saveFirstNote: 请先保存批注，再起草总结
+    summaryTitle: AI 总结
+    provider: 大模型平台
+    model: 模型
+    unavailable: 未配置
+    startDraft: 开始起草
+    drafting: 起草中…
+    confirm: 确认定稿
+    confirmed: 总结已确认定稿
+    summaryPlaceholder: 点击「开始起草」由大模型生成总结，可编辑后确认定稿
+    statusNone: 未起草
+    statusDraft: 草稿
+    statusConfirmed: 已确认
+  distill:
+    entry: 智能总结
+    title: 智能总结（生成AI策略）
+    account: 交易账号
+    total: 已复盘记录
+    confirm: 生成AI策略
+    generating: 正在蒸馏生成…
+    created: AI策略已生成
+    localNote: 将基于该账号全部已判定复盘记录，由大模型蒸馏生成「AI策略」：案例（原始交易记录）随策略冻结快照，提示词由大模型自动蒸馏填充
+  preference:
+    entry: 图表偏好
+    title: 复盘图表偏好
+    defaultPeriod: 默认K线周期
+    autoByHolding: 按持仓时长自动
+    contextBefore: 持仓前K线数
+    contextAfter: 持仓后K线数
+    params: 参数
+    paramsTip: 收藏指标的参数（逗号分隔，MA/EMA/RSI 支持多周期）；保存后图表与 AI 分析均按新参数重算
+strategy:
+  total: 策略总数
+  name: 策略名称
+  account: 来源账号
+  caseCount: 案例数
+  status: 状态
+  enabled: 启用
+  disabled: 禁用
+  createdAt: 生成时间
+  updatedAt: 更新时间
+  prompt: 策略提示词（LLM 蒸馏产物，可修改调整）
+  promptPlaceholder: 由大模型根据复盘记录蒸馏生成，可直接修改调整
+  cases: 案例（生成策略时冻结的原始交易记录快照，账户/记录移除后仍可查）
+  emptyList: 暂无AI策略，可在交易复盘页通过「智能总结」生成
+  selectTip: 选择左侧策略查看详情
+  delete: 删除策略
+  deleteConfirm: 确认删除策略「{name}」？删除后不可恢复
+  deleted: 策略已删除
+  saved: 策略已保存
+analysis:
+  strategy: AI策略
+  selectStrategy: 请选择AI策略
+  noStrategy: 暂无AI策略，请先在交易复盘页通过「智能总结」生成
+  strategyPrompt: 策略提示词
+  selectContractTip: 请选择行情渠道与合约
+  analyze: 开始分析
+  analyzing: 分析中…
+  openTradePanel: 打开交易面板
+  confidence: 置信度
+  reasoning: 分析理由
+  keyLevels: 参考价位
+  entryZone: 入场区间
+  stopLoss: 止损
+  takeProfit: 止盈
+  verdict:
+    favorable: 适合入场
+    neutral: 观望
+    unfavorable: 不适合入场
+  provider: 大模型平台
+  noProvider: 无可用平台
+  unavailable: 未配置
+  disclaimer: 分析结果仅供参考，不构成投资建议；是否操作由您自行判断，操作请通过交易面板手工完成

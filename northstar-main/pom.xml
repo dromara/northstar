@@ -139,6 +139,21 @@
 		<plugins>
 			<plugin>
 				<groupId>org.apache.maven.plugins</groupId>
+				<artifactId>maven-clean-plugin</artifactId>
+				<configuration>
+					<filesets>
+						<fileset>
+							<directory>${basedir}/src/main/resources/static</directory>
+							<includes>
+								<include>**/*</include>
+							</includes>
+							<followSymlinks>false</followSymlinks>
+						</fileset>
+					</filesets>
+				</configuration>
+			</plugin>
+			<plugin>
+				<groupId>org.apache.maven.plugins</groupId>
 		        <artifactId>maven-resources-plugin</artifactId>
 		        <executions>
 		          <execution>
@@ -152,7 +167,7 @@
 		              <outputDirectory>${basedir}/src/main/resources/static</outputDirectory>
 		              <resources>          
 		                <resource>
-		                  <directory>${basedir}/../northstar-monitor-next/dist</directory>
+		                  <directory>${basedir}/../northstar-ui/dist</directory>
 		                </resource>
 		              </resources>              
 		            </configuration>            

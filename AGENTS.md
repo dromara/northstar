@@ -17,7 +17,7 @@
 关键事实：
 
 - 根项目：`org.dromara.northstar.pro:northstar`，仓库地址 `https://gitee.com/dromara/northstar`。
-- 当前后端源码版本：**10.0.0**，由根 `pom.xml` 的 `<northstar-version>` 定义；`northstar-monitor-next/package.json` 同为 `10.0.0`，`northstar-dist/` 中已有对应产物。
+- 当前后端源码版本：**10.0.0**，由根 `pom.xml` 的 `<northstar-version>` 定义；`northstar-ui/package.json` 同为 `10.0.0`，`northstar-dist/` 中已有对应产物。
 - 后端：Java 25、Maven、Spring Boot 4.1.1（Spring Framework 7）。
 - 本地存储：H2；生产默认文件数据库，测试使用内存数据库。历史行情主要依赖外部数据服务。
 - 实时架构：LMAX Disruptor 事件引擎 + 可插拔网关/策略 + SSE 前端推送。
@@ -35,7 +35,7 @@ northstar/
 ├── northstar-rl/                   # DJL 推理、模型版本仓库、经验格式、Python 训练器
 ├── northstar-copilot/              # Spring AI 大模型工厂与工具动态加载
 ├── northstar-main/                 # Spring Boot 主应用、REST、MCP、持久化、事件处理、模组运行时
-├── northstar-monitor-next/         # Vue 3 监控台，独立 Git 仓库/子模块
+├── northstar-ui/                   # Vue 3 监控台，源码统一纳入主仓库
 ├── northstar-e2e/                  # Playwright 浏览器端 E2E，独立 pnpm 项目
 ├── northstar-doc/                  # VitePress 用户文档站点
 ├── northstar-dsh/                  # DeepSeek Harness 集成；mcp/ 为 Northstar MCP 配置型 bundle
@@ -89,10 +89,10 @@ northstar/
 | `northstar-main/pom.xml` | 可执行 jar、前端资源复制、`smart` Profile、产物输出目录 |
 | `northstar-main/src/main/resources/application.yml` | Profile、端口、SSL、H2、虚拟线程、数据服务、RL 和 MCP 配置 |
 | `northstar-main/src/main/resources/logback-spring.xml` | 主日志、分主题 DEBUG 日志和 MCP 审计日志 |
-| `northstar-monitor-next/package.json` | 前端依赖、测试、构建、lint 和 protobuf 脚本 |
-| `northstar-monitor-next/vite.config.ts` | 开发服务器、`/northstar` 代理与构建输出 |
-| `northstar-monitor-next/pnpm-workspace.yaml` | pnpm 10+ 的构建许可、提升安装和依赖规则 |
-| `northstar-monitor-next/AGENTS.md` | 更详细的前端目录、组件、状态、样式和 E2E 约定；其中版本号等事实以当前源码清单为准 |
+| `northstar-ui/package.json` | 前端依赖、测试、构建、lint 和 protobuf 脚本 |
+| `northstar-ui/vite.config.ts` | 开发服务器、`/northstar` 代理与构建输出 |
+| `northstar-ui/pnpm-workspace.yaml` | pnpm 10+ 的构建许可、提升安装和依赖规则 |
+| `northstar-ui/AGENTS.md` | 更详细的前端目录、组件、状态、样式和 E2E 约定；其中版本号等事实以当前源码清单为准 |
 | `northstar-e2e/playwright.config.ts`、`northstar-e2e/support/northstar.ts` | Playwright 浏览器项目、执行配置与页面操作 fixture |
 | `northstar-rl/README.md`、`northstar-rl/DESIGN.md`、`northstar-rl/AI_ANALYSIS.md` | RL 模型目录、版本血缘、训练/推理契约，以及 AI 分析报告与指标问答的分离式设计 |
 | `northstar-rl/training/requirements.txt` | Python 训练与测试依赖：torch、gymnasium、numpy、pytest |
@@ -146,18 +146,18 @@ mvn clean package -P smart
 要得到**包含监控台静态资源**的完整 jar，必须先构建前端：
 
 ```bash
-cd northstar-monitor-next
+cd northstar-ui
 pnpm install
 pnpm build       # 会先执行 pnpm test，再清理 dist 并执行 Vite 构建
 cd ..
 mvn clean package
 ```
 
-`northstar-main` 在 Maven `generate-resources` 阶段把 `northstar-monitor-next/dist/` 复制到 `northstar-main/src/main/resources/static/`。没有前端产物时，该复制步骤没有可复制的监控台内容。
+`northstar-main` 在 Maven `generate-resources` 阶段把 `northstar-ui/dist/` 复制到 `northstar-main/src/main/resources/static/`。没有前端产物时，该复制步骤没有可复制的监控台内容。`maven-clean-plugin` 会在 `clean` 阶段清空 `src/main/resources/static/` 目录内容，随后由前端构建和资源复制步骤重新生成。
 
 ### 前端
 
-在 `northstar-monitor-next/` 下执行：
+在 `northstar-ui/` 下执行：
 
 ```bash
 pnpm install
@@ -248,7 +248,7 @@ pnpm preview
 
 ### 前端组织
 
-`northstar-monitor-next/src/` 下：
+`northstar-ui/src/` 下：
 
 - `api`：按领域封装 `/northstar` REST 请求。
 - `views`：网关、模组、图表、策略探索、RL 训练、日志等页面。
@@ -363,17 +363,17 @@ MCP 成功启动后会在控制台和主日志输出 endpoint、协议、客户�
 - API 统一走 `@/utils/http`，状态遵循 Pinia `useXxxStoreHook()` 模式。
 - 用户可见文案同时维护 `locales/zh-CN.yaml` 与 `locales/en.yaml`。
 - Prettier：2 空格、100 列、双引号、无尾逗号、单参数箭头省略括号。
-- Git hooks 使用 Husky、lint-staged 和 Conventional Commits；提交头最大长度 108。
+- 提交信息遵循 Conventional Commits；提交头最大长度 108。
 - Playwright 依赖大量固定元素 ID，重命名或删除前必须检查 E2E 选择器。
 - 简单样式可使用 Tailwind，复杂样式沿用 SCSS 和 Element Plus CSS 变量。
 
 ### 生成代码、版本与子模块
 
-- `xyz.redtorch.pb` 下 Java 生成类不要手改。proto 源位于 `northstar-api/src/main/resources/proto/`；Java 可用根 `update-protobuf-obj.ps1` 重新生成，前端在 `northstar-monitor-next` 运行 `pnpm update-proto`。
+- `xyz.redtorch.pb` 下 Java 生成类不要手改。proto 源位于 `northstar-api/src/main/resources/proto/`；Java 可用根 `update-protobuf-obj.ps1` 重新生成，前端在 `northstar-ui` 运行 `pnpm update-proto`。
 - 当前 PowerShell 生成脚本含开发机绝对路径，换环境使用前必须调整脚本中的源码和输出目录。
 - 版本由 `<northstar-version>` 和 `<revision>` 管理，Flatten Maven Plugin 1.7.3 在构建时生成 `.flattened-pom.xml`。后者未纳入 Git，不作为配置事实来源，也不要手工编辑。
 - `target/`、前端 `dist/`、主应用复制出的静态资源、日志和运行数据属于构建/运行产物，不要当作手写源码修改。
-- `.gitmodules` 登记 `northstar-monitor-next` 与 `northstar-external`。监控台目录本身是独立 Git 克隆，修改前端时需分别检查父仓库与前端仓库状态；当前工作区没有 `northstar-external` 目录。
+- `.gitmodules` 仅登记 `northstar-external`，当前工作区没有该目录。`northstar-ui` 的源码已统一纳入主仓库，前端与后端改动在同一仓库中管理。
 
 ### 变更日志
 
@@ -381,7 +381,6 @@ MCP 成功启动后会在控制台和主日志输出 endpoint、协议、客户�
 
 - 对比基准必须是**最近一个正式 release tag**（`vX.Y.Z`），预发布（`-rcN`）和快照（`SNAPSHOT`）tag 一律排除：`git tag --sort=-v:refname | grep -E '^v[0-9]+\.[0-9]+\.[0-9]+$' | head -1`。
 - 变更内容归纳自该 tag 到当前分支 HEAD 的提交（`git log` / `git diff --stat <tag>..HEAD`），按「新增 / 变更 / 修复 / 移除」分类，按主题归纳，跳过「更新前端资源」类维护性提交。
-- 前端子模块的变更在 `northstar-monitor-next/` 内用同样规则单独统计。
 
 ## 8. 测试策略
 
@@ -442,7 +441,7 @@ mvn -pl northstar-copilot -am test -DskipTests=false
 
 ### 前端测试
 
-- `northstar-monitor-next/tests/**/*.spec.ts`：Vitest，Node 环境；在监控台目录运行 `pnpm test`。
+- `northstar-ui/tests/**/*.spec.ts`：Vitest，Node 环境；在监控台目录运行 `pnpm test`。
 - `northstar-e2e/tests/*.spec.ts`：Playwright；在 `northstar-e2e/` 运行 `pnpm test`，或用 `pnpm test:chrome` / `test:firefox` / `test:edge` 分浏览器运行。
 - `pnpm build` 已包含 Vitest，但不包含 Playwright 和 typecheck；交付前端改动时按改动范围分别执行。
 - Playwright 默认使用 `https://localhost`，可通过 `E2E_BASE_URL`、`E2E_USERNAME`、`E2E_PASSWORD` 覆盖；运行前准备对应浏览器和后端 `e2e` 环境。
@@ -504,7 +503,7 @@ java -Xms2g -Xmx2g -Dloader.path=$(pwd) -Denv=prod \
 ### 前端与文档
 
 - 通常将前端构建进主 jar，由后端同源提供页面和 API。
-- `northstar-monitor-next/Dockerfile` 也提供 Node 构建 + Nginx 静态部署的两阶段镜像，监听容器 80 端口。
+- `northstar-ui/Dockerfile` 也提供 Node 构建 + Nginx 静态部署的两阶段镜像，监听容器 80 端口。
 - 该 Dockerfile 当前固定 `pnpm@8.6.10`，与 `package.json` 的 `pnpm@12.8.1` 不一致；使用或修改 Docker 部署时需先核对 pnpm 与 `pnpm-workspace.yaml` 的兼容性，不能默认该镜像路径已随当前依赖验证。
 - 仓库没有后端 Dockerfile 或 docker-compose 配置。
 - `northstar-doc` 构建结果可独立部署到静态服务器；截图工具在 `northstar-doc/tools/screenshots/`，使用 Playwright 和本机 Edge，不属于主程序运行依赖。
