@@ -117,6 +117,7 @@ async function selectToolbarOption(app: NorthstarApp, group: number, option: str
 
 test.describe("多图同列交互测试", () => {
   test.beforeAll(async ({ workerApp: app }) => {
+    await app.page.reload();
     await app.login();
     await app.newMarketGateway(
       "PLAYBACK",

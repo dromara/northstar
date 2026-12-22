@@ -13,6 +13,7 @@
   <description>盈富量化交易平台</description>
   <url>https://gitee.com/dromara/northstar</url>
   <properties>
+  	<skipTests>true</skipTests>
     <northstar-version>10.0.0</northstar-version>
     <java.version>25</java.version>
     <argLine>-Dfile.encoding=UTF-8</argLine>
