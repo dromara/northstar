@@ -85,7 +85,7 @@
 - 数据库采用H2（历史行情数据主要依赖数据服务，本地仅保存少量账户配置信息）
 
 项目架构采用事件驱动+插件式开发
-![输入图片说明](https://foruda.gitee.com/images/1684034911905355451/683de173_1676852.png "总体架构图")
+![输入图片说明](northstar-doc/docs/public/images/%E6%80%BB%E4%BD%93%E6%9E%B6%E6%9E%84%E8%AE%BE%E8%AE%A1.jpg)
 
 ## 技术支持
 ![输入图片说明](https://foruda.gitee.com/images/1774021779966463771/d5bfc03f_1676852.jpg "知识星球")
