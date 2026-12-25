@@ -1,6 +1,7 @@
 package org.dromara.northstar.app.service;
 
 import java.util.List;
+import java.util.Locale;
 import java.util.Objects;
 
 import org.dromara.northstar.common.model.CustomIndicatorVO;
@@ -37,7 +38,7 @@ public class CustomIndicatorService {
 	 * 根据系列获取指标
 	 */
 	public List<CustomIndicatorVO> findBySeries(String series) {
-		CustomIndicatorDO.IndicatorSeries indicatorSeries = CustomIndicatorDO.IndicatorSeries.valueOf(series.toUpperCase());
+		CustomIndicatorDO.IndicatorSeries indicatorSeries = CustomIndicatorDO.IndicatorSeries.valueOf(series.toUpperCase(Locale.ROOT));
 		return repository.findBySeries(indicatorSeries).stream()
 				.map(CustomIndicatorDO::convertTo)
 				.toList();
@@ -92,7 +93,7 @@ public class CustomIndicatorService {
 
 		existing.setShortName(vo.getShortName());
 		existing.setDescription(vo.getDescription());
-		existing.setSeries(CustomIndicatorDO.IndicatorSeries.valueOf(vo.getSeries().toUpperCase()));
+		existing.setSeries(CustomIndicatorDO.IndicatorSeries.valueOf(vo.getSeries().toUpperCase(Locale.ROOT)));
 		existing.setIndicatorTemplateCode(vo.getIndicatorTemplateCode());
 		existing.setUpdatedAt(System.currentTimeMillis());
 
