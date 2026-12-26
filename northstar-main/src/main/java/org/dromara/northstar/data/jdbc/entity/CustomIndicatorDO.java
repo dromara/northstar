@@ -1,5 +1,7 @@
 package org.dromara.northstar.data.jdbc.entity;
 
+import java.util.Locale;
+
 import org.dromara.northstar.common.model.CustomIndicatorVO;
 
 import jakarta.persistence.Column;
@@ -61,7 +63,7 @@ public class CustomIndicatorDO {
 		entity.setId(vo.getId());
 		entity.setShortName(vo.getShortName());
 		entity.setDescription(vo.getDescription());
-		entity.setSeries(IndicatorSeries.valueOf(vo.getSeries().toUpperCase()));
+		entity.setSeries(IndicatorSeries.valueOf(vo.getSeries().toUpperCase(Locale.ROOT)));
 		entity.setIndicatorTemplateCode(vo.getIndicatorTemplateCode());
 		entity.setFavorite(vo.getFavorite() != null ? vo.getFavorite() : false);
 		entity.setCreatedAt(vo.getCreatedAt());
@@ -74,7 +76,7 @@ public class CustomIndicatorDO {
 		vo.setId(this.id);
 		vo.setShortName(this.shortName);
 		vo.setDescription(this.description);
-		vo.setSeries(this.series.name().toLowerCase());
+		vo.setSeries(this.series.name().toLowerCase(Locale.ROOT));
 		vo.setIndicatorTemplateCode(this.indicatorTemplateCode);
 		vo.setFavorite(this.favorite);
 		vo.setCreatedAt(this.createdAt);
